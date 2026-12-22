@@ -80,3 +80,17 @@ def test_large_finite_vectors_normalize_and_overflow_fails_closed():
     assert controller.step([1e308, 1e308], dt=0).numeric_gate_passed
     with pytest.raises(CognitiveFieldInputError):
         controller.step([1, 2], gamma=1e308, model_drift_factor=1e308, dt=4)
+
+
+def test_exact_checkpoint_cosine_at_strict_threshold():
+    controller = CognitiveFieldController([1, 1], [1, 1])
+    result = controller.step([1, 1], dt=0, tau=1)
+    assert result.checkpoint_cosine_before == 1.0
+    assert result.checkpoint_cosine_after == 1.0
+    assert not result.retracted
+    assert result.numeric_gate_passed
+
+    perpendicular = controller.step([1, -1], dt=0, rho=0.1, tau=1)
+    assert perpendicular.retracted
+    assert perpendicular.checkpoint_cosine_after < 1
+    assert not perpendicular.numeric_gate_passed

@@ -77,7 +77,15 @@ def _same_shape(x, anchor, name):
 
 
 def _cosine(x, direction):
-    return float(np.clip(np.dot(_unit(x), direction), -1.0, 1.0))
+    unit = _unit(x)
+    # Exact equality of normalized directions has an exact geometric cosine.
+    # Avoid a false gate failure at tau=1 (or rounding near the endpoints)
+    # without relaxing the threshold for genuinely different directions.
+    if np.array_equal(unit, direction):
+        return 1.0
+    if np.array_equal(unit, -direction):
+        return -1.0
+    return float(np.clip(np.dot(unit, direction), -1.0, 1.0))
 
 
 class CognitiveFieldController:
