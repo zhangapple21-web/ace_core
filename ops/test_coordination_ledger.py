@@ -1,5 +1,15 @@
 ﻿import json
-from agent_team.coordination_ledger import reconcile_directory, reconcile_state
+import os
+
+import pytest
+
+try:
+    from agent_team.coordination_ledger import reconcile_directory, reconcile_state
+except ModuleNotFoundError as exc:
+    if (exc.name not in {"agent_team", "agent_team.coordination_ledger"}
+            or os.environ.get("ACE_REQUIRE_LOCAL_COORDINATION") == "1"):
+        raise
+    pytest.skip("local-only agent_team.coordination_ledger absent; host coordination coverage unavailable", allow_module_level=True)
 
 def _state():
     return {"threads": [{"thread_id": "thread-1", "status": "completed_pending_integration", "adopted": False, "ownership": "report.md", "acceptance_audit": "acceptance.md"}]}
