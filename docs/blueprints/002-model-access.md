@@ -34,4 +34,16 @@
 
 **历史补证。** 优先找原脚本的参数定义、脱敏映射表和同一请求的入口与上游回执。要证明跨窗口连续性，还要能从该请求追到同一任务的状态读取记录。仅恢复某个脚本时，保留其余缺口。
 
+## 2026-12-22 补证 · 设计者确认与仓库记录
+
+设计者明确确认曾专门设计 Mac 高级反向代理与客户端模型映射。此前将设计意图仅记作历史回忆，现补记为设计者直接确认。下列材料按证明范围分别保留。
+
+| 来源 | 能支持的判断 | 仍不能据此确定 |
+| --- | --- | --- |
+| [9 月 12 日 R1 与 ACE 边界对照](https://github.com/zhangapple21-web/ace_core/blob/05b4de434e01c3c90e3fe0d186167ae3b66c6294/docs/ACE_R1_PORT_BOUNDARY_VS_DRAWERS_20260912.md#L17-L24) | 表中明确将 R1 模型网关定位为统一模型入口，对照到 ACE 的 LiteLLM 与 Responses 兼容层 | 文档来自历史对照，不能据此认定三个 Mac 客户端经过同一入口，或 R1 使用同一后端 |
+| [7 月 11 日资产审计](https://github.com/zhangapple21-web/mine-seed/blob/60b8adbd85dea63c09e35ad48b326a6f18aeefdd/02_MEMORY/civilization_audit/audit_20260711.json#L4703-L4710) | 归一化标题 `web_service.py (deploy)` 下有四个条目 ID | 计数不代表四次部署，尚无内容或调用方证明它与 Mac 脚本同源 |
+| [ACE 代理取证记录](https://github.com/zhangapple21-web/ace_core/blob/05b4de434e01c3c90e3fe0d186167ae3b66c6294/08_ARCHAEOLOGY/ops/ACE_PROXY_FORENSICS_REPORT.md#L81-L92) | 后期报告把 Adapter、任务配置、模型名分层核对，并记载模型名不匹配 | 报告第 35 行说明测试直连上游，不能作为早期代理转发成功的回执 |
+
+**下一步。** 用审计中的四个 ID 找原始资产目录及版本，先核对来源和用途。若只找到同名文件或后期报告，继续保留 Mac 三个客户端的实际映射路径为未知。
+
 [返回蓝图索引](README.md)
