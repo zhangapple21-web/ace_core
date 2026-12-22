@@ -29,6 +29,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 import time
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
@@ -646,32 +647,48 @@ def candidate_evidence(candidate: Any, matched: List[str], subject_keys: Dict[st
 
 def artifact_contributions(task: Any, artifact_path: str, workspace: Path,
                            max_bytes: int = 2_000_000) -> List[Dict[str, Any]]:
-    """Did the delivered artifact actually use the knowledge it was handed?
+    """Record traceable references in the delivered artifact, not causality.
 
-    Only a ``knowledge_join:`` id that this task really carries counts, and only
-    when that literal id appears in the artifact text. A citation the artifact
-    did not write, or an id the task never held, is ignored — a report must not
-    quote the intent to reuse as proof of reuse.
+    Bind the receipt to the current task and a held, qualified citation ID.
+    Read only the byte budget plus one lookahead byte; exact token matching
+    prevents truncated, prefixed or extended IDs from earning credit. This
+    signal is evidence of a citation, not an independent proof of improvement.
     """
+    task_id = _text(getattr(task, "task_id", "")).strip()
+    if (not task_id or not isinstance(max_bytes, int)
+            or isinstance(max_bytes, bool) or max_bytes <= 0):
+        return []
     target = resolve_delivery_path(Path(workspace), _text(artifact_path).replace("\\", "/"))
     if target is None or not target.is_file():
         return []
     try:
-        text = target.read_text(encoding="utf-8", errors="ignore")[:max_bytes]
-    except OSError:
+        with target.open("rb") as stream:
+            data = stream.read(max_bytes + 1)
+    except (OSError, OverflowError):
         return []
     held: Dict[str, Dict[str, Any]] = {}
     for entry in (getattr(task, "evidence", None) or []):
         if not isinstance(entry, dict):
             continue
         source = _text(entry.get("source"))
-        if source.startswith(JOIN_SOURCE_PREFIX):
+        if (source.startswith(JOIN_SOURCE_PREFIX) and len(source) > len(JOIN_SOURCE_PREFIX)
+                and all(_text(entry.get(field)).strip()
+                        for field in ("archived_task", "artifact", "identity_key"))):
             held[source] = entry
     contributions: List[Dict[str, Any]] = []
     for source, entry in held.items():
-        if source not in text:
+        try:
+            token = source.encode("utf-8")
+        except UnicodeEncodeError:
+            continue
+        # Source IDs are ASCII identifiers; UTF-8 natural-language text can
+        # surround them directly. The one-byte lookahead verifies the end of
+        # a token even when it lies exactly at the scan budget.
+        pattern = rb"(?<![A-Za-z0-9_:-])" + re.escape(token) + rb"(?![A-Za-z0-9_:-])"
+        if not any(match.end() <= max_bytes for match in re.finditer(pattern, data)):
             continue
         contributions.append({
+            "task": task_id,
             "artifact": _text(artifact_path).replace("\\", "/"),
             "source": source,
             "archived_task": entry.get("archived_task"),
