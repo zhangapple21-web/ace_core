@@ -53,4 +53,19 @@
 
 **接续点**　先找到一条能串起旧设想编号、变化事件、重评结论、任务编号、结果收据和下一次复用的记录。没有这条记录之前，保持“有设计、局部有实现、完整链路待验”的判断。
 
+## 2026-12-22 补证 · 问题仍在、问题复发与旧设想解锁
+
+对照本轮触发机制检查点，补查 ACE 固定提交 `05b4de4`。以下为源码与测试断言的静态核对，未执行测试，未核验生产收据，不回推早期 R1。
+
+| 事件 | 代码所表达的处理 | 证据 |
+| --- | --- | --- |
+| 执行者丢失租约 | 回收失效租约，处理执行中断 | [守护循环调用](https://github.com/zhangapple21-web/ace_core/blob/05b4de434e01c3c90e3fe0d186167ae3b66c6294/ace_daemon.py#L1914) |
+| 前置任务完成 | 自动解锁入口只处理 dependency_blocked。依赖逐个检查 approved 或 archived。空列表会通过检查，仍需关注阻塞类型是否填对 | [任务池](https://github.com/zhangapple21-web/ace_core/blob/05b4de434e01c3c90e3fe0d186167ae3b66c6294/core/task.py#L1193-L1232) · [调用方](https://github.com/zhangapple21-web/ace_core/blob/05b4de434e01c3c90e3fe0d186167ae3b66c6294/ace_daemon.py#L2540-L2550) |
+| 碎片积压持续超标 | 相同签名且能找到原任务时，刷新事件记录，保留原任务归档状态。不能把重复观察数当成漏派单数 | [匹配逻辑](https://github.com/zhangapple21-web/ace_core/blob/05b4de434e01c3c90e3fe0d186167ae3b66c6294/core/observation_to_task.py#L834-L852) |
+| 积压恢复后再次超标 | 恢复观察须含对应字段，并检查更新的相反证据。测试用 7847 → 12 → 9000，第一轮已归档，复发后要求产生不同 ID 的 pending 任务 | [恢复判断](https://github.com/zhangapple21-web/ace_core/blob/05b4de434e01c3c90e3fe0d186167ae3b66c6294/core/observation_to_task.py#L578-L605) · [测试断言](https://github.com/zhangapple21-web/ace_core/blob/05b4de434e01c3c90e3fe0d186167ae3b66c6294/core/test_observation_condition_lifecycle.py#L298-L340) |
+
+上述持续事件规则只列出 [fragment_backlog 和 cross_agent_idle](https://github.com/zhangapple21-web/ace_core/blob/05b4de434e01c3c90e3fe0d186167ae3b66c6294/core/observation_to_task.py#L482)。复发测试显式调用内部恢复方法，验证范围到新任务入队。它没有证明新任务被认领、执行或产生独立收据，更没有证明任意旧设想能在能力补齐后自动回来。
+
+**下一项区分实验。** 保持积压始终高于阈值，只让原先缺失的工具从不可用变为已验证可用。观察是否有组件按能力依赖反查旧设想，保留原任务历史，并在准入后产生一次可追溯的接续工作。若只有事件时间戳变化，记录为观察刷新。若有新任务，继续核对旧设想引用、触发原因、认领和结果收据，排除周期派单造成的巧合。
+
 [返回蓝图索引](README.md)
