@@ -35,28 +35,27 @@ from .model_task_admission import ModelTaskAdmission
 
 
 def persona_hint_for(title: str, hypothesis: str = "") -> Dict[str, str]:
-    """生产接线点：R1人格矩阵进入调用链的唯一入口（无新调度器）.
+    """Persist the existing route's advisory role address and revision.
 
-    优先 semantic_route（上下文感知），歧义/冲突交冥界，失败回落 keyword route，
-    再失败回落 assistant/customer_dialog，不阻断任务创建。
+    A semantic ambiguity/conflict remains arbitration instead of being
+    silently resolved by a second keyword pass. Only an actual failure of
+    semantic routing falls back to the legacy keyword route.
     """
     try:
-        from core.persona_matrix_router import PERSONA_DEFS, route as persona_route, semantic_route
+        from core.persona_matrix_router import PERSONA_DEFS, persona_unit_hint, route as persona_route, semantic_route
         text = f"{title or ''} {hypothesis or ''}"
         try:
-            sem = semantic_route(text)
-            selected = str(sem.get("selected") or "")
-            # 语义明确单选则直接用；模糊/冲突的 judge 交给 keyword 仲裁复核
-            if selected and selected != "underworld_judge":
-                capability = str(PERSONA_DEFS.get(selected, {}).get("capability") or "customer_dialog")
-                return {"persona": selected, "capability": capability, "method": "semantic"}
+            selected = semantic_route(text).get("selected")
+            if isinstance(selected, str) and selected in PERSONA_DEFS:
+                return persona_unit_hint(selected, "semantic")
         except Exception:
             pass
-        routed = persona_route(text)
-        selected = str(routed.get("selected") or "assistant")
-        capability = str(PERSONA_DEFS.get(selected, {}).get("capability") or "customer_dialog")
-        return {"persona": selected, "capability": capability, "method": "keyword"}
+        selected = persona_route(text).get("selected") or "assistant"
+        if selected not in PERSONA_DEFS:
+            selected = "assistant"
+        return persona_unit_hint(selected, "keyword")
     except Exception:
+        # A legacy hint is descriptive only, never silently activated later.
         return {"persona": "assistant", "capability": "customer_dialog", "method": "fallback"}
 
 
