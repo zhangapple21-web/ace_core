@@ -159,3 +159,16 @@ def test_local_baseline_is_deterministic_and_survives_cloud_unavailability():
     assert unavailable["invitation"]["cloud_invitation_status"] == "CLOUD_ROUTE_NOT_ATTEMPTED"
 
 
+
+
+def test_request_context_fingerprint_distinguishes_model_facing_frames():
+    seed = {"seed_hash": "a" * 64, "transfer_hypothesis": "h",
+            "counterexample_question": "q", "next_verification": "v"}
+    researcher = FreeZoneModelResearch(Pool())
+    prose = researcher.run(seed, system_prompt="Use the current evidence, keep unknowns unknown.")
+    structure = researcher.run(seed, system_prompt="STATE := evidence; UNKNOWN stays UNKNOWN.")
+    replay = researcher.run(seed, system_prompt="STATE := evidence; UNKNOWN stays UNKNOWN.")
+    assert prose["prompt_sha256"] == structure["prompt_sha256"]
+    assert prose["request_context_sha256"] != structure["request_context_sha256"]
+    assert structure["request_context_sha256"] == replay["request_context_sha256"]
+    assert "system_prompt" not in structure
