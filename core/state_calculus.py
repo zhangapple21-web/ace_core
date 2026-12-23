@@ -36,7 +36,7 @@ returns a judgement, never an action.
 from __future__ import annotations
 
 from datetime import datetime, timezone
-from math import sqrt
+from math import isfinite, sqrt
 from typing import Any, Dict, Iterable, List, Mapping, Sequence
 
 SCHEMA_VERSION = 1
@@ -73,6 +73,15 @@ __all__ = [
 ]
 
 
+def _finite_number(value: Any) -> bool:
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return False
+    try:
+        return isfinite(value)
+    except OverflowError:
+        return False
+
+
 def make_frame(frame_id: str, ceilings: Mapping[str, float], scales: Mapping[str, float]) -> Dict[str, Any]:
     """Declare a reference frame: an id, a ceiling per axis, a movement scale.
 
@@ -95,6 +104,8 @@ def make_frame(frame_id: str, ceilings: Mapping[str, float], scales: Mapping[str
             value = mapping.get(axis)
             if not isinstance(value, (int, float)) or isinstance(value, bool):
                 reasons.append(f"FRAME_{name.upper()}_MISSING_AXIS:{axis}")
+            elif not _finite_number(value):
+                reasons.append(f"FRAME_{name.upper()}_NONFINITE:{axis}")
             elif value <= 0:
                 reasons.append(f"FRAME_{name.upper()}_NONPOSITIVE:{axis}")
     if reasons:
@@ -126,6 +137,8 @@ def _frame_or_block(frame: Any) -> tuple[Dict[str, Any] | None, List[str]]:
         mapping = inner.get(name)
         if not isinstance(mapping, Mapping) or any(axis not in mapping for axis in BASIS):
             return None, [f"FRAME_{name.upper()}_INCOMPLETE"]
+        if any(not _finite_number(mapping[axis]) or mapping[axis] <= 0 for axis in BASIS):
+            return None, [f"FRAME_{name.upper()}_INVALID"]
     return dict(inner), []
 
 
@@ -164,9 +177,12 @@ def project(
 
     coords: List[float] = []
     absent: List[str] = []
+    invalid: List[str] = []
     for axis in BASIS:
         raw = measures.get(axis)
-        if not isinstance(raw, (int, float)) or isinstance(raw, bool) or raw < 0:
+        if isinstance(raw, (int, float)) and not isinstance(raw, bool) and not _finite_number(raw):
+            invalid.append(axis)
+        if not _finite_number(raw) or raw < 0:
             absent.append(axis)
             coords.append(0.0)
             continue
@@ -174,7 +190,7 @@ def project(
         coords.append(min(1.0, float(raw) / ceiling))
 
     status = OK if not absent else BLOCKED
-    codes = [f"MEASURE_MISSING:{axis}" for axis in absent]
+    codes = [f"MEASURE_NONFINITE:{axis}" if axis in invalid else f"MEASURE_MISSING:{axis}" for axis in absent]
     return _envelope(
         "project", status, reasons + codes,
         subject=subject or None,
@@ -237,6 +253,10 @@ def delta(
             frame_id=before["frame_id"],
         )
 
+    if any(not _finite_number(scales[axis]) or scales[axis] <= 0 for axis in BASIS):
+        return _envelope("delta", BLOCKED, ["FRAME_SCALES_INVALID"], change=None,
+                         absent_axes=list(BASIS), basis=list(BASIS), frame_id=before["frame_id"])
+
     before_absent = set(before.get("absent_axes") or ())
     after_absent = set(after.get("absent_axes") or ())
     absent = sorted(before_absent | after_absent)
@@ -247,6 +267,9 @@ def delta(
         return _envelope("delta", BLOCKED, ["VECTOR_SHAPE_MISMATCH"],
                          change=None, absent_axes=list(BASIS), basis=list(BASIS))
 
+    if any(not _finite_number(value) for value in (*b_vec, *a_vec)):
+        return _envelope("delta", BLOCKED, ["VECTOR_NONFINITE_OR_INVALID"], change=None,
+                         absent_axes=list(BASIS), basis=list(BASIS), frame_id=before["frame_id"])
     change: List[float] = []
     for axis, before_value, after_value in zip(BASIS, b_vec, a_vec):
         if axis in before_absent or axis in after_absent:
@@ -254,6 +277,9 @@ def delta(
             continue
         scale = float(scales[axis])
         moved = (float(after_value) - float(before_value)) / scale
+        if not isfinite(moved):
+            return _envelope("delta", BLOCKED, ["DELTA_NONFINITE"], change=None,
+                             absent_axes=list(BASIS), basis=list(BASIS), frame_id=before["frame_id"])
         change.append(max(-1.0, min(1.0, moved)))
 
     return _envelope(
@@ -326,18 +352,29 @@ def fuse(
         return _envelope("fuse", BLOCKED, ["NO_FUSABLE_INPUT"], fused=None,
                          absent_axes=list(BASIS), basis=list(BASIS))
 
+    if any(not _finite_number(value) or abs(value) > 1.0
+           for row in usable for value in row["change"]):
+        return _envelope("fuse", BLOCKED, ["CHANGE_NONFINITE_OR_INVALID"], fused=None,
+                         absent_axes=list(BASIS), basis=list(BASIS), frame_id=usable[0]["frame_id"])
+
     if weights is None:
         weight_map = {axis: 1.0 / len(BASIS) for axis in BASIS}
     elif isinstance(weights, Mapping) and all(
         axis in weights and isinstance(weights[axis], (int, float)) and not isinstance(weights[axis], bool)
         for axis in BASIS
     ):
+        if any(not _finite_number(weights[axis]) for axis in BASIS):
+            return _envelope("fuse", BLOCKED, ["WEIGHTS_NONFINITE"], fused=None,
+                             absent_axes=list(BASIS), basis=list(BASIS))
         weight_map = {axis: float(weights[axis]) for axis in BASIS}
     else:
         return _envelope("fuse", BLOCKED, ["WEIGHTS_MUST_COVER_BASIS"], fused=None,
                          absent_axes=list(BASIS), basis=list(BASIS))
 
     total_weight = sum(abs(value) for value in weight_map.values())
+    if not isfinite(total_weight):
+        return _envelope("fuse", BLOCKED, ["WEIGHT_SUM_NONFINITE"], fused=None,
+                         absent_axes=list(BASIS), basis=list(BASIS))
     if total_weight <= 0:
         return _envelope("fuse", BLOCKED, ["WEIGHTS_SUM_TO_ZERO"], fused=None,
                          absent_axes=list(BASIS), basis=list(BASIS))
@@ -372,7 +409,11 @@ def fuse(
         accumulated = 0.0
         for row in usable:
             accumulated += float(row["change"][idx]) * weight_map[axis]
-        fused.append(max(-1.0, min(1.0, accumulated / total_weight)))
+        value = accumulated / total_weight
+        if not isfinite(value):
+            return _envelope("fuse", BLOCKED, ["FUSED_NONFINITE"], fused=None,
+                             absent_axes=list(BASIS), basis=list(BASIS), frame_id=usable[0]["frame_id"])
+        fused.append(max(-1.0, min(1.0, value)))
 
     live = [axis for axis in BASIS if axis not in absent]
     if not live:
@@ -427,6 +468,8 @@ def resolve(fused_result: Any) -> Dict[str, Any]:
     if len(fused) != len(basis):
         return _envelope("resolve", BLOCKED, ["VECTOR_SHAPE_MISMATCH"], direction=None)
 
+    if any(not _finite_number(value) or abs(value) > 1.0 for value in fused):
+        return _envelope("resolve", BLOCKED, ["FUSED_NONFINITE_OR_INVALID"], direction=None)
     magnitude = sqrt(sum(float(value) ** 2 for value in fused))
     absent = list(fused_result.get("absent_axes") or ())
     live_pairs = [(axis, float(value)) for axis, value in zip(basis, fused) if axis not in absent]
@@ -439,7 +482,7 @@ def resolve(fused_result: Any) -> Dict[str, Any]:
         )
 
     unit = tuple(round(float(value) / magnitude, 6) for value in fused)
-    dominant_axis, dominant_value = max(live_pairs, key=lambda pair: (pair[1], basis.index(pair[0])))
+    dominant_axis, dominant_value = max(live_pairs, key=lambda pair: (abs(pair[1]), basis.index(pair[0])))
 
     gross = sum(abs(value) for _, value in live_pairs)
     concentration = abs(dominant_value) / gross if gross else 0.0
@@ -447,7 +490,9 @@ def resolve(fused_result: Any) -> Dict[str, Any]:
     # Cross-source agreement, measured before averaging.  A missing value is
     # treated as zero rather than assumed favourable.
     agreement = fused_result.get("source_agreement")
-    agreement = float(agreement) if isinstance(agreement, (int, float)) else 0.0
+    if agreement is not None and (not _finite_number(agreement) or not 0.0 <= agreement <= 1.0):
+        return _envelope("resolve", BLOCKED, ["SOURCE_AGREEMENT_INVALID"], direction=None)
+    agreement = float(agreement) if agreement is not None else 0.0
 
     # Intra-vector agreement: do the live axes contradict each other in sign?
     # abs() is required, not cosmetic.  Without it, a vector whose axes all move

@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+from math import isfinite
 from dataclasses import asdict, dataclass, field
 from datetime import datetime, timezone
 from typing import Any, Mapping
@@ -26,6 +27,18 @@ def _canonical(value: Any) -> str:
 
 def _hash(value: Any) -> str:
     return hashlib.sha256(_canonical(value).encode("utf-8")).hexdigest()[:24]
+
+
+def _checked_number(value: Any, label: str) -> float:
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        raise ValueError(f"{label}_not_numeric")
+    try:
+        result = float(value)
+    except OverflowError as exc:
+        raise ValueError(f"{label}_nonfinite") from exc
+    if not isfinite(result):
+        raise ValueError(f"{label}_nonfinite")
+    return result
 
 
 def _now() -> str:
@@ -89,16 +102,20 @@ class CoordinateDynamics:
         if active_requested is not None and not isinstance(active_requested, list):
             raise ValueError("active_axes_must_be_list")
         allowed = {str(item) for item in active_requested} if isinstance(active_requested, list) else set(names)
-        weights = {axis.axis_id: float(axis.weight) for axis in self.axes if axis.enabled}
+        weights = {axis.axis_id: _checked_number(axis.weight, f"axis_weight:{axis.axis_id}")
+                   for axis in self.axes if axis.enabled}
         active = [name for name in names if name in allowed and (name in position_f or name in target_f)]
         if not active:
             raise ValueError("no_active_axis")
-        direction = {name: round(target_f.get(name, 0.0) - position_f.get(name, 0.0), 8) for name in active}
-        ranked = sorted(active, key=lambda name: (abs(direction[name]) * weights.get(name, 1.0), name), reverse=True)
+        direction = {name: round(_checked_number(target_f.get(name, 0.0) - position_f.get(name, 0.0),
+                                                 f"direction:{name}"), 8) for name in active}
+        scores = {name: _checked_number(abs(direction[name]) * weights.get(name, 1.0),
+                                       f"weighted_direction:{name}") for name in active}
+        ranked = sorted(active, key=lambda name: (scores[name], name), reverse=True)
         selected = ranked[0]
         magnitude = abs(direction[selected])
-        total = sum(abs(direction[name]) * weights.get(name, 1.0) for name in active)
-        confidence = round((abs(direction[selected]) * weights.get(selected, 1.0)) / total, 8) if total else 0.0
+        total = _checked_number(sum(scores.values()), "direction_total")
+        confidence = round(_checked_number(scores[selected] / total, "confidence"), 8) if total else 0.0
         current_feedback = dict(feedback or {})
         updated = dict(position_f)
         delta = current_feedback.get("observed_delta", {})
@@ -108,7 +125,9 @@ class CoordinateDynamics:
             for name, value in delta.items():
                 if isinstance(value, bool) or not isinstance(value, (int, float)):
                     raise ValueError(f"observed_delta_not_numeric:{name}")
-                updated[str(name)] = round(updated.get(str(name), 0.0) + float(value), 8)
+                delta_value = _checked_number(value, f"observed_delta:{name}")
+                updated[str(name)] = round(_checked_number(updated.get(str(name), 0.0) + delta_value,
+                                                          f"updated_position:{name}"), 8)
         receipt = CoordinateReceipt(
             contract_version=CONTRACT_VERSION,
             coordinate_id=f"CD-{_hash({'objective': objective, 'position': position_f, 'target': target_f, 'lineage': lineage or {}})}",
@@ -136,7 +155,7 @@ class CoordinateDynamics:
         for key, item in value.items():
             if isinstance(item, bool) or not isinstance(item, (int, float)):
                 raise ValueError(f"{label}_not_numeric:{key}")
-            result[str(key)] = float(item)
+            result[str(key)] = _checked_number(item, f"{label}:{key}")
         return result
 
 

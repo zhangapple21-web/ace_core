@@ -388,6 +388,43 @@ def test_legend_explains_every_axis():
     assert all(isinstance(text, str) and text for text in legend.values())
 
 
+def test_nonfinite_values_refused_at_every_calculus_boundary():
+    import math
+    for bad in (float("nan"), float("inf"), float("-inf")):
+        assert make_frame("bad", {**CEILINGS, "reality": bad}, SCALES)["status"] == BLOCKED
+        assert make_frame("bad", CEILINGS, {**SCALES, "reality": bad})["status"] == BLOCKED
+        current = frame()
+        current["frame"]["ceilings"]["reality"] = bad
+        assert project({a: 10 for a in BASIS}, current)["status"] == BLOCKED
+        current = frame()
+        assert project({**{a: 10 for a in BASIS}, "reality": bad}, current)["status"] == BLOCKED
+        base = project({a: 10 for a in BASIS}, current)
+        altered = {**base, "vector": (bad,) + base["vector"][1:]}
+        assert delta(base, altered)["status"] == BLOCKED
+        altered_scale = {**base, "scales": {**base["scales"], "reality": bad}}
+        assert delta(altered_scale, base)["status"] == BLOCKED
+        change = delta(base, project({**{a: 10 for a in BASIS}, "reality": 20}, current))
+        altered_change = {**change, "change": (bad,) + change["change"][1:]}
+        assert fuse([change, altered_change])["status"] == BLOCKED
+        assert fuse([change], weights={**{a: 1 for a in BASIS}, "reality": bad})["status"] == BLOCKED
+        fused = fuse([change])
+        assert resolve({**fused, "fused": (bad,) + fused["fused"][1:]})["status"] == BLOCKED
+        assert resolve({**fused, "source_agreement": bad})["status"] == BLOCKED
+        assert math.isfinite(resolve(fused)["confidence"])
+
+
+def test_single_negative_movement_selects_that_axis():
+    fr = frame()
+    base = project({a: 10 for a in BASIS}, fr)
+    moved = project({**{a: 10 for a in BASIS}, "generation": 0}, fr)
+    result = resolve(fuse([delta(base, moved)]))
+    assert result["dominant_axis"] == "generation"
+    assert result["dominant_value"] < 0
+    assert result["confidence"] == 1.0
+    assert result["next_step"] == "act"
+    assert result["execution_authorized"] is False
+
+
 if __name__ == "__main__":
     failures = 0
     for name, fn in sorted(globals().items()):
