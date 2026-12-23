@@ -10,7 +10,7 @@ ACE Companion 主控制器 — 整合所有模块。
 """
 
 from pathlib import Path
-from typing import Optional, Dict
+from typing import Callable, Optional, Dict
 import sys
 import os
 
@@ -23,6 +23,7 @@ class AceCompanion:
         events_dir: Optional[Path] = None,
         base_dir: Optional[Path] = None,
         enable_subscriber: bool = True,
+        idle_chatter_policy: Optional[Callable[[], bool]] = None,
     ):
         self.base_dir = Path(base_dir) if base_dir else Path.cwd()
 
@@ -31,6 +32,9 @@ class AceCompanion:
         else:
             self.events_dir = self.base_dir / "06_RUNTIME" / "ace" / "data" / "events"
 
+        # A trusted, local owner-facing caller may supply a fresh read-only
+        # decision. Without it the legacy desktop face is unchanged.
+        self.idle_chatter_policy = idle_chatter_policy
         self._setup_modules(enable_subscriber)
 
     def _setup_modules(self, enable_subscriber: bool):
@@ -58,6 +62,15 @@ class AceCompanion:
 
         self.desktop_pet = None
 
+    def _allows_idle_chatter(self) -> bool:
+        if self.idle_chatter_policy is None:
+            return True  # legacy caller; no personal state is claimed
+        try:
+            return self.idle_chatter_policy() is True
+        except Exception:
+            # Optional speech fails quiet; event status/alert paths continue.
+            return False
+
     def _on_event(self, event_type: str, metadata: Dict):
         """
         事件回调 — 收到新事件时调用。
@@ -70,7 +83,8 @@ class AceCompanion:
             is_alert = event_type in ("error", "node:fail", "nas:unreachable")
             is_idle = event_type == "idle:quiet"
 
-            if not self.freq_controller.can_output(event_type, is_alert, is_idle):
+            if ((is_idle and not self._allows_idle_chatter())
+                    or not self.freq_controller.can_output(event_type, is_alert, is_idle)):
                 if self.desktop_pet:
                     status = self._event_to_status(event_type)
                     self._safe_update_status(status, mood)
@@ -168,6 +182,8 @@ class AceCompanion:
 
     def _greet(self):
         """启动问候"""
+        if not self._allows_idle_chatter():
+            return
         greetings = [
             ("👋 你好呀，我是小籽！", "happy", "idle"),
             ("😊 嗨，今天也要加油哦~", "happy", "idle"),
@@ -189,7 +205,8 @@ class AceCompanion:
             mood = mood_state.mood
 
             if mood == "tired":
-                if self.freq_controller.can_output("idle:quiet", is_idle=True):
+                if (self._allows_idle_chatter()
+                        and self.freq_controller.can_output("idle:quiet", is_idle=True)):
                     text = self.dialogue.generate("idle:quiet", {}, mood)
                     self._safe_say(text, mood, "tired")
                     self.freq_controller.record_output("idle:quiet")

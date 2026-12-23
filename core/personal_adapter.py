@@ -29,6 +29,7 @@ _ALLOWED = {
     "working_style": {"problem_first", "assets_first", "experiment_first"},
     "feedback": {"direct", "gentle", "evidence_first"},
     "language": {"zh", "en", "bilingual"},
+    "idle_chatter": {"allow", "quiet"},
 }
 _OPS = {"SET", "CLEAR", "PENDING", "REJECT"}
 _ID = re.compile(r"[0-9a-f]{8}\Z")
@@ -212,3 +213,18 @@ def project_personal_fingerprint(gateway, *, owner_scope, area, now_epoch, targe
             "rejected_ids": sorted(cid for cid in rejected if by_id[cid]["area"] in {"global", area}),
             "data_class": "PRIVATE", "authentication_proven": False,
             "execution_authorized": False, "write_action": None}
+
+
+def idle_chatter_allowed(gateway, *, owner_scope, area, now_epoch,
+                         expected_history_sha256=None):
+    """Local read-only routing: optional chatter requires explicit opt-in.
+
+    Missing, pending, cleared or conflicting preferences do not authorize an
+    interruption. The caller supplies the trusted owner scope; this is not
+    authentication, mood inference, task authorization or a model context.
+    """
+    state = project_personal_fingerprint(
+        gateway, owner_scope=owner_scope, area=area, now_epoch=now_epoch,
+        expected_history_sha256=expected_history_sha256,
+    )
+    return state["effective"].get("idle_chatter") == "allow"
