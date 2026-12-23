@@ -67,7 +67,9 @@ from __future__ import annotations
 
 import argparse
 import json
+import ntpath
 import os
+import re
 import subprocess
 import sys
 from datetime import datetime
@@ -326,14 +328,25 @@ def build_receipt(root: Path, *, processes=_OBSERVE, task_definition=_OBSERVE,
         expected_arguments = (task_definition.get("arguments") or "").strip()
         expected_executable = (task_definition.get("command") or "").strip()
         live_line = live.get("command_line") or ""
-        basename = os.path.basename(expected_executable).lower()
+        # This receipt describes Windows Scheduler even when replayed on
+        # Linux. Compare the executable token, not a substring anywhere in
+        # arguments (which could merely mention pythonw.exe).
+        basename = ntpath.basename(expected_executable.strip('"')).casefold()
+        first = re.match(r'^\s*(?:"([^"]+)"|(\S+))', live_line)
+        token = (first.group(1) or first.group(2)) if first else ""
+        actual_basename = ntpath.basename(token).casefold()
+        observed_executable = live.get("executable") or ""
+        observed_basename = ntpath.basename(observed_executable.strip('"')).casefold()
         definition_basis = {
             "expected_arguments": expected_arguments or None,
             "expected_executable": expected_executable or None,
             "arguments_present_in_live_command_line": bool(
                 expected_arguments and expected_arguments in live_line),
             "executable_basename_present_in_live_command_line": bool(
-                basename and basename in live_line.lower()),
+                basename and actual_basename == basename
+                and (not observed_basename or observed_basename == basename)),
+            "live_executable_token_basename": actual_basename or None,
+            "observed_executable_basename": observed_basename or None,
             "live_command_line": live_line or None,
         }
         definition_agrees = bool(

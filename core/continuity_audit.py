@@ -20,6 +20,7 @@ from typing import Any, Dict, Iterable, List, Optional, Tuple
 
 
 SCHEMA_VERSION = 1
+LINEAGE_PIN_SCHEMA = "ace.continuity.lineage_pin.v1"
 REQUIRED_ANCHORS = (
     "AGENTS.md",
     "ace_config.json",
@@ -219,7 +220,7 @@ class ContinuityAuditor:
         reasons: List[str] = []
         try:
             lines = self.ledger_path.read_text(encoding="utf-8").splitlines()
-        except OSError:
+        except (OSError, UnicodeError):
             return [], ["LEDGER_UNREADABLE"]
         for number, line in enumerate(lines, start=1):
             if not line.strip():
@@ -243,6 +244,143 @@ class ContinuityAuditor:
                 reasons.append("LEDGER_CHAIN_BREAK")
             previous_hash = entry_hash if isinstance(entry_hash, str) else None
         return entries, list(dict.fromkeys(reasons))
+
+    @staticmethod
+    def _is_sha256(value: Any) -> bool:
+        return isinstance(value, str) and len(value) == 64 and all(c in "0123456789abcdef" for c in value)
+
+    def _lineage_entries(self) -> Tuple[List[Dict[str, Any]], List[str]]:
+        """Reuse existing ledger verification, also bind the per-entry anchors."""
+        entries, reasons = self._load_ledger()
+        for entry in entries:
+            anchors = entry.get("anchors")
+            if (entry.get("schema_version") != SCHEMA_VERSION or not isinstance(anchors, dict)
+                    or not all(isinstance(path, str) and self._is_sha256(digest)
+                               for path, digest in anchors.items())
+                    or entry.get("anchor_set_sha256") != _sha256_json(anchors)):
+                reasons.append("LEDGER_ANCHOR_BINDING_INVALID")
+        return entries, list(dict.fromkeys(reasons))
+
+    def lineage_pin(self) -> Dict[str, Any]:
+        """Export a small external checkpoint, without adding any ledger entry.
+
+        The caller must save this pin independently of the checkout being
+        migrated. It describes the exact recorded snapshot, not personal
+        identity, proof of an authorized root change, or an exclusive lease.
+        """
+        entries, reasons = self._lineage_entries()
+        anchors, anchor_reasons = self._anchors()
+        reasons.extend(anchor_reasons)
+        if reasons:
+            return {"status": "INVALID_SNAPSHOT", "reason_codes": reasons, "pin": None,
+                    "write_action": None}
+        if not entries:
+            return {"status": "NO_RECORDED_CHECKPOINT", "pin": None, "write_action": None}
+        tip = entries[-1]
+        if tip.get("anchor_set_sha256") != _sha256_json(anchors):
+            return {"status": "CURRENT_ANCHORS_DIFFER_FROM_RECORDED_PIN", "pin": None,
+                    "write_action": None}
+        return {"status": "PIN_EXPORTED", "pin": {
+            "schema": LINEAGE_PIN_SCHEMA,
+            "genesis_sha256": entries[0]["entry_hash"],
+            "tip_sha256": tip["entry_hash"],
+            "entry_count": len(entries),
+            "anchor_set_sha256": tip["anchor_set_sha256"],
+        }, "exclusive_identity_proven": False, "write_action": None}
+
+    def verify_lineage_pin(self, pin: Any) -> Dict[str, Any]:
+        """Compare against a trusted checkpoint retained outside this checkout.
+
+        Exact match verifies recorded snapshot continuity, even after relocating
+        the directory. A valid extension is only ancestry, not permission for
+        anchor changes. A missing/truncated/changing chain is not a new baseline.
+        """
+        result: Dict[str, Any] = {"status": "INVALID_PIN", "write_action": None,
+                                  "exclusive_identity_proven": False,
+                                  "execution_authorized": False,
+                                  "anchor_transition_authorized": False}
+        required = {"schema", "genesis_sha256", "tip_sha256", "entry_count", "anchor_set_sha256"}
+        if (not isinstance(pin, dict) or set(pin) != required
+                or pin["schema"] != LINEAGE_PIN_SCHEMA
+                or type(pin["entry_count"]) is not int or not 1 <= pin["entry_count"] <= 2**63-1
+                or not all(self._is_sha256(pin[key]) for key in
+                           ("genesis_sha256", "tip_sha256", "anchor_set_sha256"))):
+            return result
+        entries, reasons = self._lineage_entries()
+        current, anchor_reasons = self._anchors()
+        reasons.extend(anchor_reasons)
+        if reasons:
+            result.update(status="INVALID_SNAPSHOT", reason_codes=reasons)
+            return result
+        if not entries:
+            result["status"] = "MISSING_LEDGER"
+            return result
+        result["current_entry_count"] = len(entries)
+        result["current_tip_sha256"] = entries[-1]["entry_hash"]
+        if entries[0]["entry_hash"] != pin["genesis_sha256"]:
+            result["status"] = "DISTINCT_GENESIS"
+            return result
+        offset = pin["entry_count"] - 1
+        if len(entries) <= offset:
+            result["status"] = "TRUNCATED_BEFORE_PIN"
+            return result
+        match = entries[offset]
+        if (match["entry_hash"] != pin["tip_sha256"]
+                or match["anchor_set_sha256"] != pin["anchor_set_sha256"]):
+            result["status"] = "PIN_NOT_IN_LOCAL_LINEAGE"
+            return result
+        result["pinned_prefix_present"] = True
+        tail = entries[offset + 1:]
+        result["additional_receipts"] = len(tail)
+        result["anchor_set_changed_since_pin"] = any(
+            entry["anchor_set_sha256"] != pin["anchor_set_sha256"] for entry in tail
+        ) or _sha256_json(current) != pin["anchor_set_sha256"]
+        if result["anchor_set_changed_since_pin"]:
+            result["status"] = "ANCHORS_CHANGED_REVIEW_REQUIRED"
+        elif tail:
+            result["status"] = "PIN_IS_ANCESTOR"
+        else:
+            result["status"] = "PIN_MATCH"
+        return result
+
+    def compare_lineage(self, peer: "ContinuityAuditor") -> Dict[str, Any]:
+        """Compare two explicitly provided local ledgers without merging them.
+
+        New independent baselines, copies, extensions and diverging forks are
+        distinct cases. Pairwise comparison detects only the histories present;
+        it cannot establish that some unseen copy is not still running.
+        """
+        result: Dict[str, Any] = {"status": "INVALID_LEDGER", "write_action": None,
+                                  "exclusive_identity_proven": False,
+                                  "execution_authorized": False}
+        left, left_reasons = self._lineage_entries()
+        right, right_reasons = peer._lineage_entries()
+        if left_reasons or right_reasons:
+            result.update(left_reason_codes=left_reasons, right_reason_codes=right_reasons)
+            return result
+        if not left or not right:
+            result["status"] = "NO_HISTORY_TO_COMPARE"
+            return result
+        common = 0
+        for a, b in zip(left, right):
+            if a["entry_hash"] != b["entry_hash"]:
+                break
+            common += 1
+        result.update(common_entry_count=common, left_entry_count=len(left),
+                      right_entry_count=len(right),
+                      left_tip_sha256=left[-1]["entry_hash"], right_tip_sha256=right[-1]["entry_hash"])
+        if common == 0:
+            status = "DISTINCT_GENESIS"
+        elif common == len(left) == len(right):
+            status = "SAME_TIP_COPY_UNDISTINGUISHED"
+        elif common == len(left):
+            status = "LEFT_IS_ANCESTOR"
+        elif common == len(right):
+            status = "RIGHT_IS_ANCESTOR"
+        else:
+            status = "COMMON_HISTORY_DIVERGED"
+        result["status"] = status
+        return result
 
     def audit(
         self,
@@ -319,6 +457,9 @@ class ContinuityAuditor:
                 "does_not_prove_a_running_daemon_loaded_current_anchors_without_matching_startup_snapshot",
                 "does_not_prove_a_natural_cycle_completed",
                 "does_not_promote_free_zone_or_change_admission",
+                "does_not_verify_against_an_independently_held_lineage_pin",
+                "does_not_establish_instance_exclusivity_or_detect_unseen_forks",
+                "does_not_attest_authorization_of_anchor_changes",
             ],
             "side_effects": {"taskpool_mutated": False, "model_called": False, "production_changed": False},
         }

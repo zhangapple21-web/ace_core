@@ -262,3 +262,15 @@ def test_print_only_reads_without_recording(tmp_path, capsys, monkeypatch):
     assert receipt_module.main(["--root", str(root), "--print-only"]) == 0
     assert not path.is_file()
     assert json.loads(capsys.readouterr().out)["schema"] == "ace.runtime_identity_receipt.v1"
+
+
+def test_executable_name_mentioned_only_in_arguments_is_not_identity_evidence(tmp_path):
+    root = _root(tmp_path)
+    live = _process(4242)
+    args = r'"C:\tmp\ace_core\ace.py" daemon --serve'
+    live["command_line"] = "notpythonw.exe " + args + " pythonw.exe"
+    live["executable"] = r"C:\fake\notpythonw.exe"
+    receipt = _receipt(root, processes=[live], task={"available": True,
+                        "command": r"C:\real\pythonw.exe", "arguments": args})
+    assert receipt["definition_matches_live_command_line"] is False
+    assert receipt["definition_match_basis"]["arguments_present_in_live_command_line"] is True
