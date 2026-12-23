@@ -412,6 +412,272 @@ def main(argv: list[str] | None = None) -> int:
     return 0
 
 
+# Isolated utility replay. It deliberately consumes the existing Evolution
+# Kernel packet and canonical ClosedLoopEngine comparison instead of creating
+# another reward verifier, experience store, or scheduling path.
+UTILITY_SCHEMA = "ace.evolution.utility_replay.v1"
+UTILITY_MAX_EVENTS = 128
+UTILITY_MAX_BYTES = 1_048_576
+
+
+def _utility_digest(value: Any) -> str:
+    try:
+        encoded = json.dumps(value, ensure_ascii=False, sort_keys=True,
+                             separators=(",", ":"), allow_nan=False).encode("utf-8")
+    except (TypeError, ValueError, UnicodeError, RecursionError) as error:
+        raise ValueError("utility_invalid_json") from error
+    if len(encoded) > UTILITY_MAX_BYTES:
+        raise ValueError("utility_byte_budget")
+    return hashlib.sha256(encoded).hexdigest()
+
+
+def _utility_hash(value: Any) -> bool:
+    return isinstance(value, str) and len(value) == 64 and all(c in "0123456789abcdef" for c in value)
+
+
+def utility_history_digest(events: list[dict[str, Any]]) -> str:
+    """Canonical history digest, to be pinned by the trusted caller externally."""
+    if not isinstance(events, list) or len(events) > UTILITY_MAX_EVENTS:
+        raise ValueError("utility_event_budget")
+    return _utility_digest(events)
+
+
+def replay_candidate_utility(
+    *,
+    scope: str,
+    candidate_id: str,
+    events: list[dict[str, Any]],
+    expected_history_sha256: str,
+    initial_weight: int = 1000,
+    weight_min: int = 100,
+    weight_max: int = 2000,
+    eta_plus: int = 200,
+    eta_minus: int = 100,
+    revisit_after_seconds: int = 604800,
+) -> dict[str, Any]:
+    """Project four utility states from independently pinned review history.
+
+    Integers are fixed-point score units, not a probability or an epistemic
+    status. CORE means useful in the experiment/context under review, NOT
+    production approval. A trusted caller must check source bytes/receipt
+    authenticity before pinning the history; hashes alone prove no truth.
+    The original history is not mutated or deleted. No file or model calls.
+    """
+    ints = (initial_weight, weight_min, weight_max, eta_plus, eta_minus, revisit_after_seconds)
+    if (any(type(v) is not int for v in ints)
+            or not 0 < weight_min <= initial_weight <= weight_max <= 1_000_000
+            or not 0 < eta_plus <= weight_max or not 0 < eta_minus <= weight_max
+            or not 0 < revisit_after_seconds <= 31_536_000
+            or not isinstance(scope, str) or not scope.strip() or len(scope) > 128
+            or not isinstance(candidate_id, str) or not candidate_id.strip() or len(candidate_id) > 128):
+        raise ValueError("utility_invalid_policy_or_identity")
+    history_hash = utility_history_digest(events)
+    if history_hash != expected_history_sha256:
+        raise ValueError("utility_history_digest_mismatch")
+
+    phase, weight = "PENDING", initial_weight
+    context = version = None
+    last_at = None
+    failures, transitions = [], []
+    seen_event_ids, seen_packet_ids, seen_evidence, seen_reviews = set(), set(), set(), set()
+    for event in events:
+        if not isinstance(event, dict) or set(event) != {
+            "event_id", "op", "at", "context_sha256", "version", "reason",
+            "evidence_sha256", "packet",
+        }:
+            raise ValueError("utility_event_schema")
+        eid, at, ctx, ver = event["event_id"], event["at"], event["context_sha256"], event["version"]
+        refs = event["evidence_sha256"]
+        if (not isinstance(eid, str) or not eid.strip() or len(eid) > 128 or eid in seen_event_ids
+                or type(at) is not int or at < 0 or (last_at is not None and at < last_at)
+                or not _utility_hash(ctx) or not isinstance(ver, str) or not ver.strip() or len(ver) > 128
+                or not isinstance(event["reason"], str) or not event["reason"].strip()
+                or len(event["reason"]) > 1024 or not isinstance(refs, list) or len(refs) > 32
+                or not all(_utility_hash(ref) for ref in refs) or len(set(refs)) != len(refs)):
+            raise ValueError("utility_event_invalid")
+        before = phase, weight
+        triggers = []
+        if last_at is not None:
+            if set(refs) - seen_evidence:
+                triggers.append("NEW_EVIDENCE")
+            if ctx != context:
+                triggers.append("NEW_CONTEXT")
+            if ver != version:
+                triggers.append("NEW_VERSION")
+            if at - last_at >= revisit_after_seconds:
+                triggers.append("PERIODIC_REVIEW")
+        if event["op"] == "REEVALUATE":
+            if last_at is None or not triggers or event["packet"] is not None:
+                raise ValueError("utility_reevaluation_without_trigger")
+            phase, utility, decision = "PENDING", 0, "REEVALUATION_OPENED"
+        elif event["op"] == "REVIEW":
+            if phase in {"SUBMERGED", "FAILED"}:
+                raise ValueError("utility_reopen_required")
+            if last_at is not None and (ctx != context or ver != version):
+                raise ValueError("utility_context_reopen_required")
+            packet = validate_packet(event["packet"])
+            if packet.get("scope") != scope or packet.get("candidate_id") != candidate_id:
+                raise ValueError("utility_foreign_candidate")
+            if (not refs or not packet["observation"].get("evidence")
+                    or not packet.get("source_content_key")):
+                raise ValueError("utility_evidence_required")
+            packet_id = packet["packet_sha256"]
+            key = (ctx, ver, tuple(sorted(refs)))
+            if packet_id in seen_packet_ids or key in seen_reviews:
+                raise ValueError("utility_duplicate_review")
+            # Existing canonical comparison, not caller/model self-rated +1.
+            verdict = assess_promotion(packet.get("experiment"))
+            decision = verdict["status"]
+            if packet.get("decision", {}).get("status") != decision:
+                raise ValueError("utility_packet_decision_mismatch")
+            if verdict.get("reason") in {"evaluation_conflicts_with_canonical_comparison"}:
+                phase, utility = "PENDING", 0
+            elif decision == "PROMOTE":
+                phase, utility = "CORE", 1
+                weight = min(weight_max, weight + eta_plus)
+            elif decision == "ROLLBACK_REQUIRED":
+                phase, utility = "FAILED", -1
+                weight = max(weight_min, weight - eta_minus)
+                failures.append({"event_id": eid, "candidate_id": candidate_id,
+                                 "reason": event["reason"], "evidence_sha256": list(refs),
+                                 "packet_sha256": packet_id, "at": at, "version": ver,
+                                 "context_sha256": ctx, "decision": decision,
+                                 "verification_reason": verdict.get("reason")})
+            elif decision == "REJECTED_NO_MEASURABLE_GAIN" and verdict.get("reason") != "evaluation_conflicts_with_canonical_comparison":
+                phase, utility = "SUBMERGED", -1
+                weight = max(weight_min, weight - eta_minus)
+            else:
+                phase, utility = "PENDING", 0
+            seen_packet_ids.add(packet_id)
+            seen_reviews.add(key)
+        else:
+            raise ValueError("utility_unknown_operation")
+        transitions.append({"event_id": eid, "from": before[0], "to": phase,
+                            "weight_before": before[1], "weight_after": weight,
+                            "utility": utility, "decision": decision,
+                            "reevaluation_triggers": triggers if event["op"] == "REEVALUATE" else []})
+        seen_event_ids.add(eid)
+        seen_evidence.update(refs)
+        context, version, last_at = ctx, ver, at
+
+    return {
+        "schema": UTILITY_SCHEMA, "scope": scope, "candidate_id": candidate_id,
+        "history_sha256": history_hash, "phase": phase, "weight": weight,
+        "policy": {"initial_weight": initial_weight, "weight_min": weight_min,
+                   "weight_max": weight_max, "eta_plus": eta_plus, "eta_minus": eta_minus,
+                   "revisit_after_seconds": revisit_after_seconds},
+        "context_sha256": context, "version": version, "last_at": last_at,
+        "transitions": transitions, "failure_history": failures,
+        "seen_evidence_sha256": sorted(seen_evidence), "retention_required": True,
+        "execution_authorized": False, "production_integration": False,
+        "promotion_authorized": False, "write_action": None,
+    }
+
+
+def utility_review_target(state: Mapping[str, Any], *, context_sha256: str,
+                          version: str, evidence_sha256: list[str], at: int) -> dict[str, Any]:
+    """Read-only eligibility for existing route_learning, not another queue."""
+    if (not isinstance(state, Mapping) or state.get("schema") != UTILITY_SCHEMA
+            or not _utility_hash(context_sha256) or not isinstance(version, str) or not version.strip()
+            or type(at) is not int or at < 0 or not isinstance(evidence_sha256, list)
+            or len(evidence_sha256) > 32 or not all(_utility_hash(ref) for ref in evidence_sha256)):
+        raise ValueError("utility_review_target_invalid")
+    revisit_after_seconds = state["policy"]["revisit_after_seconds"]
+    last = state.get("last_at")
+    if last is not None and at < last:
+        raise ValueError("utility_time_regression")
+    triggers = []
+    if set(evidence_sha256) - set(state["seen_evidence_sha256"]):
+        triggers.append("NEW_EVIDENCE")
+    if last is not None and context_sha256 != state["context_sha256"]:
+        triggers.append("NEW_CONTEXT")
+    if last is not None and version != state["version"]:
+        triggers.append("NEW_VERSION")
+    if last is not None and at - last >= revisit_after_seconds:
+        triggers.append("PERIODIC_REVIEW")
+    if state["phase"] == "PENDING" and last is None:
+        triggers.append("UNREVIEWED")
+    target = None
+    if triggers:
+        target = {"candidate_id": state["candidate_id"],
+                  "source_kind": ("internal_failure" if state["phase"] in {"FAILED", "PENDING"}
+                                  and state["failure_history"] else "internal_metric"),
+                  "observation": {"evidence": [row["packet_sha256"] for row in state["failure_history"]]
+                                              + list(evidence_sha256)},
+                  "reason": ",".join(triggers)}
+    return {"target": target, "triggers": triggers, "execution_authorized": False, "write_action": None}
+
+
+def project_reviewed_claim_core(
+    claims: list[dict[str, Any]], evidence_context: list[Any], *,
+    scope: str, context_sha256: str, version: str,
+    mandatory_ids: list[str], review_histories: Mapping[str, Any],
+    max_optional: int = 4,
+) -> dict[str, Any]:
+    """Rank optional *reviewed* roots, then reuse mandatory dependency closure.
+
+    Peer/unknown/failed claims required by the task or a counterexample are
+    never filtered out by utility. Caller-supplied pinned histories refer to
+    the exact normalized claim content key; old context/version is pending.
+    """
+    from .neuro_symbolic_claims import (
+        MAX_CLAIMS, audit_symbolic_claims, claims_from_audit, project_minimal_claim_core,
+    )
+
+    if (not _utility_hash(context_sha256) or not isinstance(version, str) or not version.strip()
+            or type(max_optional) is not int or not 0 <= max_optional <= MAX_CLAIMS
+            or not isinstance(review_histories, Mapping) or len(review_histories) > MAX_CLAIMS):
+        raise ValueError("utility_projection_input")
+    base = project_minimal_claim_core(claims, evidence_context, required_ids=mandatory_ids)
+    if base["status"] not in {"CORE_READY_UNVERIFIED", "CORE_NEEDS_REVIEW"}:
+        return {"status": base["status"], "reason": base["reason"], "projection": base,
+                "write_action": None, "execution_authorized": False}
+    audited = audit_symbolic_claims(claims, evidence_context)
+    by_id = {row["claim_id"]: row for row in claims_from_audit(audited)}
+    if not set(review_histories).issubset(by_id):
+        raise ValueError("utility_projection_unknown_claim")
+    states = {}
+    partitions = {key: [] for key in ("CORE", "PENDING", "SUBMERGED", "FAILED")}
+    scores = []
+    required = set(mandatory_ids)
+    for cid, claim in sorted(by_id.items()):
+        review = review_histories.get(cid)
+        if review is None:
+            partitions["PENDING"].append(cid)
+            continue
+        if not isinstance(review, Mapping) or set(review) != {"events", "history_sha256"}:
+            raise ValueError("utility_projection_history_schema")
+        history = review["events"]
+        if not isinstance(history, list) or len(history) > UTILITY_MAX_EVENTS:
+            raise ValueError("utility_event_budget")
+        content_key = "claim:" + _utility_digest(claim)
+        for event in history:
+            if not isinstance(event, dict):
+                raise ValueError("utility_event_schema")
+            if event.get("op") == "REVIEW":
+                packet = event.get("packet")
+                if not isinstance(packet, Mapping) or packet.get("source_content_key") != content_key:
+                    raise ValueError("utility_review_not_bound_to_claim")
+        state = replay_candidate_utility(scope=scope, candidate_id=cid, events=history,
+                                         expected_history_sha256=review["history_sha256"])
+        states[cid] = state
+        phase = state["phase"]
+        if phase == "CORE" and (state["context_sha256"] != context_sha256
+                                or state["version"] != version):
+            phase = "PENDING"
+        partitions[phase].append(cid)
+        if phase == "CORE" and cid not in required:
+            scores.append((-state["weight"], cid))
+    remaining = MAX_CLAIMS - len(required)
+    optional = [cid for _, cid in sorted(scores)[:min(max_optional, remaining)]]
+    projection = project_minimal_claim_core(claims, evidence_context,
+                                           required_ids=sorted(required | set(optional)))
+    return {"status": projection["status"], "projection": projection,
+            "partitions": partitions, "selected_optional_ids": optional,
+            "mandatory_ids": sorted(required), "states": states,
+            "promotion_authorized": False, "execution_authorized": False, "write_action": None}
+
+
 if __name__ == "__main__":
     raise SystemExit(main())
 
