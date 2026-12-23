@@ -140,6 +140,19 @@ class FreeZoneModelResearch:
             "usage": usage,
             "latency_ms": self._bounded_int(response.get("latency_ms"), upper=3_600_000),
             "prompt_sha256": hashlib.sha256(prompt.encode("utf-8")).hexdigest(),
+            # The old digest describes only the user message. A frame experiment
+            # can vary the system prompt while leaving that digest unchanged.
+            # Preserve it for existing readers and bind the full declared context
+            # separately (not a claim about provider-side prompt reconstruction).
+            "request_context_sha256": _digest({
+                "schema": "ace.free_zone.request_context.v1",
+                "messages": request["messages"],
+                "system_prompt": system_prompt,
+                "role": role,
+                "response_contract": response_contract,
+                "selected_model": model_id,
+                "max_tokens": max_tokens,
+            }),
             "response_sha256": hashlib.sha256(raw_content.encode("utf-8")).hexdigest() if raw_content else "",
             "response_chars": len(raw_content),
             "research_material": material,
