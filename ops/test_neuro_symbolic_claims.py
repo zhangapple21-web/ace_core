@@ -338,3 +338,117 @@ def test_absent_or_empty_claims_are_reported_without_side_effects():
     result = audit_symbolic_claims([])
     assert result["status"] == "NO_CLAIMS"
     _effects(result)
+
+
+def _core_fixture():
+    # A target depends on a supporting claim that has an opposing claim. The
+    # opposition itself requires a second source claim. Two unrelated atoms
+    # are unnecessary for this local goal and remain in the original bundle.
+    rows = [
+        _claim("target", subject="delivery", predicate="requires check",
+               epistemic_status="INFERENCE", evidence_refs=[], premise_ids=["support"]),
+        _claim("support"),
+        _claim("opposition", polarity="REFUTES", epistemic_status="INFERENCE",
+               evidence_refs=[], premise_ids=["counter-source"]),
+        _claim("counter-source", subject="artifact", predicate="exists"),
+        _claim("irrelevant-a", subject="weather"),
+        _claim("irrelevant-b", subject="device"),
+    ]
+    return rows, [{"source": "admission:source-1", "content": "fixture"}]
+
+
+def test_minimal_core_preserves_the_counterclaim_and_its_transitive_premise():
+    import copy
+    from core.neuro_symbolic_claims import project_minimal_claim_core
+    rows, evidence = _core_fixture()
+    before = copy.deepcopy(rows)
+    result = project_minimal_claim_core(rows, evidence, required_ids=["target"])
+    assert result["status"] == "CORE_NEEDS_REVIEW"
+    assert result["core_ids"] == ["counter-source", "opposition", "support", "target"]
+    assert result["omitted_ids"] == ["irrelevant-a", "irrelevant-b"]
+    assert result["potential_before"] == {"hard_violations": 0, "claim_count": 6}
+    assert result["potential_after"] == {"hard_violations": 0, "claim_count": 4}
+    assert result["retained_conflict_count"] == 1
+    assert rows == before
+    assert not result["persistent_write"] and not result["execution_authorized"]
+    assert result["truth_status"] == "UNVERIFIED"
+    assert project_minimal_claim_core(list(reversed(rows)), evidence,
+                                     required_ids=["target"]) == result
+
+
+def test_minimal_core_matches_exhaustive_feasible_subsets():
+    import itertools
+    from core.neuro_symbolic_claims import project_minimal_claim_core
+    rows, evidence = _core_fixture()
+    expected_groups = [{"support", "opposition"}]
+    feasible = []
+    for n in range(len(rows) + 1):
+        for subset in itertools.combinations(rows, n):
+            ids = {row["claim_id"] for row in subset}
+            if "target" not in ids:
+                continue
+            if any(not set(row["premise_ids"]).issubset(ids) for row in subset):
+                continue
+            if any(group & ids and not group.issubset(ids) for group in expected_groups):
+                continue
+            feasible.append(ids)
+    result = project_minimal_claim_core(rows, evidence, required_ids=["target"])
+    assert len(result["core_ids"]) == min(map(len, feasible))
+    assert all(set(result["core_ids"]).issubset(ids) for ids in feasible)
+
+
+def test_core_budget_exhaustion_retracts_without_returning_partial_core():
+    from core.neuro_symbolic_claims import project_minimal_claim_core
+    rows, evidence = _core_fixture()
+    held = project_minimal_claim_core(rows, evidence, required_ids=["target"], max_rounds=1)
+    assert held["status"] == "HOLD"
+    assert held["core_ids"] is None and held["potential_after"] is None
+    assert held["checkpoint_ids"] == sorted(row["claim_id"] for row in rows)
+    assert held["persistent_write"] is False
+
+
+def test_invalid_source_cannot_be_laundered_by_discarding_bad_claim():
+    from core.neuro_symbolic_claims import project_minimal_claim_core
+    rows, evidence = _core_fixture()
+    rows.append(_claim("invalid", evidence_refs=["missing"]))
+    result = project_minimal_claim_core(rows, evidence, required_ids=["target"])
+    assert result["status"] == "FAIL"
+    assert result["core_ids"] is None and result["checkpoint_ids"] is None
+    assert "UNRESOLVED_EVIDENCE_REF" in result["issue_codes"]
+
+
+def test_core_unknown_root_and_unknown_status_stay_explicit():
+    from core.neuro_symbolic_claims import project_minimal_claim_core
+    rows, evidence = _core_fixture()
+    rows.append(_claim("unknown", subject="future", epistemic_status="UNKNOWN",
+                       polarity="UNKNOWN", evidence_refs=[], premise_ids=[]))
+    result = project_minimal_claim_core(rows, evidence, required_ids=["unknown"])
+    assert result["core_ids"] == ["unknown"]
+    assert result["truth_status"] == "UNVERIFIED"
+    assert result["status"] == "CORE_READY_UNVERIFIED"
+    missing = project_minimal_claim_core(rows, evidence, required_ids=["missing"])
+    assert missing["status"] == "FAIL" and missing["reason"] == "required_claim_missing"
+
+
+def test_large_bounded_core_compacts_32_atoms_to_four_without_losing_relevant_conflict():
+    from core.neuro_symbolic_claims import project_minimal_claim_core
+    rows, evidence = _core_fixture()
+    rows.extend(_claim(f"unrelated-{n}", subject=f"independent topic {n}")
+                for n in range(26))
+    receipt = project_minimal_claim_core(rows, evidence, required_ids=["target"])
+    assert receipt["potential_before"]["claim_count"] == 32
+    assert receipt["potential_after"]["claim_count"] == 4
+    assert receipt["retained_conflict_count"] == 1
+    assert len(receipt["omitted_ids"]) == 28
+
+
+def test_unrelated_conflict_is_reported_as_omitted_not_resolved():
+    from core.neuro_symbolic_claims import project_minimal_claim_core
+    rows, evidence = _core_fixture()
+    rows.extend([_claim("unrelated-support", subject="unrelated claim"),
+                 _claim("unrelated-refute", subject="unrelated claim", polarity="REFUTES")])
+    receipt = project_minimal_claim_core(rows, evidence, required_ids=["target"])
+    assert receipt["retained_conflict_count"] == 1
+    assert receipt["omitted_conflict_count"] == 1
+    assert {"unrelated-support", "unrelated-refute"}.issubset(receipt["omitted_ids"])
+    assert receipt["status"] == "CORE_NEEDS_REVIEW"

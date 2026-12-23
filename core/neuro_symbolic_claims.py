@@ -701,3 +701,286 @@ def _report(
             "promotion_authorized": False,
         },
     }
+
+
+CORE_PROJECTION_VERSION = "ace.neuro_symbolic_core_projection.v1"
+
+
+def project_minimal_claim_core(
+    claims: Any,
+    evidence_context: Sequence[Any] | None,
+    *,
+    required_ids: Sequence[str],
+    max_rounds: int = MAX_CLAIMS,
+) -> dict[str, Any]:
+    """Bounded least dependency-closed subset of caller-selected atomic claims.
+
+    All premises and the entire opposing-polarity group of every retained
+    claim must remain. The exact least fixed point is minimal under these
+    declared constraints, not a semantic minimum or a truth decision.
+    The original complete audit is the retraction checkpoint. Invalid input
+    cannot be made valid by silently dropping bad rows. No model calls, writes,
+    evidence promotion, or modification of the supplied claims occurs.
+    """
+    import json
+
+    def digest(rows):
+        return hashlib.sha256(json.dumps(
+            rows, sort_keys=True, ensure_ascii=False, separators=(",", ":")
+        ).encode("utf-8")).hexdigest()
+
+    receipt = {
+        "contract_version": CORE_PROJECTION_VERSION,
+        "status": "FAIL",
+        "reason": "invalid_input",
+        "truth_status": "UNVERIFIED",
+        "execution_authorized": False,
+        "promotion_authorized": False,
+        "persistent_write": False,
+        "model_called": False,
+        "core_ids": None,
+        "checkpoint_ids": None,
+        "source_claim_sha256": None,
+        "core_claim_sha256": None,
+        "rounds": 0,
+        "potential_before": None,
+        "potential_after": None,
+        "retained_conflict_count": None,
+        "omitted_conflict_count": None,
+    }
+    if (type(max_rounds) is not int or not 1 <= max_rounds <= MAX_CLAIMS
+            or not isinstance(required_ids, (list, tuple))
+            or not 1 <= len(required_ids) <= MAX_CLAIMS
+            or any(not isinstance(item, str) or not item.strip() or len(item) > 64
+                   for item in required_ids)
+            or len(set(required_ids)) != len(required_ids)
+            or (evidence_context is not None and not isinstance(evidence_context, (list, tuple)))):
+        return receipt
+    audit = audit_symbolic_claims(claims, evidence_context)
+    if audit["status"] not in {"TRACEABLE_UNVERIFIED", "NEEDS_REVIEW"}:
+        receipt["reason"] = "source_audit_" + audit["status"].lower()
+        receipt["issue_codes"] = sorted({issue["code"] for issue in audit["issues"]})
+        return receipt
+    source_rows = sorted(claims_from_audit(audit), key=lambda row: row["claim_id"])
+    by_id = {row["claim_id"]: row for row in source_rows}
+    all_ids = set(by_id)
+    receipt["source_claim_sha256"] = digest(source_rows)
+    receipt["checkpoint_ids"] = sorted(all_ids)
+    # Lexicographic feasible-state potential: hard violations first, then
+    # atom cardinality. Conflicts are review obligations, NOT violations to be
+    # erased by deleting one of the competing claims.
+    receipt["potential_before"] = {"hard_violations": 0, "claim_count": len(all_ids)}
+    roots = set(required_ids)
+    if not roots.issubset(all_ids):
+        receipt["reason"] = "required_claim_missing"
+        return receipt
+    groups = [set(conflict["claim_ids"]) for conflict in audit["conflicts"]]
+    dependencies = {cid: set(row["premise_ids"]) for cid, row in by_id.items()}
+    for group in groups:
+        for cid in group:
+            dependencies[cid].update(group - {cid})
+
+    core = roots.copy()
+    for round_number in range(1, max_rounds + 1):
+        expanded = core | set().union(*(dependencies[cid] for cid in core))
+        receipt["rounds"] = round_number
+        if expanded == core:
+            break
+        core = expanded
+    else:
+        # Never return a partial core. The full, audited original remains the
+        # only admissible retraction point; caller may retry under its budget.
+        receipt.update(status="HOLD", reason="expansion_budget_exhausted")
+        return receipt
+
+    core_rows = [row for row in source_rows if row["claim_id"] in core]
+    recheck = audit_symbolic_claims(core_rows, evidence_context)
+    violations = len(roots - core) + sum(len(dependencies[cid] - core) for cid in core)
+    if violations or recheck["status"] not in {"TRACEABLE_UNVERIFIED", "NEEDS_REVIEW"}:
+        receipt.update(status="HOLD", reason="projection_recheck_failed")
+        return receipt
+    retained = sum(bool(group & core) for group in groups)
+    receipt.update(
+        status="CORE_NEEDS_REVIEW" if retained else "CORE_READY_UNVERIFIED",
+        reason="least_closed_subset",
+        core_ids=sorted(core),
+        omitted_ids=sorted(all_ids - core),
+        core_claim_sha256=digest(core_rows),
+        potential_after={"hard_violations": 0, "claim_count": len(core)},
+        retained_conflict_count=retained,
+        omitted_conflict_count=len(groups) - retained,
+    )
+    return receipt
+
+
+CANDIDATE_RESONANCE_VERSION = "ace.candidate_resonance.v1"
+
+
+def project_candidate_resonance(
+    candidate_claims: Mapping[str, Any],
+    evidence_context: Sequence[Any],
+    *,
+    candidate_lineages: Mapping[str, str],
+    evidence_lineages: Mapping[str, str],
+    required_ids: Sequence[str],
+) -> dict[str, Any]:
+    """Aggregate bounded drafts without voting claims into facts.
+
+    Candidate and evidence lineage labels are supplied by the trusted caller,
+    never generated by the candidates. Distinct labels are *declared* lineages,
+    not proof of statistical independence. Same-signed repetitions are counted
+    once per lineage. All variants of a required proposition (including
+    counterevidence and unknowns) stay in the dependency closure. Unselected
+    material remains in the original caller-owned inputs for later assessment.
+    """
+    import itertools
+    import json
+
+    receipt = {
+        "contract_version": CANDIDATE_RESONANCE_VERSION,
+        "status": "FAIL", "reason": "invalid_input",
+        "truth_status": "UNVERIFIED", "execution_authorized": False,
+        "promotion_authorized": False, "write_action": None,
+        "model_called": False, "persistent_write": False,
+        "resonance": None, "diversity": None, "comparable_pairs": 0,
+        "core_ids": None, "deferred_ids": None, "groups": [],
+    }
+
+    def valid_label(item):
+        return isinstance(item, str) and bool(item.strip()) and len(item) <= 128
+
+    if (not isinstance(candidate_claims, Mapping) or not 1 <= len(candidate_claims) <= 8
+            or not all(isinstance(key, str) and re.fullmatch(r"[A-Za-z0-9_-]{1,10}", key)
+                       for key in candidate_claims)
+            or not isinstance(candidate_lineages, Mapping)
+            or set(candidate_lineages) != set(candidate_claims)
+            or not all(valid_label(label) for label in candidate_lineages.values())
+            or not isinstance(evidence_lineages, Mapping)
+            or len(evidence_lineages) > MAX_EVIDENCE_ITEMS
+            or not all(isinstance(ref, str) and 0 < len(ref) <= MAX_REFERENCE_LENGTH
+                       and valid_label(label) for ref, label in evidence_lineages.items())
+            or not isinstance(evidence_context, (tuple, list))
+            or len(evidence_context) > MAX_EVIDENCE_ITEMS):
+        return receipt
+    if not all(isinstance(rows, list) for rows in candidate_claims.values()):
+        return receipt
+    if not 1 <= sum(map(len, candidate_claims.values())) <= MAX_CLAIMS:
+        receipt["status"], receipt["reason"] = "HOLD", "candidate_budget"
+        return receipt
+
+    # Audit every non-abstaining draft independently before namespace merge.
+    # One candidate may not fabricate a premise from another's draft.
+    clean = {}
+    for name in sorted(candidate_claims):
+        rows = candidate_claims[name]
+        if not rows:
+            clean[name] = []
+            continue
+        audit = audit_symbolic_claims(rows, evidence_context)
+        if audit["status"] not in {"TRACEABLE_UNVERIFIED", "NEEDS_REVIEW"}:
+            receipt["reason"] = "invalid_candidate"
+            receipt["invalid_candidate"] = name
+            return receipt
+        clean[name] = sorted(claims_from_audit(audit), key=lambda row: row["claim_id"])
+
+    combined = combine_symbolic_claim_sets(clean)
+    audit = audit_symbolic_claims(combined, evidence_context)
+    if audit["status"] not in {"TRACEABLE_UNVERIFIED", "NEEDS_REVIEW"}:
+        receipt["reason"] = "invalid_combined_candidates"
+        return receipt
+    by_id = {row["claim_id"]: row for row in claims_from_audit(audit)}
+    triples = defaultdict(set)
+    by_signed = defaultdict(set)
+    lineage_sets = defaultdict(set)
+    # Keep abstaining lineages visible, but empty-vs-empty is not agreement.
+    for lineage in candidate_lineages.values():
+        lineage_sets[lineage]
+    for cid, row in by_id.items():
+        name = cid.split(":", 1)[0]
+        if name not in candidate_lineages:
+            receipt["reason"] = "unbound_candidate_namespace"
+            return receipt
+        triple = tuple(_normalise_term(row[key]) for key in ("subject", "predicate", "object"))
+        signed = triple + (row["polarity"],)
+        triples[triple].add(cid)
+        by_signed[signed].add(cid)
+        # Unknown is a gap, not a vote. Source-free hypotheses still marked
+        # as draft agreement only; the evidence-lineage count remains zero.
+        if row["polarity"] != "UNKNOWN":
+            lineage_sets[candidate_lineages[name]].add(signed)
+
+    pair_scores = []
+    for left, right in itertools.combinations(sorted(lineage_sets), 2):
+        a, b = lineage_sets[left], lineage_sets[right]
+        if a and b:
+            pair_scores.append(len(a & b) / len(a | b))
+    if pair_scores:
+        receipt["resonance"] = sum(pair_scores) / len(pair_scores)
+        receipt["diversity"] = 1.0 - receipt["resonance"]
+    receipt["comparable_pairs"] = len(pair_scores)
+    receipt["candidate_lineage_count"] = len(lineage_sets)
+    receipt["abstaining_lineages"] = sorted(key for key, values in lineage_sets.items() if not values)
+
+    for signed, ids in sorted(by_signed.items()):
+        refs = {ref for cid in ids for ref in by_id[cid]["evidence_refs"]}
+        labelled = {evidence_lineages[ref] for ref in refs if ref in evidence_lineages}
+        receipt["groups"].append({
+            "proposition_sha256": hashlib.sha256(json.dumps(
+                signed, ensure_ascii=False, separators=(",", ":")).encode("utf-8")).hexdigest(),
+            "polarity": signed[-1], "claim_ids": sorted(ids),
+            "candidate_lineage_count": len({
+                candidate_lineages[cid.split(":", 1)[0]] for cid in ids
+            }) if signed[-1] != "UNKNOWN" else 0,
+            "declared_evidence_lineage_count": len(labelled),
+            "unclassified_source_count": len(refs - set(evidence_lineages)),
+        })
+
+    # First validate caller's exact roots against the full original candidate
+    # graph. Do not let a candidate select which dissent is worth retaining.
+    projection = project_minimal_claim_core(combined, evidence_context, required_ids=required_ids)
+    if projection["status"] not in {"CORE_READY_UNVERIFIED", "CORE_NEEDS_REVIEW"}:
+        receipt["status"] = projection["status"]
+        receipt["reason"] = projection["reason"]
+        return receipt
+    roots = set(required_ids)
+    variant_ids = {cid: ids for ids in triples.values() for cid in ids}
+    for _ in range(MAX_CLAIMS):
+        core = set(projection["core_ids"])
+        expanded = roots | set().union(*(variant_ids[cid] for cid in core))
+        if expanded.issubset(core):
+            break
+        roots = expanded
+        projection = project_minimal_claim_core(combined, evidence_context, required_ids=sorted(roots))
+        if projection["status"] not in {"CORE_READY_UNVERIFIED", "CORE_NEEDS_REVIEW"}:
+            receipt["status"], receipt["reason"] = "HOLD", "variant_projection_failed"
+            return receipt
+    else:
+        receipt["status"], receipt["reason"] = "HOLD", "variant_budget"
+        return receipt
+
+    # Distinguish missing evidence, explicit opposition and deferred research.
+    # No low-ranked draft is destroyed, and no label grants promotion.
+    unresolved = sorted(cid for cid in core if by_id[cid]["polarity"] == "UNKNOWN")
+    all_conflicts = [group["claim_ids"] for group in audit["conflicts"]]
+    conflict_ids = {cid for group in all_conflicts for cid in group}
+    for group in receipt["groups"]:
+        ids = set(group["claim_ids"])
+        if ids & core:
+            group["disposition"] = ("RETAIN_REVIEW" if ids & conflict_ids or ids & set(unresolved)
+                                    else "RETAIN_CANDIDATE")
+        else:
+            group["disposition"] = ("DEFER_CONFLICT_REASSESSABLE" if ids & conflict_ids
+                                    else "DEFER_REASSESSABLE")
+    receipt.update(
+        status=("CORE_NEEDS_REVIEW" if projection["status"] == "CORE_NEEDS_REVIEW" or unresolved
+                else "CORE_READY_UNVERIFIED"),
+        reason="dependency_and_variant_closed",
+        core_ids=sorted(core),
+        expanded_required_ids=sorted(roots),
+        deferred_ids=sorted(set(by_id) - core),
+        unknown_core_ids=unresolved,
+        conflicts=[group for group in all_conflicts if core.intersection(group)],
+        deferred_conflicts=[group for group in all_conflicts if not core.intersection(group)],
+        core_claims=[by_id[cid] for cid in sorted(core)],
+    )
+    return receipt
