@@ -22,6 +22,8 @@ from typing import Dict, List, Optional, Any
 from .identity import Identity
 from .lexicon import Lexicon
 from .mirror_constitution import DATA_CLASSES, validate_data_boundary
+from .personal_adapter import (MEMORY_TYPE as PERSONAL_MEMORY_TYPE, CATEGORY as PERSONAL_CATEGORY,
+                               is_personal_owner_tag, validate_personal_record)
 
 
 class MemoryIndexIntegrityError(RuntimeError):
@@ -112,7 +114,17 @@ class MemoryIndex:
         mem_id = str(uuid.uuid4())[:8]
 
         related_concepts = []
-        classifications = self.lexicon.classify(content + " " + title)
+        if memory_type == PERSONAL_MEMORY_TYPE:
+            validate_personal_record(title=title, content=content, category=category,
+                                     source=source, tags=tags, related_event_id=related_event_id,
+                                     data_class=data_class)
+            if source_path is not None:
+                raise ValueError("personal_preference_source_path_not_allowed")
+            # Do not place personal preference text into general Lexicon or
+            # concepts (which may be used by unrelated retrieval callers).
+            classifications = []
+        else:
+            classifications = self.lexicon.classify(content + " " + title)
         for c in classifications[:5]:
             related_concepts.append({
                 "name": c["name"],
@@ -168,6 +180,10 @@ class MemoryIndex:
             entries = list(self._index)
 
         for entry in entries:
+            personal = entry.get("type") == PERSONAL_MEMORY_TYPE
+            if personal and not (memory_type == PERSONAL_MEMORY_TYPE and category == PERSONAL_CATEGORY
+                                 and is_personal_owner_tag(tag) and entry.get("tags") == [tag]):
+                continue
             if memory_type and entry.get("type") != memory_type:
                 continue
             if category and entry.get("category") != category:
@@ -187,7 +203,7 @@ class MemoryIndex:
             # 旧条目无retention字段时视为未过期（向后兼容），未知永不升事实在写入侧保证
             try:
                 from core.ruin_smelter import should_retrieve as _should_retrieve
-                if not _should_retrieve(entry):
+                if not personal and not _should_retrieve(entry):
                     continue
             except Exception:
                 pass
@@ -241,7 +257,8 @@ class MemoryIndex:
         with self._lock:
             entries = list(self._index)
         sorted_entries = sorted(
-            entries, key=lambda x: x.get("created_at", ""), reverse=True
+            (entry for entry in entries if entry.get("type") != PERSONAL_MEMORY_TYPE),
+            key=lambda x: x.get("created_at", ""), reverse=True
         )
         return sorted_entries[:limit]
 
@@ -287,6 +304,7 @@ class MemoryIndex:
 
         with self._lock:
             entries = list(self._index)
+        entries = [entry for entry in entries if entry.get("type") != PERSONAL_MEMORY_TYPE]
         concept_memories = {}
         for entry in entries:
             for concept in entry.get("related_concepts", []):

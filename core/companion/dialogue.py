@@ -23,6 +23,11 @@ class DialogueGenerator:
         self._template_index: Dict[str, int] = {}
 
     TEMPLATES = {
+        # These are observations of records, not completion notifications.
+        "bus:observation": ["收到一条观察记录。"],
+        "bus:proposal": ["收到一条提案记录。"],
+        "bus:task": ["收到一条任务记录。"],
+        "bus:constraint": ["收到一条约束记录。"],
         "loop:observe": [
             "👀 让我瞅瞅现在啥情况…",
             "🔍 开始观察，收集数据ing",
@@ -100,11 +105,9 @@ class DialogueGenerator:
             "✉️ 消息推送给主人了",
         ],
         "idle:quiet": [
-            "😌 一切正常，摸会儿鱼…",
-            "☕ 没啥事，整理整理旧记录",
-            "😴 好安静啊…打个盹儿",
-            "🌙 风平浪静，岁月静好",
-            "🧹 闲着也是闲着，收拾收拾",
+            "😌 暂时安静下来啦。",
+            "☕ 我在这儿。",
+            "🌙 安静一会儿也挺好。",
         ],
         "discovery": [
             "🤩 哇！发现了新东西！",
@@ -224,9 +227,9 @@ class DialogueGenerator:
         """空闲时的随机碎碎念"""
         idle_lines = [
             "（发呆中…）",
-            "（整理记忆碎片…）",
-            "（扫描周围环境…）",
-            "（回忆今天做了什么…）",
+            "（眨眨眼）",
+            "（轻轻摇尾巴）",
+            "（安静地坐着）",
             "（打个哈欠）",
             "（伸懒腰）",
         ]
