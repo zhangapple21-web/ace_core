@@ -701,3 +701,113 @@ def _report(
             "promotion_authorized": False,
         },
     }
+
+
+CORE_PROJECTION_VERSION = "ace.neuro_symbolic_core_projection.v1"
+
+
+def project_minimal_claim_core(
+    claims: Any,
+    evidence_context: Sequence[Any] | None,
+    *,
+    required_ids: Sequence[str],
+    max_rounds: int = MAX_CLAIMS,
+) -> dict[str, Any]:
+    """Bounded least dependency-closed subset of caller-selected atomic claims.
+
+    All premises and the entire opposing-polarity group of every retained
+    claim must remain. The exact least fixed point is minimal under these
+    declared constraints, not a semantic minimum or a truth decision.
+    The original complete audit is the retraction checkpoint. Invalid input
+    cannot be made valid by silently dropping bad rows. No model calls, writes,
+    evidence promotion, or modification of the supplied claims occurs.
+    """
+    import json
+
+    def digest(rows):
+        return hashlib.sha256(json.dumps(
+            rows, sort_keys=True, ensure_ascii=False, separators=(",", ":")
+        ).encode("utf-8")).hexdigest()
+
+    receipt = {
+        "contract_version": CORE_PROJECTION_VERSION,
+        "status": "FAIL",
+        "reason": "invalid_input",
+        "truth_status": "UNVERIFIED",
+        "execution_authorized": False,
+        "promotion_authorized": False,
+        "persistent_write": False,
+        "model_called": False,
+        "core_ids": None,
+        "checkpoint_ids": None,
+        "source_claim_sha256": None,
+        "core_claim_sha256": None,
+        "rounds": 0,
+        "potential_before": None,
+        "potential_after": None,
+        "retained_conflict_count": None,
+        "omitted_conflict_count": None,
+    }
+    if (type(max_rounds) is not int or not 1 <= max_rounds <= MAX_CLAIMS
+            or not isinstance(required_ids, (list, tuple))
+            or not 1 <= len(required_ids) <= MAX_CLAIMS
+            or any(not isinstance(item, str) or not item.strip() or len(item) > 64
+                   for item in required_ids)
+            or len(set(required_ids)) != len(required_ids)
+            or (evidence_context is not None and not isinstance(evidence_context, (list, tuple)))):
+        return receipt
+    audit = audit_symbolic_claims(claims, evidence_context)
+    if audit["status"] not in {"TRACEABLE_UNVERIFIED", "NEEDS_REVIEW"}:
+        receipt["reason"] = "source_audit_" + audit["status"].lower()
+        receipt["issue_codes"] = sorted({issue["code"] for issue in audit["issues"]})
+        return receipt
+    source_rows = sorted(claims_from_audit(audit), key=lambda row: row["claim_id"])
+    by_id = {row["claim_id"]: row for row in source_rows}
+    all_ids = set(by_id)
+    receipt["source_claim_sha256"] = digest(source_rows)
+    receipt["checkpoint_ids"] = sorted(all_ids)
+    # Lexicographic feasible-state potential: hard violations first, then
+    # atom cardinality. Conflicts are review obligations, NOT violations to be
+    # erased by deleting one of the competing claims.
+    receipt["potential_before"] = {"hard_violations": 0, "claim_count": len(all_ids)}
+    roots = set(required_ids)
+    if not roots.issubset(all_ids):
+        receipt["reason"] = "required_claim_missing"
+        return receipt
+    groups = [set(conflict["claim_ids"]) for conflict in audit["conflicts"]]
+    dependencies = {cid: set(row["premise_ids"]) for cid, row in by_id.items()}
+    for group in groups:
+        for cid in group:
+            dependencies[cid].update(group - {cid})
+
+    core = roots.copy()
+    for round_number in range(1, max_rounds + 1):
+        expanded = core | set().union(*(dependencies[cid] for cid in core))
+        receipt["rounds"] = round_number
+        if expanded == core:
+            break
+        core = expanded
+    else:
+        # Never return a partial core. The full, audited original remains the
+        # only admissible retraction point; caller may retry under its budget.
+        receipt.update(status="HOLD", reason="expansion_budget_exhausted")
+        return receipt
+
+    core_rows = [row for row in source_rows if row["claim_id"] in core]
+    recheck = audit_symbolic_claims(core_rows, evidence_context)
+    violations = len(roots - core) + sum(len(dependencies[cid] - core) for cid in core)
+    if violations or recheck["status"] not in {"TRACEABLE_UNVERIFIED", "NEEDS_REVIEW"}:
+        receipt.update(status="HOLD", reason="projection_recheck_failed")
+        return receipt
+    retained = sum(bool(group & core) for group in groups)
+    receipt.update(
+        status="CORE_NEEDS_REVIEW" if retained else "CORE_READY_UNVERIFIED",
+        reason="least_closed_subset",
+        core_ids=sorted(core),
+        omitted_ids=sorted(all_ids - core),
+        core_claim_sha256=digest(core_rows),
+        potential_after={"hard_violations": 0, "claim_count": len(core)},
+        retained_conflict_count=retained,
+        omitted_conflict_count=len(groups) - retained,
+    )
+    return receipt
