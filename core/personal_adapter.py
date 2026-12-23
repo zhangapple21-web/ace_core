@@ -30,6 +30,7 @@ _ALLOWED = {
     "feedback": {"direct", "gentle", "evidence_first"},
     "language": {"zh", "en", "bilingual"},
     "idle_chatter": {"allow", "quiet"},
+    "idle_chatter_cooldown": {"quiet"},
 }
 _OPS = {"SET", "CLEAR", "PENDING", "REJECT"}
 _ID = re.compile(r"[0-9a-f]{8}\Z")
@@ -70,8 +71,13 @@ def _validate(payload, source, evidence_ref):
     if op != "PENDING" and source != "EXPLICIT_USER_INPUT":
         raise PersonalAdapterError("explicit_owner_evidence_required")
     if (expires is not None and (type(expires) is not int or not 0 < expires < 2**63
-                                or not area.startswith("task-") or op not in {"SET", "PENDING"})):
+                                or (not area.startswith("task-") and slot != "idle_chatter_cooldown")
+                                or op not in {"SET", "PENDING"})):
         raise PersonalAdapterError("temporary_preference_requires_task_scope")
+    if slot == "idle_chatter_cooldown" and (
+        op not in {"SET", "CLEAR"} or (op == "SET" and expires is None)
+    ):
+        raise PersonalAdapterError("cooldown_requires_explicit_expiry")
     if (not isinstance(parents, list) or len(parents) > 8
             or any(not isinstance(pid, str) or not _ID.fullmatch(pid) for pid in parents)
             or len(set(parents)) != len(parents)
@@ -227,4 +233,27 @@ def idle_chatter_allowed(gateway, *, owner_scope, area, now_epoch,
         gateway, owner_scope=owner_scope, area=area, now_epoch=now_epoch,
         expected_history_sha256=expected_history_sha256,
     )
-    return state["effective"].get("idle_chatter") == "allow"
+    return (
+        "idle_chatter_cooldown" not in state["conflicts"]
+        and state["effective"].get("idle_chatter_cooldown") != "quiet"
+        and state["effective"].get("idle_chatter") == "allow"
+    )
+
+
+def prepare_idle_chatter_cooldown(*, owner_scope, area, now_epoch,
+                                 until_epoch, source_ref, supersedes=()):
+    """Build a short-lived explicit feedback record for the existing write port.
+
+    The owner-facing caller supplies the current time and the user's chosen
+    end time (including their local-day boundary). A temporary quiet signal
+    is deliberately a different slot from long-term permission, so expiry
+    cannot permanently erase or replace the latter. No write occurs here.
+    """
+    if (type(now_epoch) is not int or now_epoch < 0 or type(until_epoch) is not int
+            or not 0 < until_epoch - now_epoch <= 26 * 3600):
+        raise PersonalAdapterError("invalid_feedback_cooldown_window")
+    return prepare_preference_record(
+        owner_scope=owner_scope, area=area, slot="idle_chatter_cooldown",
+        op="SET", value="quiet", source_scope="EXPLICIT_USER_INPUT",
+        source_ref=source_ref, expires_at=until_epoch, supersedes=supersedes,
+    )

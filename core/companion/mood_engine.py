@@ -1,5 +1,5 @@
 """
-情绪状态机 — 小籽的心情由运行结果连续累积决定，不是随机变化。
+表达状态机 — 小籽的表情由运行事件累积决定；不测量用户情绪。
 
 情绪转换规则：
 - 连续成功 → 开心 → 兴奋
@@ -25,7 +25,7 @@ class MoodState:
 
 
 class MoodEngine:
-    """情绪状态机"""
+    """Local presentation state, never a user-state observation or kernel authority."""
 
     MOODS = {
         "neutral":    {"emoji": "😊", "label": "平静"},

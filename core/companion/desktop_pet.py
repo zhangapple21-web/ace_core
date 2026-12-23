@@ -41,6 +41,7 @@ class DesktopPet:
 
     STATUS_COLORS = {
         "idle": "#4ade80",
+        "record": "#94a3b8",
         "thinking": "#60a5fa",
         "experiment": "#fbbf24",
         "critic": "#a78bfa",
@@ -53,6 +54,7 @@ class DesktopPet:
 
     STATUS_LABELS = {
         "idle": "IDLE",
+        "record": "RECORD",
         "thinking": "THINKING",
         "experiment": "EXPERIMENT",
         "critic": "CRITIC",
@@ -72,6 +74,7 @@ class DesktopPet:
         on_close: Optional[Callable] = None,
         on_click: Optional[Callable] = None,
         use_border: bool = False,
+        show_initial_bubble: bool = True,
     ):
         self.on_close_callback = on_close
         self.on_click_callback = on_click
@@ -112,6 +115,8 @@ class DesktopPet:
         self._pet_emoji = self.MOOD_EMOJIS["neutral"]
 
         self._setup_ui()
+        if not show_initial_bubble:
+            self._hide_bubble()
         self._setup_bindings()
         self._setup_menu()
 
@@ -393,7 +398,7 @@ class DesktopPet:
             font=("Microsoft YaHei", 9),
         )
         self.menu.add_command(label="😺 说点什么", command=self._say_random)
-        self.menu.add_command(label="🔄 切换心情", command=self._cycle_mood)
+        self.menu.add_command(label="🔄 表情预览", command=self._cycle_mood)
         self.menu.add_separator()
         self.menu.add_command(label="💬 隐藏气泡", command=self._toggle_bubble)
         self.menu.add_command(label="📖 关于小籽", command=self._show_about)
@@ -571,26 +576,8 @@ class DesktopPet:
         except ValueError:
             next_mood = "happy"
 
-        statuses = list(self.STATUS_LABELS.keys())
-        try:
-            sidx = statuses.index(self._current_status)
-            next_status = statuses[(sidx + 1) % len(statuses)]
-        except ValueError:
-            next_status = "idle"
-
-        self.set_status(next_status, next_mood)
-        lines = {
-            "happy": "嘿嘿，心情不错~",
-            "excited": "哇！好兴奋！",
-            "curious": "嗯？那是什么？",
-            "doubt": "真的吗…我想想",
-            "worried": "有点担心…",
-            "proud": "哼哼，小菜一碟~",
-            "tired": "好困啊…zzz",
-            "love": "喜欢你~",
-            "neutral": "平静的一天",
-        }
-        self.say(lines.get(next_mood, "喵~"), next_mood, next_status)
+        # Preview only the expression. Do not fabricate a runtime phase.
+        self.say("表情预览", next_mood, self._current_status)
 
     def _toggle_bubble(self):
         """切换气泡显示"""

@@ -5,7 +5,7 @@ from core.companion.companion import AceCompanion
 from core.memory_gateway import MemoryGateway
 from core.personal_adapter import idle_chatter_allowed
 from ops.test_memory_index_recovery import _index
-from ops.test_personal_adapter import A, B, add
+from ops.test_personal_adapter import A, B, add, view
 
 
 def companion(gateway, owner=A):
@@ -92,3 +92,40 @@ def test_optional_policy_is_opt_in_and_does_not_block_normal_status():
     legacy.dialogue.generate = lambda event, metadata, mood: generated.append(event) or "synthetic"
     legacy.emit_event("idle:quiet")
     assert generated == ["loop:writeback", "idle:quiet"]
+
+
+def test_temporary_feedback_expires_without_erasing_long_term_preference(tmp_path):
+    from core.personal_adapter import (
+        idle_chatter_allowed, prepare_idle_chatter_cooldown, PersonalAdapterError,
+    )
+    import pytest
+    first = tmp_path / "original"
+    gateway = MemoryGateway(_index(first))
+    allow = add(gateway, slot="idle_chatter", value="allow", ref="long-term")
+    args = prepare_idle_chatter_cooldown(owner_scope=A, area="global",
+                                         now_epoch=100, until_epoch=200,
+                                         source_ref="explicit-today-quiet")
+    gateway.add(**args)
+    copy = tmp_path / "cold"
+    shutil.copytree(first, copy)
+    cold = MemoryGateway(_index(copy))
+    assert not idle_chatter_allowed(cold, owner_scope=A, area="global", now_epoch=199)
+    assert idle_chatter_allowed(cold, owner_scope=A, area="global", now_epoch=200)
+    assert view(cold, now=200)["source_record_ids"]["idle_chatter"] == [allow]
+    clock = [199]
+    pet, generated, delivered = companion(cold, A)
+    pet.idle_chatter_policy = lambda: idle_chatter_allowed(
+        cold, owner_scope=A, area="global", now_epoch=clock[0])
+    pet.emit_event("idle:quiet")
+    assert generated == []
+    clock[0] = 200
+    pet.emit_event("idle:quiet")
+    assert generated == ["idle:quiet"] and delivered == ["synthetic"]
+    with pytest.raises(PersonalAdapterError):
+        prepare_idle_chatter_cooldown(owner_scope=A, area="global",
+                                      now_epoch=100, until_epoch=100,
+                                      source_ref="invalid")
+    with pytest.raises(PersonalAdapterError):
+        prepare_idle_chatter_cooldown(owner_scope=A, area="global",
+                                      now_epoch=100, until_epoch=100+27*3600,
+                                      source_ref="too-long")

@@ -5,7 +5,7 @@
 不依赖 watchdog 等第三方库，减少依赖。
 
 事件映射：把文件系统的 OBS/TASK/RFC/CONST 事件，
-翻译成 Companion 能理解的语义化事件（loop:observe 等）。
+只投影记录类型（bus:*）；记录不等于执行阶段或已验证事实。
 """
 
 import json
@@ -104,8 +104,10 @@ class EventSubscriber:
         把原始事件翻译成 Companion 语义事件，然后调用回调。
         
         原始事件类型: OBS / TASK / RFC / CONST
-        根据 title / content / metadata 推断具体语义
+        按记录类型投影，不推断验证结果
         """
+        if not isinstance(event, dict):
+            return
         event_type = event.get("type", "")
         title = event.get("title", "")
         content = event.get("content", "")
@@ -121,6 +123,9 @@ class EventSubscriber:
                 "metadata": metadata,
                 "source": source,
                 "raw_type": event_type,
+                "event_id": event.get("id"),
+                "continuity": event.get("continuity"),
+                "evidence_status": "record_observed_only",
             })
 
     def _infer_semantic_event(
@@ -131,42 +136,18 @@ class EventSubscriber:
         metadata: Dict,
         source: str,
     ) -> Optional[str]:
-        """根据事件内容推断语义化事件类型"""
-        text = f"{title} {content}".lower()
+        """Project a persisted category, never infer an executed stage from prose.
 
-        if event_type == "OBS":
-            if any(kw in text for kw in ["观察", "observe", "扫描", "scan", "发现"]):
-                if any(kw in text for kw in ["新结构", "新发现", "突破", "breakthrough"]):
-                    return "discovery"
-                return "loop:observe"
-            if any(kw in text for kw in ["假设", "hypothesis", "猜想"]):
-                return "loop:hypothesis"
-            return "loop:observe"
-
-        elif event_type == "TASK":
-            if any(kw in text for kw in ["实验", "experiment", "验证", "test", "校验"]):
-                return "loop:experiment"
-            if any(kw in text for kw in ["节点", "node", "超时", "timeout"]):
-                return "node:timeout"
-            if any(kw in text for kw in ["失败", "fail", "error"]):
-                return "error"
-            return "loop:experiment"
-
-        elif event_type == "RFC":
-            if any(kw in text for kw in ["批评", "critic", "反证", "质疑", "不一致"]):
-                return "loop:critic"
-            return "loop:critic"
-
-        elif event_type == "CONST":
-            if any(kw in text for kw in ["一致", "consensus", "通过", "验证通过"]):
-                return "loop:consensus"
-            if any(kw in text for kw in ["写入", "归档", "writeback", "保存"]):
-                return "loop:writeback"
-            if any(kw in text for kw in ["快照", "snapshot"]):
-                return "loop:snapshot"
-            return "loop:writeback"
-
-        return None
+        Even a CONST record or a claimed continuity mark is not itself a
+        validator receipt; negation, quoted text and planned work cannot
+        prove an outcome. The raw reference remains local and non-authoritative.
+        """
+        return {
+            "OBS": "bus:observation",
+            "RFC": "bus:proposal",
+            "TASK": "bus:task",
+            "CONST": "bus:constraint",
+        }.get(event_type) if isinstance(event_type, str) else None
 
     def emit_manual(self, event_name: str, metadata: Optional[Dict] = None):
         """手动发射一个事件（用于测试/模拟）"""

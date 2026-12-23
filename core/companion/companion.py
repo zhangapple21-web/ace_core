@@ -83,6 +83,12 @@ class AceCompanion:
             is_alert = event_type in ("error", "node:fail", "nas:unreachable")
             is_idle = event_type == "idle:quiet"
 
+            # A bus record is already durably recorded; presenting it does
+            # not require an unsolicited bubble or a second notification queue.
+            if event_type.startswith("bus:"):
+                self._safe_update_status("record", mood)
+                return
+
             if ((is_idle and not self._allows_idle_chatter())
                     or not self.freq_controller.can_output(event_type, is_alert, is_idle)):
                 if self.desktop_pet:
@@ -149,6 +155,7 @@ class AceCompanion:
         self.desktop_pet = DesktopPet(
             on_close=self._on_close,
             on_click=self._on_pet_click,
+            show_initial_bubble=False,
         )
 
         if self.subscriber:
