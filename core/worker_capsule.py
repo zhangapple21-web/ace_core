@@ -31,8 +31,9 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 from datetime import datetime
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 from typing import Any, Dict, List, Optional, Tuple
 
 from .execution_discipline import (
@@ -43,6 +44,8 @@ from .execution_discipline import (
     record_event,
     validate_execution_discipline,
 )
+
+from .mirror_constitution import contains_credential_like_content
 
 CAPSULE_VERSION = "ace.worker_capsule.v1"
 SUBMIT_RECEIPT_VERSION = "ace.worker_capsule.submit-receipt.v1"
@@ -361,6 +364,48 @@ def _section_lines(items: List[Any]) -> Tuple[List[str], int]:
     omitted = max(0, len(lines) - _MAX_LINES_PER_SECTION)
     return lines[:_MAX_LINES_PER_SECTION], omitted
 
+
+
+_ARCHIVE_REFERENCE_SOURCE = re.compile(r"knowledge_join:(?:file|obs|intent|adm|exp):[0-9a-f]{12}")
+_ARCHIVE_TASK_ID = re.compile(r"[A-Za-z0-9_.:-]{1,96}")
+
+
+def _archive_reference_lines(task: Any) -> Tuple[List[str], int]:
+    """Project attached, read-only reference metadata, never archive contents.
+
+    This is a local leased-task brief, not a new retrieval/egress path. A
+    pointer records an earlier attachment; it does not prove current validity,
+    factual support, or grant permission to read the referenced artifact.
+    Keep protected tasks and arbitrary worker evidence out of this projection.
+    """
+    if str(getattr(task, "data_class", "PRIVATE")).strip().upper() not in {
+        "PUBLIC", "CAPABILITY", "STRUCTURE"
+    }:
+        return [], 0
+    rendered: List[str] = []
+    seen: set[str] = set()
+    for row in getattr(task, "evidence", None) or []:
+        if not isinstance(row, dict) or row.get("kind") != "archived_knowledge" or row.get("read_only") is not True:
+            continue
+        source = row.get("source")
+        archived_task = row.get("archived_task")
+        artifact = row.get("artifact")
+        identity = row.get("identity_key")
+        if (not isinstance(source, str) or not _ARCHIVE_REFERENCE_SOURCE.fullmatch(source)
+                or not isinstance(archived_task, str) or not _ARCHIVE_TASK_ID.fullmatch(archived_task)
+                or not isinstance(identity, str) or not identity.strip()
+                or not isinstance(artifact, str) or not artifact or len(artifact) > _MAX_LINE_CHARS
+                or any(ord(ch) < 32 or ord(ch) == 127 for ch in artifact)):
+            continue
+        path = PurePosixPath(artifact.replace("\\", "/"))
+        if path.is_absolute() or ".." in path.parts or ":" in artifact or not path.parts:
+            continue
+        if contains_credential_like_content((archived_task, artifact)) or source in seen:
+            continue
+        seen.add(source)
+        rendered.append(f"- reference: {source}; archived_task: {archived_task}; "
+                        f"artifact: {json.dumps(path.as_posix(), ensure_ascii=False)}")
+    return rendered[:_MAX_LINES_PER_SECTION], max(0, len(rendered) - _MAX_LINES_PER_SECTION)
 
 def _digest(value: Any) -> str:
     payload = json.dumps(value, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
@@ -810,6 +855,12 @@ def render_task_capsule(
     omitted["known_facts"] = kf_omitted
     lines.append("== KNOWN FACTS (already admitted) ==")
     lines.extend(kf_lines or ["- (none admitted; treat the task as un-evidenced)"])
+
+    archived_refs, archived_omitted = _archive_reference_lines(task)
+    if archived_refs:
+        omitted["archive_references"] = archived_omitted
+        lines.append("== ARCHIVE REFERENCES (reference only; recheck relevance and authorized access, not current facts) ==")
+        lines.extend(archived_refs)
 
     un_lines, un_omitted = _section_lines(list(clarification.get("unknowns") or []))
     omitted["unknowns"] = un_omitted

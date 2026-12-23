@@ -489,3 +489,72 @@ def test_budget_pressure_costs_content_never_the_way_back(tmp_path):
     starved_commands = [line for line in starved["capsule_text"].splitlines() if line.startswith("    ")]
     assert any("--task-id" in line and "--claim" in line for line in starved_commands), starved_commands
     assert "list-pending" in starved["capsule_text"]
+
+
+def test_cold_capsule_projects_only_admitted_archive_pointers(tmp_path):
+    from ops.test_knowledge_reuse import archived_task, FakePool, make_gate
+    pool = TaskPool(str(tmp_path / "pool"))
+    task = pool.create_task("cold transfer", hypothesis="reuse valid old material",
+                            tags=["research", "intent:repair-loop"],
+                            admission=dict(ADMISSION), data_class="CAPABILITY")
+    started = ace_start(pool, task.task_id, "weak-worker-1", lease_seconds=300)
+    assert started["status"] == "STARTED"
+    task = pool.load_task(task.task_id)
+    old = archived_task("RQ-20261002-001", intent="repair-loop")
+    gate = make_gate(tmp_path, FakePool([old]), mode="canary", canary_task=task.task_id)
+    plan = gate.plan(task)
+    assert len(plan["selected"]) == 1
+    selected = plan["selected"][0]
+    # The archived source is a qualification-complete fixture; attach uses the
+    # actual persisted task pool, then a fresh lease-holder reads its capsule.
+    gate.task_pool = pool
+    assert gate.attach(task, plan)["attached"] == 1
+    stored = pool.load_task(task.task_id)
+    assert any(e.get("source") == selected["source"] for e in stored.evidence)
+    before = _file_bytes(pool, task.task_id)
+    capsule = render_task_capsule(pool, task.task_id,
+                                  claim_id=started["claim_id"], fencing_token=started["fencing_token"])
+    assert capsule["status"] == "CAPSULE_READY"
+    assert selected["source"] in capsule["capsule_text"]
+    assert selected["artifact"] in capsule["capsule_text"]
+    assert "ARCHIVE REFERENCES" in capsule["capsule_text"]
+    assert selected["identity_key"] not in capsule["capsule_text"]
+    assert _file_bytes(pool, task.task_id) == before
+    assert capsule["runtime_mutation"] is False
+
+
+
+def test_archive_pointers_never_include_raw_or_unqualified_evidence(tmp_path):
+    pool, task_id, started = _started_pool(tmp_path)
+    stored = pool.load_task(task_id)
+    good = {
+        "kind": "archived_knowledge", "read_only": True,
+        "source": "knowledge_join:intent:0123456789ab", "archived_task": "RQ-20261001-001",
+        "artifact": "pattern/lesson.json", "identity_key": "intent=internal raw identity",
+        "detail": "do not copy this raw detail",
+    }
+    stored.evidence.extend([
+        good, dict(good),
+        {**good, "source": "knowledge_join:intent:0123456789ac", "artifact": "../private.txt"},
+        {**good, "source": "knowledge_join:intent:0123456789ad", "identity_key": ""},
+        {**good, "source": "knowledge_join:intent:0123456789ae", "read_only": False},
+        {"source": "knowledge_join:intent:0123456789af", "content": "user supplied text"},
+    ])
+    def render():
+        return render_task_capsule(pool, task_id,
+                                   claim_id=started["claim_id"], fencing_token=started["fencing_token"])
+    pool.update_task(stored)
+    assert "ARCHIVE REFERENCES" not in render()["capsule_text"]  # default PRIVATE
+    stored = pool.load_task(task_id)
+    stored.data_class = "CAPABILITY"
+    pool.update_task(stored)
+    result = render()
+    text = result["capsule_text"]
+    assert text.count(good["source"]) == 1
+    assert "pattern/lesson.json" in text
+    assert "../private.txt" not in text
+    assert "internal raw identity" not in text
+    assert "do not copy this raw detail" not in text
+    for suffix in ("ac", "ad", "ae", "af"):
+        assert "knowledge_join:intent:0123456789" + suffix not in text
+    assert result["capsule_hash"] == render()["capsule_hash"]
