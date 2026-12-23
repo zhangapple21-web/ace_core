@@ -125,6 +125,14 @@ class OpenAICompatibleProvider(BaseProvider):
                         msg = choices[0].get("message", {})
                         result["content"] = self._message_text(msg)
                         result["model"] = resp_data.get("model", model)
+                        # Preserve the provider's actual claim separately from
+                        # the compatibility fallback above. An absent model
+                        # label must not become route identity evidence.
+                        result["reported_model"] = resp_data.get("model")
+                        result["tool_call_present"] = bool(
+                            msg.get("tool_calls") or msg.get("function_call")
+                            or choices[0].get("finish_reason") in {"tool_calls", "function_call"}
+                        ) if isinstance(msg, dict) else True
                         result["usage"] = resp_data.get("usage", {})
                         if result["content"].strip():
                             result["success"] = True

@@ -25,6 +25,7 @@ import time
 from pathlib import Path
 from typing import Dict, List, Any, Optional
 from datetime import datetime
+from urllib.parse import urlsplit
 
 from .credential_manager import CredentialManager, ProviderCredential
 from .model_router import ModelRouter, ModelSpec
@@ -323,6 +324,52 @@ class MinerPool:
         )
         return any(marker in normalized for marker in transient_markers)
 
+    @staticmethod
+    def _transport_kind(provider_name: str, adapter: Any) -> str:
+        """Describe the local execution path, not the hidden upstream."""
+        if provider_name == "opencode_cli" or isinstance(adapter, OpenCodeCliProvider):
+            return "AGENT_EXECUTOR"
+        if provider_name == "oneapi_free":
+            return "AGENT_RELAY_UNVERIFIED"
+        if isinstance(adapter, OpenAICompatibleProvider):
+            return "MODEL_API_ADAPTER"
+        return "UNKNOWN_TRANSPORT"
+
+    @staticmethod
+    def _valid_model_api_pins(pins: Any) -> bool:
+        if not isinstance(pins, dict) or not pins or len(pins) > 128:
+            return False
+        for route, endpoint in pins.items():
+            if not isinstance(route, str) or ":" not in route or not all(route.split(":", 1)):
+                return False
+            if not isinstance(endpoint, str) or not endpoint or len(endpoint) > 2048:
+                return False
+            try:
+                parsed = urlsplit(endpoint)
+                if (parsed.scheme not in {"http", "https"} or not parsed.hostname
+                        or parsed.username is not None or parsed.password is not None
+                        or parsed.query or parsed.fragment
+                        or any(c.isspace() or ord(c) < 32 for c in endpoint)):
+                    return False
+                _ = parsed.port
+            except ValueError:
+                return False
+        return True
+
+    def _model_api_pin_matches(self, model_id: str, pins: Dict[str, str]) -> bool:
+        """Exact configured model + endpoint binding, supplied by trusted host.
+
+        A matching configuration is not upstream attestation. Known nested
+        agent paths are never admitted to this model-API-only entry.
+        """
+        provider_name, _, _ = model_id.partition(":")
+        adapter = self._providers.get(provider_name)
+        return (
+            model_id in pins
+            and self._transport_kind(provider_name, adapter) == "MODEL_API_ADAPTER"
+            and getattr(adapter, "base_url", None) == pins[model_id]
+        )
+
     def chat(
         self,
         task_type: str,
@@ -331,6 +378,7 @@ class MinerPool:
         max_retries: int = 3,
         include_shadow: bool = False,
         selected_spec: Optional[ModelSpec] = None,
+        model_api_route_pins: Optional[Dict[str, str]] = None,
         **kwargs,
     ) -> Dict[str, Any]:
         """
@@ -341,6 +389,7 @@ class MinerPool:
             messages: 对话消息
             system_prompt: 系统提示词（会加到 messages 前面）
             max_retries: 最多试几个模型
+            model_api_route_pins: trusted host exact provider:model -> configured endpoint; None keeps legacy routing
 
         Returns:
             {
@@ -380,9 +429,6 @@ class MinerPool:
                     "allowed": False,
                 },
             }
-        if not self._initialized:
-            self.initialize()
-
         result = {
             "success": False,
             "content": "",
@@ -401,6 +447,18 @@ class MinerPool:
                 "allowed": True,
             },
         }
+
+        pinned_api = model_api_route_pins is not None
+        pins = {}
+        if pinned_api:
+            if not self._valid_model_api_pins(model_api_route_pins):
+                result["error"] = "model_api_route_pins_invalid"
+                result["routing"] = {"selected_route_state": "TRANSPORT_POLICY_BLOCKED",
+                                     "transport_policy": "PINNED_MODEL_API"}
+                return result
+            pins = dict(model_api_route_pins)
+        if not self._initialized:
+            self.initialize()
 
         # Routing metadata is a first-class result.  It contains no prompt or
         # secret and is safe to persist in the task execution trace.
@@ -424,6 +482,19 @@ class MinerPool:
             task_context=task_context,
             complexity=requested_complexity,
         )
+        excluded_transport = []
+        if pinned_api:
+            excluded_transport = [
+                model_id for model_id in route_decision["candidate_labor"]
+                if not self._model_api_pin_matches(model_id, pins)
+            ]
+            route_decision = self._router.resolve_route(
+                task_type, task_context=task_context, complexity=requested_complexity,
+                exclude_models=excluded_transport, include_shadow=include_shadow,
+            )
+        transport_policy = "PINNED_MODEL_API" if pinned_api else "LEGACY_PROFILE"
+        route_decision["transport_policy"] = transport_policy
+        route_decision["transport_excluded_models"] = excluded_transport
         result["routing"] = route_decision
         result["capability"] = capability_for_task(task_type)
         result["complexity"] = infer_complexity(
@@ -449,6 +520,23 @@ class MinerPool:
         tried = []
         last_error = ""
         spec = selected_spec
+        if spec and pinned_api:
+            # Caller pins cannot fabricate a ModelSpec or bypass task-profile,
+            # health, shadow or capability filtering at the existing router.
+            alternatives = [mid for mid in route_decision["candidate_labor"]
+                            if mid != spec.full_id]
+            approved = self._router.select_model(
+                task_type, task_context=task_context, complexity=requested_complexity,
+                exclude_models=alternatives + excluded_transport, include_shadow=include_shadow,
+            )
+            if (approved is None or approved.full_id != spec.full_id
+                    or approved.provider != spec.provider or approved.model != spec.model
+                    or not self._model_api_pin_matches(approved.full_id, pins)):
+                result["error"] = "model_api_selected_route_blocked"
+                result["routing"]["selected_route_state"] = "TRANSPORT_POLICY_BLOCKED"
+                result["routing"]["selected_labor"] = None
+                return result
+            spec = approved
         if spec:
             tried.append(spec.full_id)
 
@@ -473,7 +561,7 @@ class MinerPool:
                     ]
                 spec = self._router.select_model(
                     task_type=task_type,
-                    exclude_models=tried,
+                    exclude_models=tried + excluded_transport,
                     exclude_providers=excluded_providers,
                     include_shadow=include_shadow,
                     task_context=task_context,
@@ -485,12 +573,22 @@ class MinerPool:
                 tried.append(spec.full_id)
 
             provider = self._providers.get(spec.provider)
+            transport_kind = self._transport_kind(spec.provider, provider)
+            if pinned_api and not self._model_api_pin_matches(spec.full_id, pins):
+                last_error = "model_api_route_binding_changed"
+                result["routing"]["selected_route_state"] = "TRANSPORT_POLICY_BLOCKED"
+                result["routing"]["selected_labor"] = None
+                result["routing"]["fallback_chain"] = list(tried)
+                result["error"] = last_error
+                result["tried_models"] = tried
+                return result
             if not provider:
                 last_error = f"provider not configured: {spec.provider}"
                 result["attempts"].append({
                     "number": attempt + 1,
                     "model": spec.full_id,
                     "provider": spec.provider,
+                    "transport_kind": transport_kind,
                     "timeout": timeout,
                     "latency_ms": 0,
                     "success": False,
@@ -518,6 +616,17 @@ class MinerPool:
                 call_result = {"success": False, "error": str(error), "latency_ms": 0}
 
             success = call_result.get("success", False)
+            # An HTTP 200 is not proof that the requested model answered.
+            # Require an explicit matching upstream label in pinned mode and
+            # do not mistake a returned tool invocation for host execution.
+            if pinned_api and success:
+                if call_result.get("reported_model") != spec.model:
+                    call_result = {**call_result, "success": False,
+                                   "error": "model_api_reported_model_mismatch"}
+                elif call_result.get("tool_call_present") is not False:
+                    call_result = {**call_result, "success": False,
+                                   "error": "model_api_tool_call_or_unknown_response"}
+                success = call_result["success"]
             latency_ms = call_result.get("latency_ms", 0)
             error = call_result.get("error", "")
             retryable = not success and self._is_retryable_error(error)
@@ -531,6 +640,11 @@ class MinerPool:
                 "number": attempt + 1,
                 "model": spec.full_id,
                 "provider": spec.provider,
+                "transport_kind": transport_kind,
+                "reported_model_matches": (
+                    call_result.get("reported_model") == spec.model
+                    if pinned_api and call_result.get("reported_model") is not None else None
+                ),
                 "timeout": timeout,
                 "latency_ms": latency_ms,
                 "success": success,
@@ -566,8 +680,11 @@ class MinerPool:
                     task_type,
                     task_context=task_context,
                     complexity=requested_complexity,
-                    exclude_models=[],
+                    exclude_models=excluded_transport,
                 )
+                result["routing"]["transport_policy"] = transport_policy
+                result["routing"]["transport_excluded_models"] = excluded_transport
+                result["routing"]["selected_transport_kind"] = transport_kind
                 result["routing"]["selected_labor"] = spec.full_id
                 result["routing"]["selected_route_state"] = spec.route_state
                 result["routing"]["fallback_chain"] = list(tried)
@@ -612,7 +729,11 @@ class MinerPool:
         result["tried_models"] = tried
         result["routing"]["fallback_chain"] = list(tried)
         result["routing"]["selected_labor"] = tried[-1] if tried else None
-        result["routing"]["selected_route_state"] = "FAILED"
+        result["routing"]["selected_route_state"] = (
+            "TRANSPORT_POLICY_BLOCKED" if pinned_api and not result["attempts"] else "FAILED"
+        )
+        if pinned_api and not result["attempts"]:
+            result["error"] = "no_eligible_pinned_model_api_route"
         return result
 
     def multi_chat(
