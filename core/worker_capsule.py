@@ -915,6 +915,44 @@ def render_task_capsule(
             omitted["port_face_pressure"] = omitted.get("port_face_pressure", 0) + 1
         omitted["body"] = omitted.get("body", 0) + 1
 
+    # An Observation's persona hint is advisory, not a capability grant.
+    # Resolve only its exact persisted revision AND matching task tags, after
+    # the existing lease/envelope gates. The optional unit must never squeeze
+    # out task constraints, evidence or the return protocol.
+    persona_activation = None
+    persona_hint = (getattr(task, "outputs", {}) or {}).get("persona_hint")
+    if persona_hint is not None:
+        from .persona_matrix_router import project_persona_unit
+        tags = getattr(task, "tags", []) or []
+        persona_tags = [tag for tag in tags if isinstance(tag, str) and tag.startswith("persona:")]
+        capability_tags = [tag for tag in tags if isinstance(tag, str) and tag.startswith("capability:")]
+        if (not isinstance(persona_hint, dict)
+            or persona_tags != ["persona:" + str(persona_hint.get("persona", ""))]
+            or capability_tags != ["capability:" + str(persona_hint.get("capability", ""))]):
+            persona_activation = {"status": "HOLD", "reason": "persona_task_tags_mismatch",
+                                  "execution_authorized": False, "runtime_mutation": False}
+        else:
+            persona_activation = project_persona_unit(
+                persona_hint, expected_capability=capability_tags[0].split(":", 1)[1],
+            )
+        if persona_activation["status"] == "RESOLVED_ADVISORY":
+            role = persona_activation["role"]
+            unit_text = (
+                "\n== PERSONA UNIT (advisory; no permission or identity change) ==\n"
+                + persona_activation["unit_address"] + "\n"
+                + "revision=" + persona_activation["unit_sha256"] + "\n"
+                + "route_revision=" + persona_activation["route_sha256"] + "\n"
+                + "projection=" + persona_activation["projection_sha256"] + "\n"
+                + f"role={role['persona']} capability={role['capability']}\n"
+                + "\n".join("- " + duty for duty in role["duties"])
+            )
+            if len(body) + len(unit_text) <= char_budget:
+                body += unit_text
+                total_lines += unit_text.count("\n")
+            else:
+                persona_activation = {"status": "HOLD", "reason": "persona_capsule_budget",
+                                      "execution_authorized": False, "runtime_mutation": False}
+
     capsule_hash = _digest({"capsule_version": CAPSULE_VERSION, "task_id": task_id, "text": body})
     return {
         "status": "CAPSULE_READY",
@@ -937,6 +975,7 @@ def render_task_capsule(
         "claim_id": authority["claim_id"],
         "fencing_token": authority["fencing_token"],
         "runtime_mutation": False,
+        **({"persona_activation": persona_activation} if persona_activation is not None else {}),
     }
 
 
@@ -1041,6 +1080,15 @@ def submit_task_capsule_result(
     if task is None:
         return _refusal("task_not_found", task_id, "record vanished between gate and write; nothing was written")
     envelope = _envelope_of(task)
+    pinned_hint = (getattr(task, "outputs", {}) or {}).get("persona_hint")
+    if isinstance(pinned_hint, dict) and any(key in pinned_hint for key in (
+        "unit_address", "unit_sha256", "unit_version", "route_sha256"
+    )):
+        if seen_capsule_hash != gate.get("capsule_hash"):
+            return _refusal(
+                "capsule_persona_revision_receipt_mismatch", task_id,
+                "re-render the current task capsule and submit its exact hash; nothing was written",
+            )
 
     for row in evidence_rows:
         task.add_evidence(row["content"], row["source"])
