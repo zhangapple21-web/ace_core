@@ -37,3 +37,33 @@ def test_work_conservation_requires_new_discovery_and_deduplicates_window():
     assert duplicate["reason"] == "DUPLICATE_WORK_IN_WINDOW"
     next_window = gate.admit(work_signature="same-gap", discovery_refs=["obs-2"], window_id="w2")
     assert next_window["admitted"] is True
+
+
+def test_coordinate_dynamics_rejects_nonfinite_measurements_and_feedback():
+    for bad in (float("nan"), float("inf"), float("-inf")):
+        for dynamics, kwargs in (
+            (CoordinateDynamics(), {"position": {"state": bad}, "target": {"state": 1}}),
+            (CoordinateDynamics(), {"position": {"state": 1}, "target": {"state": bad}}),
+            (CoordinateDynamics([Axis("state", bad)]), {"position": {"state": 0}, "target": {"state": 1}}),
+            (CoordinateDynamics(), {"position": {"state": 0}, "target": {"state": 1}, "feedback": {"observed_delta": {"state": bad}}}),
+        ):
+            try:
+                dynamics.locate(objective="invalid coordinate", **kwargs)
+            except ValueError:
+                pass
+            else:
+                raise AssertionError("nonfinite coordinate input was accepted")
+
+
+def test_coordinate_dynamics_rejects_nonfinite_intermediate_arithmetic():
+    for dynamics, kwargs in (
+        (CoordinateDynamics(), {"position": {"state": -1e308}, "target": {"state": 1e308}}),
+        (CoordinateDynamics([Axis("state", 1e308)]), {"position": {"state": 0}, "target": {"state": 1e308}}),
+        (CoordinateDynamics(), {"position": {"state": 1e308}, "target": {"state": 1e308}, "feedback": {"observed_delta": {"state": 1e308}}}),
+    ):
+        try:
+            dynamics.locate(objective="overflow coordinate", **kwargs)
+        except ValueError:
+            pass
+        else:
+            raise AssertionError("nonfinite intermediate was accepted")
