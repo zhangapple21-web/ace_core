@@ -240,3 +240,116 @@ def test_duplicate_evidence_cannot_promote_automatic_result(tmp_path):
     record = ExperienceDeposition(str(tmp_path)).deposit_from_task(task)
     assert record.verification["status"] == "UNVERIFIED"
     assert record.experience_type == "pattern"
+
+
+def test_distinct_verified_lessons_same_intent_are_not_collapsed(tmp_path, monkeypatch):
+    """Evidence-backed exact aggregation, not similarity or truth by vote."""
+    import json
+    import shutil
+    from core.task import TaskPool
+    from core.ace_start import ace_start
+    from core.knowledge_reuse import KnowledgeReuseGate
+    from core.worker_capsule import render_task_capsule
+    from core.observation_to_task import persona_hint_for
+    import ops.build_knowledge_join_index as builder
+
+    root = tmp_path / "world"
+    pool = TaskPool(str(root / "task_pool"))
+    knowledge = root / "09_KNOWLEDGE"
+    admission = {
+        "source_type": "system_observation", "source_ref": "fixture://intent",
+        "why_now": "check deliverable", "evidence": [{"source": "fixture://observation",
+        "content": "A complete status can hide missing or stale output"}],
+        "expected_result": "verified deliverable", "verification_method": "check file",
+        "risk": "scratch only", "estimated_scope": "single task",
+    }
+    lessons = ["A complete status is insufficient; verify the artifact exists.",
+               "An existing artifact may be stale; verify its content hash.",
+               "A complete status is insufficient; verify the artifact exists."]
+    intent = "verified-delivery"
+    for i, lesson in enumerate(lessons):
+        prior = pool.create_task(f"Prior probe {i}", hypothesis=f"distinct probe {i}",
+                                 creator="fixture", data_class="CAPABILITY",
+                                 tags=[f"intent:{intent}"], admission=admission)
+        for status in ("active", "review", "approved", "archived"):
+            assert pool.move_task(prior.task_id, status, actor="fixture")
+        prior = pool.load_task(prior.task_id)
+        prior.guardian_decision = "constraint"
+        prior.result = {"summary": lesson}
+        bind_result(prior)
+        assert pool.update_task(prior)
+        ExperienceDeposition(str(knowledge)).deposit_from_task(prior)
+    for key, value in {"ROOT":root, "KNOWLEDGE":knowledge,
+                       "INDEX_PATH":knowledge/"join_index.v1.json",
+                       "KNOWLEDGE_INDEX":knowledge/"index.json", "POOL":None}.items():
+        monkeypatch.setattr(builder,key,value)
+    assert builder.main() == 0
+    cold = tmp_path / "cold"
+    shutil.copytree(root, cold)
+    root = cold
+    pool = TaskPool(str(root / "task_pool"))
+    hint = persona_hint_for("总结讨论，写成备忘录")
+    subject = pool.create_task("New verified delivery", hypothesis="Check the new artifact.",
+                               creator="fixture", data_class="CAPABILITY", admission=admission,
+                               tags=[f"intent:{intent}", "persona:scholar", "capability:knowledge_distill"],
+                               outputs={"persona_hint": hint})
+    lease = ace_start(pool, subject.task_id, "cold-worker", lease_seconds=300)
+    subject = pool.load_task(subject.task_id)
+    gate = KnowledgeReuseGate(root, pool, {"enabled":True, "mode":"canary",
+                                         "canary_task":subject.task_id})
+    plan = gate.plan(subject)
+    assert len(plan["selected"]) == 2
+    assert len({e["source"] for e in plan["selected"]}) == 2
+    assert len({e["identity_key"] for e in plan["selected"]}) == 1
+    assert any(s.get("reason") == "SAME_IDENTITY_AS_SELECTED" for s in plan["skipped"])
+    assert len(plan["fusion_groups"]) == 1
+    assert plan["fusion_groups"][0]["distinct_lessons"] == 2
+    assert plan["fusion_groups"][0]["decision"] == "REVIEW_IN_CURRENT_CONTEXT"
+    limited = gate.plan(subject, evidence_budget=1)
+    assert limited["fusion_groups"][0]["distinct_lessons"] == 2
+    assert len(limited["fusion_groups"][0]["selected_sources"]) == 1
+    assert gate.attach(subject, plan)["attached"] == 2
+    capsule = render_task_capsule(pool, subject.task_id, claim_id=lease["claim_id"],
+                                 fencing_token=lease["fencing_token"])
+    assert capsule["status"] == "CAPSULE_READY", capsule
+    assert all(e["source"] in capsule["capsule_text"] for e in plan["selected"])
+    assert capsule["persona_activation"]["status"] == "RESOLVED_ADVISORY", capsule
+    assert not capsule["omitted"].get("body")
+    material = [json.loads((root/e["artifact"]).read_text())["conclusion"] for e in plan["selected"]]
+    assert set(material) == set(lessons)
+    # Distinct checks are complementary, not two votes for one conclusion.
+    # The deterministic executor derives checks from the exact retrieved
+    # materials and applies them to real synthetic files in the cold workspace.
+    import hashlib
+    expected_hash = hashlib.sha256(b"fresh").hexdigest()
+    stale = root / "stale.txt"
+    fresh = root / "fresh.txt"
+    stale.write_bytes(b"old")
+    fresh.write_bytes(b"fresh")
+    inputs = [root / "missing.txt", stale, fresh]
+    def accepted(path, rules):
+        if lessons[0] in rules and not path.is_file():
+            return False
+        if lessons[1] in rules:
+            return path.is_file() and hashlib.sha256(path.read_bytes()).hexdigest() == expected_hash
+        return True
+    assert [accepted(p, [lessons[0]]) for p in inputs] == [False, True, True]
+    assert [accepted(p, material) for p in inputs] == [False, False, True]
+    assert "check context/conflicts" in capsule["capsule_text"]
+    assert all(item["read_only"] for item in pool.load_task(subject.task_id).evidence
+               if item.get("kind") == "archived_knowledge")
+    from core.worker_capsule import submit_task_capsule_result
+    from core.knowledge_reuse import artifact_contributions
+    output = root / "verified-assessment.txt"
+    output.write_text("Two checks applied: " + " ".join(item["source"] for item in plan["selected"]),
+                      encoding="utf-8")
+    submit = submit_task_capsule_result(
+        pool, subject.task_id, claim_id=lease["claim_id"],
+        fencing_token=lease["fencing_token"], actor="cold-worker",
+        seen_capsule_hash=capsule["capsule_hash"],
+        payload={"summary":"Rejected missing and stale output", "transition":"review",
+                 "evidence":[{"source":"fixture://test","content":"file existence and hash checked"}]},
+    )
+    assert submit["status"] == "SUBMITTED"
+    contributions = artifact_contributions(pool.load_task(subject.task_id), output.name, root)
+    assert {c["source"] for c in contributions} == {e["source"] for e in plan["selected"]}

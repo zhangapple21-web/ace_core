@@ -877,7 +877,7 @@ def render_task_capsule(
     archived_refs, archived_omitted = _archive_reference_lines(task)
     if archived_refs:
         omitted["archive_references"] = archived_omitted
-        lines.append("== ARCHIVE REFERENCES (verify relevance and authorized access; not current facts) ==")
+        lines.append("== ARCHIVE REFERENCES (check context/conflicts and authorized access; not current facts) ==")
         lines.extend(archived_refs)
 
     un_lines, un_omitted = _section_lines(list(clarification.get("unknowns") or []))

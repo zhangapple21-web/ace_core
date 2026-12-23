@@ -301,6 +301,14 @@ class KnowledgeReuseGate:
             if isinstance(e, dict)
         }
 
+        # Older attachments used one source token per identity. Do not
+        # attach a second reference for that same archived artifact merely
+        # because a modern result-bound lesson has a more precise token.
+        existing_artifacts = {
+            (_text(e.get("archived_task")), _text(e.get("artifact")))
+            for e in (getattr(task, "evidence", None) or [])
+            if isinstance(e, dict) and e.get("kind") == "archived_knowledge"
+        }
         candidates: Dict[str, List[str]] = {}
         for candidate in archive:
             matched = match_keys(subject_keys, candidate)
@@ -328,6 +336,7 @@ class KnowledgeReuseGate:
 
         selected: List[Dict[str, Any]] = []
         chosen_sources: set = set()
+        fusion_groups: Dict[str, set] = {}
         for tid in sorted(kept, key=newest_first, reverse=True):
             candidate = by_id[tid]
             matched = kept[tid]
@@ -341,18 +350,23 @@ class KnowledgeReuseGate:
                     ),
                 })
                 continue
+            candidate_outputs = getattr(candidate, "outputs", None) or {}
+            if (entry.get("lesson_sha256") and isinstance(candidate_outputs, dict)
+                    and not candidate_outputs.get("terminal_non_convergent")):
+                fusion_groups.setdefault(entry["identity_key"], set()).add(entry["source"])
             if tid in referenced:
                 report["skipped"].append({"task": tid, "via": matched,
                                           "reason": "ALREADY_REFERENCED"})
                 continue
-            if entry["source"] in existing_sources:
+            if (entry["source"] in existing_sources
+                    or (entry["archived_task"], entry["artifact"]) in existing_artifacts):
                 report["skipped"].append({"task": tid, "via": matched,
                                           "reason": "ALREADY_ATTACHED"})
                 continue
             if entry["source"] in chosen_sources:
-                # Two archived tasks can answer to one identity key. They are
-                # one piece of prior art, not two, and the report must not
-                # inflate its citation count with the echo.
+                # Legacy identity-only candidates still collapse. Modern
+                # result-bound lessons collapse only on exact content digest,
+                # not on the shared intent alone.
                 report["skipped"].append({"task": tid, "via": matched,
                                           "reason": "SAME_IDENTITY_AS_SELECTED"})
                 continue
@@ -369,6 +383,12 @@ class KnowledgeReuseGate:
                                           "reason": "OVER_EVIDENCE_BUDGET"})
 
         report["selected"] = selected
+        report["fusion_groups"] = [
+            {"identity_key": identity, "distinct_lessons": len(sources),
+             "selected_sources": sorted(sources & chosen_sources),
+             "decision": "REVIEW_IN_CURRENT_CONTEXT"}
+            for identity, sources in sorted(fusion_groups.items()) if len(sources) > 1
+        ]
         report["expected_writes"] = {
             "evidence": len(selected),
             "reference_counts": len({e["archived_task"] for e in selected}),
@@ -382,6 +402,8 @@ class KnowledgeReuseGate:
         if elapsed > timeout:
             report["reason"] = "STAGE_TIMEOUT"
             report["selected"] = []
+            for group in report.get("fusion_groups", []):
+                group["selected_sources"] = []
             report["expected_writes"] = {"evidence": 0, "reference_counts": 0}
             report["would_write"] = False
         return report
@@ -411,6 +433,7 @@ class KnowledgeReuseGate:
                 "artifact": entry["artifact"],
                 "identity_key": entry["identity_key"],
                 "matched_via": entry["matched_via"],
+                **({"lesson_sha256": entry["lesson_sha256"]} if entry.get("lesson_sha256") else {}),
                 "read_only": True,
                 "at": None,
             })
@@ -579,6 +602,42 @@ def _qualified_experience(candidate: Any, workspace: Optional[Path],
     )
 
 
+def _bound_lesson_digest(candidate: Any, artifact: str, workspace: Path) -> Optional[str]:
+    """Fingerprint only an exact, verified, result-bound historical lesson.
+
+    The existing provenance/permission gate has already qualified the record.
+    Check it again and read a bounded record; never promote legacy or arbitrary
+    delivery text into this identity. Exact equality is not semantic proof.
+    """
+    resolved = resolve_delivery_path(workspace, artifact)
+    if resolved is None or _experience_record_reason(candidate, artifact, workspace) is not None:
+        return None
+    try:
+        with resolved.open("rb") as stream:
+            content = stream.read(65537)
+        if len(content) > 65536:
+            return None
+        row = json.loads(content)
+        from core.experience_deposition import ExperienceDeposition
+        conclusion, origin, verification = ExperienceDeposition._automatic_conclusion(
+            candidate, ExperienceDeposition._verification_state(candidate))
+        if (origin != "VERIFIED_TASK_RESULT" or row.get("conclusion_origin") != origin
+                or row.get("conclusion") != conclusion
+                or not isinstance(conclusion, str) or not conclusion.strip()
+                or not isinstance(row.get("verification"), dict)
+                or row["verification"].get("result_sha256") != verification.get("result_sha256")
+                or row.get("source_task_id") != getattr(candidate, "task_id", None)
+                or row.get("data_class") != getattr(candidate, "data_class", None)):
+            return None
+        # Bind the exact conclusion and classification, never use model
+        # similarity to merge potentially opposed lessons.
+        value = [row["conclusion"], row.get("experience_type"), row.get("data_class")]
+        return hashlib.sha256(json.dumps(value, ensure_ascii=False,
+                                         separators=(",", ":")).encode("utf-8")).hexdigest()
+    except (OSError, ValueError, UnicodeError, AttributeError):
+        return None
+
+
 def candidate_evidence(candidate: Any, matched: List[str], subject_keys: Dict[str, str],
                        index: Optional[Dict[str, Any]],
                        workspace: Optional[Path] = None) -> Optional[Dict[str, Any]]:
@@ -646,6 +705,14 @@ def candidate_evidence(candidate: Any, matched: List[str], subject_keys: Dict[st
     if artifact is None:
         return None
     key = join_key(matched, subject_keys)
+    lesson = _bound_lesson_digest(candidate, artifact, workspace) if workspace is not None and exp_paths else None
+    if lesson:
+        # Same verified lesson under the same exact intent gets the same
+        # citation; distinct evidence-backed lessons get independent tokens.
+        label = matched[0]
+        key = label + ":" + hashlib.sha256(json.dumps(
+            [label, subject_keys[label], lesson], ensure_ascii=False,
+            separators=(",", ":")).encode("utf-8")).hexdigest()[:12]
     if not artifact:
         # A task with no knowledge artifact can still be cited, but only by its
         # own identity; without an artifact path the triple is incomplete.
@@ -657,6 +724,7 @@ def candidate_evidence(candidate: Any, matched: List[str], subject_keys: Dict[st
         "identity_key": f"{matched[0]}={subject_keys.get(matched[0], '')}",
         "matched_via": list(matched),
         "created": _text(getattr(candidate, "created_at", ""))[:10],
+        **({"lesson_sha256": lesson} if lesson else {}),
         "note": f"archived {task_id} produced {artifact}; matched by "
                 f"{'+'.join(matched)} identity key",
     }
