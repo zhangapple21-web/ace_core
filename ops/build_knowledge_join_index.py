@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import sys
 from datetime import datetime
 from pathlib import Path
@@ -52,9 +53,11 @@ def _record_from_path(path_text: str) -> Dict[str, Any] | None:
     if not path.is_absolute():
         path = KNOWLEDGE / path_text
     try:
+        path = path.resolve()
+        relative_path = path.relative_to(ROOT.resolve())
         if not path.is_file():
             return None
-    except OSError:
+    except (OSError, ValueError, RuntimeError):
         return None
     try:
         payload = json.loads(path.read_text(encoding="utf-8"))
@@ -75,9 +78,9 @@ def _record_from_path(path_text: str) -> Dict[str, Any] | None:
                 "observation": "OBSERVATION"}.get(
                     str(payload.get("experience_type") or ""), "UNKNOWN")
         ),
-        # Posix separators: the reader joins these onto a workspace root, and a
-        # native backslash form makes the index non-portable across machines.
-        "path": path.as_posix(),
+        # A persisted index must survive moving the workspace to another
+        # host. Only publish paths already resolved within the source root.
+        "path": relative_path.as_posix(),
     }
 
 
@@ -121,6 +124,21 @@ def build() -> Dict[str, Any]:
         if not isinstance(entry, dict):
             continue
         record = _record_from_path(str(entry.get("path", "")))
+        if record is None:
+            # A copied chip may carry a host-specific old index. Never follow
+            # that external path: recover only the canonical local experience
+            # file named by the existing index ID and known grade.
+            kind = entry.get("type")
+            if (isinstance(kind, str) and kind in
+                    {"axiom", "constraint", "pattern", "lesson", "observation"}
+                    and re.fullmatch(r"EXP-[A-Za-z0-9_.-]{1,128}", str(experience_id))):
+                local = KNOWLEDGE / kind / (str(experience_id) + ".json")
+                candidate = _record_from_path(str(local))
+                expected_owner = str(entry.get("source_task") or "")
+                if (candidate is not None and candidate["experience_id"] == str(experience_id)
+                        and candidate["experience_type"] == kind
+                        and (not expected_owner or candidate["source_task_id"] == expected_owner)):
+                    record = candidate
         if record is None:
             dangling.append({"id": str(experience_id),
                              "reason": "path_missing_or_unreadable"})

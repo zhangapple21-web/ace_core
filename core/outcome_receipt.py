@@ -94,6 +94,9 @@ class OutcomeReceiptRecorder:
             "verifier": self._text(verifier),
             "result_ref": self._text(result_ref),
             "verification_ref": self._text(verification_ref),
+            # Bind the verified receipt to the current result snapshot. This
+            # is integrity evidence, not proof that the verifier was correct.
+            "result_sha256": self._hash(getattr(task, "result", None)),
             "evidence_refs": clean_refs,
             "independent_evidence_groups": int(independent_evidence_groups),
             "production_integration": False,

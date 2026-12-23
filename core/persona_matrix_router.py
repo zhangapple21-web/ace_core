@@ -13,7 +13,10 @@
 from __future__ import annotations
 
 from datetime import datetime, timezone
-from typing import Any, Dict, List
+import hashlib
+from typing import Any, Dict, List, Mapping
+
+from .civilization_map_reference import canonical_object_id, json_line
 
 PERSONA_DEFS: Dict[str, Dict[str, Any]] = {
     "engineer": {
@@ -91,6 +94,104 @@ SEMANTIC_PROTOTYPES: Dict[str, Dict[str, Any]] = {
         "weight": 1.1,
     },
 }
+
+
+PERSONA_UNIT_VERSION = "ace.persona_unit.v1"
+
+
+def _unit_digest(value: Mapping[str, Any]) -> str:
+    return hashlib.sha256(json_line(value).encode("utf-8")).hexdigest()
+
+
+def _role_slice(persona: str) -> Dict[str, Any]:
+    definition = PERSONA_DEFS[persona]
+    # Only work duties cross this projection. Historical rules mix style and
+    # authority; they are not resurrected as permission or root instructions.
+    return {
+        "persona": persona,
+        "capability": definition["capability"],
+        "duties": list(definition["duties"]),
+    }
+
+
+def persona_unit_hint(persona: str, method: str) -> Dict[str, str]:
+    """Stable semantic address, independent of host and model; not authority."""
+    role = _role_slice(persona)
+    # Bind route configuration separately from the role/expression payload.
+    # Algorithm changes must bump the schema version; this hash alone does not
+    # attest the runtime binary.
+    route_config = {
+        "version": PERSONA_UNIT_VERSION,
+        "roles": {
+            pid: {key: row[key] for key in ("capability", "triggers", "priority")}
+            for pid, row in PERSONA_DEFS.items()
+        },
+        "prototypes": SEMANTIC_PROTOTYPES,
+        "conflicts": CONFLICT_KEYWORDS,
+    }
+    return {
+        "persona": persona,
+        "capability": role["capability"],
+        "method": method,
+        "unit_version": PERSONA_UNIT_VERSION,
+        "unit_address": canonical_object_id("persona", persona),
+        "unit_sha256": _unit_digest({"version": PERSONA_UNIT_VERSION, "role": role}),
+        "route_sha256": _unit_digest(route_config),
+        "expression_sha256": _unit_digest({"version": PERSONA_UNIT_VERSION,
+                                           "label": PERSONA_DEFS[persona]["name"]}),
+    }
+
+
+def project_persona_unit(
+    hint: Mapping[str, Any], *, expected_capability: str, expression_mode: str = "raw"
+) -> Dict[str, Any]:
+    """Resolve one known role without IO or rights; malformed/old pins HOLD.
+
+    `expected_capability` comes from the existing caller's scope; this function
+    cannot independently authorize it. No arbitrary prompt, symbol lookup,
+    hidden memory, lexicon or Free Zone asset is consumed.
+    """
+    refusal = {"status": "HOLD", "execution_authorized": False, "runtime_mutation": False}
+    if not isinstance(hint, Mapping):
+        return {**refusal, "reason": "persona_hint_invalid"}
+    persona = hint.get("persona")
+    if not isinstance(persona, str) or persona not in PERSONA_DEFS:
+        return {**refusal, "reason": "persona_unknown"}
+    if expression_mode not in ("raw", "role_default"):
+        return {**refusal, "reason": "persona_expression_mode_invalid"}
+    if not any(key in hint for key in ("unit_address", "unit_sha256", "unit_version", "route_sha256")):
+        return {**refusal, "status": "UNPINNED_LEGACY", "reason": "persona_revision_not_recorded"}
+    try:
+        expected = persona_unit_hint(persona, str(hint.get("method") or ""))
+        role = _role_slice(persona)
+    except (KeyError, TypeError, ValueError):
+        return {**refusal, "reason": "persona_definition_invalid"}
+    if not all(hint.get(key) == expected[key] for key in (
+        "unit_address", "unit_sha256", "unit_version", "route_sha256", "capability"
+    )):
+        return {**refusal, "reason": "persona_pin_mismatch_or_stale"}
+    if expected_capability != role["capability"]:
+        return {**refusal, "reason": "persona_capability_scope_mismatch"}
+    if expression_mode == "role_default" and hint.get("expression_sha256") != expected["expression_sha256"]:
+        return {**refusal, "reason": "persona_expression_revision_mismatch"}
+    if not role["duties"] or not all(isinstance(x, str) and 0 < len(x) <= 220 for x in role["duties"]):
+        return {**refusal, "reason": "persona_role_slice_invalid"}
+    if len(role["duties"]) > 8:
+        return {**refusal, "reason": "persona_role_slice_over_budget"}
+    expression = {
+        "mode": expression_mode,
+        "label": PERSONA_DEFS[persona]["name"] if expression_mode == "role_default" else None,
+    }
+    return {
+        **refusal,
+        "status": "RESOLVED_ADVISORY",
+        "unit_address": expected["unit_address"],
+        "unit_sha256": expected["unit_sha256"],
+        "route_sha256": expected["route_sha256"],
+        "role": role,
+        "expression": expression,
+        "projection_sha256": _unit_digest({"role": role, "expression": expression}),
+    }
 
 
 def _token_score(text: str, anchors: List[str]) -> float:

@@ -11,11 +11,12 @@ import sys
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
+import os
+
 import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from agent_team.active_work_manifest import READ_ONLY_MODE, access_mode
 from core.finance_shift_contract import build_evaluation_slots
 from core.task import TaskPool
 from core.execution_discipline import protocol_receipt, validate_execution_discipline
@@ -95,6 +96,13 @@ def test_manifest_report_and_model_output_cannot_mutate_taskpool(tmp_path):
 
 
 def test_owner_missing_or_expired_is_read_only_without_implicit_takeover():
+    try:
+        from agent_team.active_work_manifest import READ_ONLY_MODE, access_mode
+    except ModuleNotFoundError as exc:
+        if (exc.name not in {"agent_team", "agent_team.active_work_manifest"}
+                or os.environ.get("ACE_REQUIRE_LOCAL_COORDINATION") == "1"):
+            raise
+        pytest.skip("local-only agent_team.active_work_manifest absent; owner guard not verified")
     now = datetime.now(timezone.utc)
     valid = {
         "work_id": "w1",

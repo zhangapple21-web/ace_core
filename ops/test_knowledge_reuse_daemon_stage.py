@@ -239,6 +239,7 @@ def test_verified_delivery_records_the_reuse_contribution():
         )
         contribution = daemon._knowledge_reuse_contributions[0]
         assert contribution["source"] == source
+        assert contribution["task"] == subject.task_id
         assert contribution["artifact"] == "docs/DELIVERED.md"
 
         path = daemon._write_knowledge_reuse_report(result)
@@ -246,6 +247,8 @@ def test_verified_delivery_records_the_reuse_contribution():
         assert report["changed"]["artifact_contributions"] == [
             daemon._knowledge_reuse_contributions[0]]
         assert report["verdict"] == "BENEFIT_PROVEN"
+        assert daemon.knowledge_reuse.settings["canary_success_receipt"]["task_id"] == subject.task_id
+        assert daemon.knowledge_reuse.mode == "canary"
         assert daemon.state["cycle_progress"]["knowledge_reuse"][
             "artifact_contributions"] == 1
 

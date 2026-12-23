@@ -9,6 +9,7 @@ import json
 import os
 import subprocess
 import sys
+import tempfile
 import time
 from pathlib import Path
 
@@ -727,14 +728,15 @@ def _run_literal(command_line):
 
     import shutil
 
-    if shutil.which("py") is None:  # pragma: no cover - host without the py launcher
-        return None
+    if os.name == "nt" and shutil.which("py") is None:
+        import pytest
+        pytest.skip("Windows launcher not available")
     return subprocess.run(
         command_line,
         shell=True,
         # Started from outside the repo on purpose: the pasted line has to carry
         # its own cd, or the capsule's prefix is decoration.
-        cwd=str(Path(os.environ.get("TEMP", ".")).resolve()),
+        cwd=tempfile.gettempdir(),
         capture_output=True,
         text=True,
         encoding="utf-8",
@@ -933,7 +935,7 @@ def test_cli_show_reads_back_one_task_after_it_leaves_the_listing(tmp_path):
     assert "--pool" in refused["recovery_hint"] and "【" not in refused["recovery_hint"]
 
 
-def test_capsule_port_lines_survive_a_windows_cmd_paste(tmp_path):
+def test_capsule_port_lines_survive_native_shell_paste(tmp_path):
     """Every command in the port face is pasted literally here, and must run.
 
     Two failures this fixture exists for, both found by running the real shell
@@ -1018,3 +1020,21 @@ def test_capsule_port_lines_survive_a_windows_cmd_paste(tmp_path):
     refused = _one_json_line(stale)
     assert refused["status"] == "REFUSED" and refused["reason"] == "capsule_lease_still_live"
     assert refused["runtime_mutation"] is False
+
+
+
+def test_native_posix_port_uses_current_interpreter_and_literal_pool_path(tmp_path):
+    import pytest
+    import shlex
+    if os.name == "nt":
+        pytest.skip("POSIX host only")
+    from core.task import TaskPool
+    from core.worker_capsule import port_prefix
+    pool_dir = tmp_path / "pool with $literal"
+    pool = TaskPool(str(pool_dir))
+    command = port_prefix(pool) + " list-pending"
+    assert sys.executable in shlex.split(command)
+    assert str(pool_dir) in shlex.split(command)
+    result = _run_literal(command)
+    assert result.returncode == 0, (result.stdout, result.stderr)
+    assert _one_json_line(result)["status"] == "LISTED"

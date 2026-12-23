@@ -1,6 +1,16 @@
 ﻿from datetime import datetime, timedelta, timezone
 
-from agent_team.active_work_manifest import conflict_hints, is_stale, new_manifest, save_manifest, validate_entry, validate_manifest
+import os
+
+import pytest
+
+try:
+    from agent_team.active_work_manifest import conflict_hints, is_stale, new_manifest, save_manifest, validate_entry, validate_manifest
+except ModuleNotFoundError as exc:
+    if (exc.name not in {"agent_team", "agent_team.active_work_manifest"}
+            or os.environ.get("ACE_REQUIRE_LOCAL_COORDINATION") == "1"):
+        raise
+    pytest.skip("local-only agent_team.active_work_manifest absent; host coordination coverage unavailable", allow_module_level=True)
 
 
 def _entry(work_id, scope, **overrides):
