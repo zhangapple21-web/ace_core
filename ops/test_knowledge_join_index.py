@@ -111,7 +111,7 @@ def test_build_indexes_archived_records_and_grades_them(tmp_path, monkeypatch):
 
     assert payload["protocol"] == INDEX_PROTOCOL
     assert archived in payload["by_task"]
-    assert rule.as_posix() in payload["by_task"][archived]["patterns"]
+    assert rule.relative_to(root).as_posix() in payload["by_task"][archived]["patterns"]
     # A pre-merge constraint record has no field; the grade must still resolve.
     assert payload["endpoints"]["by_epistemic_status"]["RULE"] == 1
     assert payload["endpoints"]["by_epistemic_status"]["EVIDENCE"] == 1
@@ -321,3 +321,21 @@ def test_rebuilt_index_passes_the_gate_freshness_check(tmp_path, monkeypatch):
     assert loaded["protocol"] == INDEX_PROTOCOL
     built = datetime.fromisoformat(loaded["built_at"])
     assert built > datetime.now() - timedelta(minutes=5)
+
+def test_rebuild_refuses_external_record_and_wrong_local_owner(tmp_path, monkeypatch):
+    import build_knowledge_join_index as builder
+    root = tmp_path / "new-host"
+    knowledge = root / "09_KNOWLEDGE"
+    knowledge.mkdir(parents=True)
+    pool = TaskPool(str(root / "task_pool"))
+    _set_builder_paths(builder, root, knowledge, pool)
+    prior = _archive(pool, "RQ-ARCHIVED", {"source_file": "fixture://prior"})
+    external = tmp_path / "old-host" / "09_KNOWLEDGE"
+    outside = _write_record(external, "EXP-PORTABLE", prior, "pattern")
+    _write_record(knowledge, "EXP-PORTABLE", "RQ-OTHER", "pattern")
+    (knowledge / "index.json").write_text(json.dumps({
+        "EXP-PORTABLE": {"path": str(outside), "type": "pattern", "source_task": prior}
+    }), encoding="utf-8")
+    report = builder.build()
+    assert not report["by_task"]
+    assert report["endpoints"]["dangling"] == 1

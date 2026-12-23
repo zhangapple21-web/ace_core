@@ -29,6 +29,7 @@ from pathlib import Path
 from datetime import datetime
 from typing import Dict, List, Any, Optional
 from .mirror_constitution import DATA_CLASSES, validate_data_boundary
+from .outcome_receipt import OutcomeReceiptRecorder
 
 # 经验类型 -> 认知等级。等级不可凭“证据条数”跳级。
 EPISTEMIC_STATUS = {
@@ -67,6 +68,7 @@ class Experience:
         verification: Optional[Dict] = None,
         downgrade_reason: str = "",
         depositing_lane: Optional[str] = None,
+        conclusion_origin: str = "LEGACY_UNKNOWN",
     ):
         # Defaulted, not required: records written before this field existed
         # load clean, and a default of "unattributed" says so rather than
@@ -76,6 +78,7 @@ class Experience:
         self.source_task_id = source_task_id
         self.experience_type = experience_type if experience_type in self.EXPERIENCE_TYPES else "observation"
         self.conclusion = conclusion
+        self.conclusion_origin = conclusion_origin
         self.evidence = evidence
         self.constraints_updated = constraints_updated
         self.related_concepts = related_concepts
@@ -102,6 +105,7 @@ class Experience:
             "experience_type": self.experience_type,
             "epistemic_status": self.epistemic_status,
             "conclusion": self.conclusion,
+            "conclusion_origin": self.conclusion_origin,
             "evidence": self.evidence,
             "constraints_updated": self.constraints_updated,
             "related_concepts": self.related_concepts,
@@ -235,8 +239,13 @@ class ExperienceDeposition:
         receipt = outputs.get("verified_outcome_receipt")
         if not isinstance(receipt, dict) or receipt.get("status") != "VERIFIED":
             return {"status": "UNVERIFIED", "reason": "no_verified_outcome_receipt"}
-        groups = int(receipt.get("independent_evidence_groups", 0) or 0)
-        refs = [str(ref).strip() for ref in receipt.get("evidence_refs", []) if str(ref).strip()]
+        try:
+            groups = int(receipt.get("independent_evidence_groups", 0) or 0)
+        except (ValueError, TypeError, OverflowError):
+            groups = 0
+        raw_refs = receipt.get("evidence_refs")
+        refs = list(dict.fromkeys(ref.strip() for ref in raw_refs
+                    if isinstance(ref, str) and ref.strip())) if isinstance(raw_refs, list) else []
         if groups < 2 or len(refs) < 2:
             return {
                 "status": "UNVERIFIED",
@@ -252,6 +261,45 @@ class ExperienceDeposition:
             "independent_evidence_groups": groups,
             "evidence_refs": refs,
         }
+
+    @staticmethod
+    def _automatic_conclusion(task, verification: Dict[str, Any]):
+        """Project a textual result, never promote the starting hypothesis.
+
+        Existing explicitly supplied conclusions retain their old path. Automatic
+        archive deposits must have a receipt tied to the current task and result
+        to claim a verified result. Missing/legacy/mismatched receipts remain
+        non-promotional; old records are not silently rewritten.
+        """
+        result = getattr(task, "result", None)
+        text = result.strip() if isinstance(result, str) else ""
+        if isinstance(result, dict):
+            values = {result[key].strip() for key in ("summary", "conclusion", "finding")
+                      if isinstance(result.get(key), str) and result[key].strip()}
+            if len(values) == 1:
+                text = next(iter(values))
+        outputs = getattr(task, "outputs", {})
+        receipt = outputs.get("verified_outcome_receipt", {}) if isinstance(outputs, dict) else {}
+        digest = OutcomeReceiptRecorder._hash(result)
+        refs = receipt.get("evidence_refs", []) if isinstance(receipt, dict) else []
+        bound = (
+            bool(text) and isinstance(receipt, dict)
+            and verification.get("status") == "VERIFIED"
+            and receipt.get("task_id") == task.task_id
+            and receipt.get("result_sha256") == digest
+            and all(str(receipt.get(key) or "").strip() for key in (
+                "verifier", "verified_at", "result_ref", "verification_ref"))
+            and isinstance(refs, list)
+            and len({ref.strip() for ref in refs if isinstance(ref, str) and ref.strip()}) >= 2
+        )
+        if bound:
+            return text, "VERIFIED_TASK_RESULT", {**verification, "result_sha256": digest}
+        if verification.get("status") == "VERIFIED":
+            verification = {"status": "UNVERIFIED", "reason": "automatic_result_not_bound"}
+        if text:
+            return text, "UNVERIFIED_TASK_RESULT", verification
+        # Historical hypothesis remains a reference, not an established fact.
+        return task.hypothesis or task.title, "TASK_HYPOTHESIS", verification
 
     def _persist_experience(self, experience: Experience, path: Path) -> None:
         """Persist one experience record atomically, then refresh the index."""
@@ -347,8 +395,6 @@ class ExperienceDeposition:
         if experience_type not in Experience.EXPERIENCE_TYPES:
             experience_type = "observation"
 
-        resolved_conclusion = conclusion or task.hypothesis or task.title
-
         existing = self._find_existing(task.task_id, experience_type)
         if existing is not None:
             # A re-deposit of something already on file must still carry its
@@ -364,6 +410,10 @@ class ExperienceDeposition:
             return existing
 
         verification = self._verification_state(task)
+        if isinstance(conclusion, str) and conclusion.strip():
+            resolved_conclusion, conclusion_origin = conclusion, "EXPLICIT_CONCLUSION"
+        else:
+            resolved_conclusion, conclusion_origin, verification = self._automatic_conclusion(task, verification)
         downgrade_reason = ""
         if experience_type in LONG_TERM_TYPES and verification["status"] != "VERIFIED":
             downgrade_reason = "downgraded_from_{}:{}".format(
@@ -394,6 +444,7 @@ class ExperienceDeposition:
             verification=verification,
             downgrade_reason=downgrade_reason,
             depositing_lane=lane or "unattributed",
+            conclusion_origin=conclusion_origin,
         )
 
         boundary = validate_data_boundary({"data_class": exp.data_class}, target="INTERNAL")
@@ -464,8 +515,9 @@ class ExperienceDeposition:
         constraints = []
         if exp_type == "constraint":
             constraints.append(f"来自任务: {task.task_id}")
-            if task.hypothesis:
-                constraints.append(task.hypothesis)
+            actual, origin, _ = self._automatic_conclusion(task, self._verification_state(task))
+            if origin == "VERIFIED_TASK_RESULT":
+                constraints.append(actual)
 
         return self.deposit(
             task=task,

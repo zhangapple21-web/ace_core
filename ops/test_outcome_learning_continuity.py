@@ -1,0 +1,204 @@
+"""A corrected result, not the initial hypothesis, is the transferable asset."""
+from core.experience_deposition import ExperienceDeposition
+from core.outcome_receipt import OutcomeReceiptRecorder
+from core.task import Task
+
+
+def source_task():
+    return Task(task_id="RQ-qualitative-source", title="Probe delivery evidence",
+                hypothesis="A complete status proves a usable artifact.",
+                result={"summary": "A complete status is insufficient; verify the artifact exists."},
+                guardian_decision="constraint", data_class="CAPABILITY",
+                tags=["test"])
+
+
+def bind_result(task):
+    return OutcomeReceiptRecorder().verify(
+        task, result_ref="fixture://result", verification_ref="fixture://review",
+        evidence_refs=["fixture://artifact", "fixture://independent-recheck"],
+        independent_evidence_groups=2, verifier="fixture-reviewer")
+
+
+def test_automatic_deposit_retains_corrected_verified_result(tmp_path):
+    task = source_task()
+    bind_result(task)
+    history = ExperienceDeposition(str(tmp_path)).deposit_from_task(task)
+    assert history.conclusion == task.result["summary"]
+    assert history.conclusion_origin == "VERIFIED_TASK_RESULT"
+    assert history.experience_type == "constraint"
+    assert task.hypothesis not in history.constraints_updated
+
+
+def test_changed_result_cannot_inherit_old_verified_receipt(tmp_path):
+    task = source_task()
+    bind_result(task)
+    task.result["summary"] = "A superseding claim without verification."
+    record = ExperienceDeposition(str(tmp_path)).deposit_from_task(task)
+    assert record.conclusion == task.result["summary"]
+    assert record.conclusion_origin == "UNVERIFIED_TASK_RESULT"
+    assert record.experience_type == "pattern"
+    assert record.verification["status"] == "UNVERIFIED"
+    assert record.verification["reason"] == "automatic_result_not_bound"
+
+
+def test_missing_result_never_promotes_starting_hypothesis(tmp_path):
+    task = source_task()
+    task.result = None
+    bind_result(task)
+    record = ExperienceDeposition(str(tmp_path)).deposit_from_task(task)
+    assert record.conclusion == task.hypothesis
+    assert record.conclusion_origin == "TASK_HYPOTHESIS"
+    assert record.experience_type == "pattern"
+    assert record.verification["status"] == "UNVERIFIED"
+    assert task.hypothesis not in record.constraints_updated
+
+
+def test_legacy_receipt_cannot_claim_automatic_verified_result(tmp_path):
+    task = source_task()
+    receipt = bind_result(task)
+    receipt.pop("result_sha256")
+    record = ExperienceDeposition(str(tmp_path)).deposit_from_task(task)
+    assert record.conclusion == task.result["summary"]
+    assert record.conclusion_origin == "UNVERIFIED_TASK_RESULT"
+    assert record.experience_type == "pattern"
+
+
+def test_foreign_receipt_does_not_promote_automatic_result(tmp_path):
+    task = source_task()
+    receipt = bind_result(task)
+    receipt["task_id"] = "RQ-foreign"
+    record = ExperienceDeposition(str(tmp_path)).deposit_from_task(task)
+    assert record.verification["status"] == "UNVERIFIED"
+    assert record.experience_type == "pattern"
+
+
+def test_project_result_reaches_next_cold_worker_and_changes_delivery(tmp_path, monkeypatch):
+    """Real storage and handoff; deterministic fixture consumes the learned rule.
+
+    The new artifact is from a different task. A scripted executor provides a
+    repeatable causal-path test, not an independent model/quality experiment.
+    """
+    import json
+    import re
+    from core.task import TaskPool
+    from core.ace_start import ace_start
+    from core.knowledge_reuse import KnowledgeReuseGate, artifact_contributions
+    from core.worker_capsule import render_task_capsule, submit_task_capsule_result
+    import ops.build_knowledge_join_index as builder
+
+    root = tmp_path / "workspace"
+    pool = TaskPool(str(root / "task_pool"))
+    identity = "delivery-verification"
+    admission = {
+        "source_type": "system_observation", "source_ref": "fixture://delivery-verify",
+        "why_now": "test actual material delivery", "evidence": [{"source": "fixture://observation",
+        "content": "the completed status can differ from the files present"}],
+        "expected_result": "verified deliverable", "verification_method": "check file",
+        "risk": "scratch only", "estimated_scope": "single task",
+    }
+    prior = pool.create_task("Prior delivery probe", hypothesis=source_task().hypothesis,
+                             creator="fixture", data_class="CAPABILITY", tags=[f"intent:{identity}"],
+                             admission=admission)
+    for status in ("active", "review", "approved", "archived"):
+        assert pool.move_task(prior.task_id, status, actor="fixture")
+    prior = pool.load_task(prior.task_id)
+    prior.guardian_decision = "constraint"
+    prior.result = source_task().result
+    bind_result(prior)
+    assert pool.update_task(prior)
+    knowledge = root / "09_KNOWLEDGE"
+    record = ExperienceDeposition(str(knowledge)).deposit_from_task(prior)
+    assert record.conclusion == prior.result["summary"]
+    for key, value in {"ROOT": root, "KNOWLEDGE": knowledge, "INDEX_PATH": knowledge / "join_index.v1.json",
+                       "KNOWLEDGE_INDEX": knowledge / "index.json", "POOL": None}.items():
+        monkeypatch.setattr(builder, key, value)
+    assert builder.main() == 0
+    # Move the derived archive to a different host-shaped root. The original
+    # remains unchanged and the reopened pool cannot rely on its absolute path.
+    import shutil
+    relocated = tmp_path / "second-host"
+    shutil.copytree(root, relocated)
+    root = relocated
+    pool = TaskPool(str(root / "task_pool"))
+    relocated_knowledge = root / "09_KNOWLEDGE"
+    # Discard and regenerate the derived index on the second root using the
+    # copied original index, whose paths still point to the first root.
+    (relocated_knowledge / "join_index.v1.json").unlink()
+    for key, value in {"ROOT": root, "KNOWLEDGE": relocated_knowledge,
+                       "INDEX_PATH": relocated_knowledge / "join_index.v1.json",
+                       "KNOWLEDGE_INDEX": relocated_knowledge / "index.json"}.items():
+        monkeypatch.setattr(builder, key, value)
+    assert builder.main() == 0
+    subject = pool.create_task("Different project: validate a report",
+                               hypothesis="Check that the new project's completed artifact is usable.",
+                               creator="fixture", data_class="CAPABILITY",
+                               tags=[f"intent:{identity}"], admission=admission)
+    lease = ace_start(pool, subject.task_id, "cold-worker", lease_seconds=300)
+    assert lease["status"] == "STARTED"
+    subject = pool.load_task(subject.task_id)
+    gate = KnowledgeReuseGate(root, pool, {"enabled": True, "mode": "canary",
+                              "canary_task": subject.task_id})
+    plan = gate.plan(subject)
+    assert len(plan["selected"]) == 1
+    record_path = root / plan["selected"][0]["artifact"]
+    original_bytes = record_path.read_bytes()
+    tampered = json.loads(original_bytes)
+    tampered["conclusion"] = "An edited conclusion not bound to the prior result."
+    record_path.write_text(json.dumps(tampered), encoding="utf-8")
+    denied = gate.plan(subject)
+    assert not denied["selected"]
+    assert any(row["reason"] == "EXPERIENCE_RESULT_BINDING_MISMATCH" for row in denied["skipped"])
+    record_path.write_bytes(original_bytes)
+    plan = gate.plan(subject)
+    assert gate.attach(subject, plan)["attached"] == 1
+    capsule = render_task_capsule(pool, subject.task_id, claim_id=lease["claim_id"],
+                                 fencing_token=lease["fencing_token"])
+    assert capsule["status"] == "CAPSULE_READY"
+    # Use only the fresh capsule to discover the earlier record; no saved
+    # conversational state or preselected original task ID.
+    match = re.search(r"reference: ([^;]+); archived_task: [^;]+; artifact: (\"[^\"]+\")",
+                      capsule["capsule_text"])
+    assert match is not None, "the real rebuilt index lost its pointer on cold handoff"
+    ref, relative = match.group(1), json.loads(match.group(2))
+    assert not relative.startswith(str(root))
+    material = json.loads((root / relative).read_text(encoding="utf-8"))
+    assert material["source_task_id"] == prior.task_id
+    # Synthetic current situation: status says done but a new file is absent.
+    target = root / "missing-report.txt"
+    assert not target.exists()
+    present = root / "existing-report.txt"
+    present.write_text("synthetic report", encoding="utf-8")
+    # Same observations and status labels in both arms. The deterministic
+    # worker switches its verification step only when the expected, corrected
+    # lesson is actually available through the cold-start reference.
+    inputs = [(target, "complete"), (present, "complete")]
+    baseline = [status == "complete" for _, status in inputs]
+    learned_rule = material["conclusion"] == "A complete status is insufficient; verify the artifact exists."
+    inherited = [path.is_file() if learned_rule else status == "complete"
+                 for path, status in inputs]
+    expected = [False, True]
+    assert baseline == [True, True] and inherited == expected
+    assert sum(a != b for a, b in zip(baseline, expected)) == 1
+    assert sum(a != b for a, b in zip(inherited, expected)) == 0
+    delivery = root / "assessment.md"
+    delivery.write_text(f"Result: missing report, do not mark accepted. Evidence: {ref}\n", encoding="utf-8")
+    payload = {"summary": "Missing file was detected before acceptance",
+               "evidence": [{"content": "new file absent", "source": "fixture://current-file-check"}],
+               "transition": "review"}
+    submit = submit_task_capsule_result(pool, subject.task_id, claim_id=lease["claim_id"],
+                 fencing_token=lease["fencing_token"], actor="cold-worker",
+                 payload=payload, seen_capsule_hash=capsule["capsule_hash"])
+    assert submit["status"] == "SUBMITTED", submit
+    contributions = artifact_contributions(pool.load_task(subject.task_id), "assessment.md", root)
+    assert contributions[0]["task"] == subject.task_id
+    assert contributions[0]["archived_task"] == prior.task_id
+    assert contributions[0]["source"] == ref
+
+
+def test_duplicate_evidence_cannot_promote_automatic_result(tmp_path):
+    task = source_task()
+    receipt = bind_result(task)
+    receipt["evidence_refs"] = ["fixture://one", "fixture://one"]
+    record = ExperienceDeposition(str(tmp_path)).deposit_from_task(task)
+    assert record.verification["status"] == "UNVERIFIED"
+    assert record.experience_type == "pattern"

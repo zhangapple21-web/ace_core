@@ -766,7 +766,7 @@ def test_artifact_contribution_requires_the_id_to_be_written_down():
     with tempfile.TemporaryDirectory() as temp_dir:
         root = Path(temp_dir)
         source = f"{JOIN_SOURCE_PREFIX}intent:abc123"
-        task = SimpleNamespace(evidence=[
+        task = SimpleNamespace(task_id="RQ-NEW", evidence=[
             {"source": source, "archived_task": "RQ-005",
              "artifact": "docs/OLD.md", "identity_key": "intent=r1"},
             {"source": "delivery_verification", "content": "verified_artifact:..."},
@@ -781,6 +781,7 @@ def test_artifact_contribution_requires_the_id_to_be_written_down():
         found = artifact_contributions(task, "docs/NEW.md", root)
         assert len(found) == 1
         assert found[0]["source"] == source
+        assert found[0]["task"] == "RQ-NEW"
         assert found[0]["archived_task"] == "RQ-005"
         assert found[0]["artifact"] == "docs/NEW.md"
 
@@ -792,6 +793,32 @@ def test_artifact_contribution_requires_the_id_to_be_written_down():
                                    contributions=found)
         assert report["changed"]["artifact_contributions"] == found
         assert report["verdict"] == "BENEFIT_PROVEN"
+
+
+
+def test_artifact_contribution_rejects_partial_tokens_and_unbounded_scan(tmp_path):
+    source = f"{JOIN_SOURCE_PREFIX}intent:abc123"
+    task = SimpleNamespace(task_id="RQ-NEW", evidence=[{
+        "source": source, "archived_task": "RQ-005",
+        "artifact": "docs/OLD.md", "identity_key": "intent=r1",
+    }])
+    target = tmp_path / "result.md"
+    for bad in (f"not{source}", f"{source}extra", f"{source}:other"):
+        target.write_text(bad, encoding="utf-8")
+        assert artifact_contributions(task, "result.md", tmp_path) == []
+    target.write_text(f"应用 `{source}` 的经验", encoding="utf-8")
+    assert len(artifact_contributions(task, "result.md", tmp_path)) == 1
+    # The budget is bytes, not decoded characters. A token past the byte
+    # limit, or a partial-looking token truncated at that limit, cannot count.
+    prefix = "中文" * 20
+    target.write_text(prefix + source, encoding="utf-8")
+    assert artifact_contributions(task, "result.md", tmp_path, max_bytes=100) == []
+    target.write_text(source + "suffix", encoding="utf-8")
+    assert artifact_contributions(task, "result.md", tmp_path, max_bytes=len(source)) == []
+    target.write_text(source, encoding="utf-8")
+    assert artifact_contributions(task, "result.md", tmp_path, max_bytes=0) == []
+    unbound = SimpleNamespace(evidence=task.evidence)
+    assert artifact_contributions(unbound, "result.md", tmp_path) == []
 
 
 def test_report_write_is_idempotent():

@@ -182,7 +182,7 @@ def test_intent_task_matches_the_graded_record_and_records_a_join(tmp_path):
     assert entry["mode"] == "canary"
     assert entry["attached"] == 1
     assert entry["selected"][0]["source"].startswith("knowledge_join:")
-    assert entry["selected"][0]["artifact"] == _posix(record)
+    assert entry["selected"][0]["artifact"] == _posix(record.relative_to(root))
     assert entry["selected"][0]["archived_task"] == prior.task_id
 
     live = daemon.task_pool.load_task(subject.task_id)
@@ -198,7 +198,7 @@ def test_intent_task_matches_the_graded_record_and_records_a_join(tmp_path):
     contributions = artifact_contributions(live, "docs/REUSE_PROOF.md", root)
     assert len(contributions) == 1
     assert contributions[0]["archived_task"] == prior.task_id
-    assert contributions[0]["cited_artifact"] == _posix(record)
+    assert contributions[0]["cited_artifact"] == _posix(record.relative_to(root))
 
     daemon._knowledge_reuse_contributions.extend(contributions)
     report = json.loads(Path(daemon._write_knowledge_reuse_report({})).read_text(encoding="utf-8"))
