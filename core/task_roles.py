@@ -1256,6 +1256,7 @@ class Researcher:
                 task.task_id,
                 "researcher",
                 task.claim_id,
+                fencing_token=task.fencing_token,
             )
             if renewed is None:
                 raise RuntimeError("research_lease_renewal_failed")

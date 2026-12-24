@@ -379,3 +379,79 @@ pytest 文件 92 项通过，未执行全量。未变更已构造兼容调用、
 权限、缓存键、缓存部署、私有数据出站或真实模型使用。应在获准、固定模型
 与数据的冷/暖对照中再测 TTFT、cached_tokens、完成质量和费用，当前不宣称
 任何实际速度提升。
+
+## 整合规范 v1.1 收口审计：名称、知情范围与既有执行租约
+
+本节是组合候选的工程差异和接手索引，不是另一份根规范。以当前
+`00_ROOT/ACE_CONSTITUTION_HIERARCHY.v1.md` 和各实际接口为准；
+不增加平行注册表、租约服务、通用对象 schema 或新的核心写入口。
+
+### 采用的命名原则和不采用的强行映射
+
+- 新契约使用可解析、稳定的字段与类型，已存在的协议按其版本读取；
+  别名只用于寻址和展示，不能授予执行权限。对象 ID 是不透明的稳定地址，
+  不要求转为 snake_case；不能统一改写旧 ID 或把所有对象强塞同一组字段。
+- 根身份、授权主体、执行者、能力提供者是不同概念；`owner_id` 不是
+  认证凭据，任务中的 `lease_owner` 也不是系统的主权所有者。
+- 对照现有代码：`Task.task_id`、`lease_owner`、`claim_id`、
+  `fencing_token`、`lease_expires_at` 属任务租约；`WorkerCapsule`
+  是任务简报，`persona_unit` 是职责资产。两者不等于通用工具
+  capability lease；不要另起一个 JSON Lease 重复维护同一任务。
+- 各类型拥有独立状态集合，例如 TaskPool 的任务状态、OutcomeReceipt
+  的 PENDING_EXTERNAL_VERIFICATION / VERIFIED、FreeResearchSandbox 的
+  PASS / FAIL / INCONCLUSIVE 不共用一个全局生命周期。只读收据不能
+  自称写入，真实写入回执应记录真实动作；不是所有 receipt 都有
+  `write_action`，也不是所有 ledger 都有加密哈希链。
+- 证据来源、认识性质、实现成熟度、权限与生命周期分开；文本声称或
+  PR 存在不是生产验证，不能借重命名将推断升级为事实。
+
+### 三个正交维度（禁止再用 L0–L4 表示岗位）
+
+| 维度 | 含义 | 现有来源 |
+|---|---|---|
+| 规则权威 | L0–L6 原有优先级；L3 是运行实现、L4 是领域协议，不是 worker/sandbox | `00_ROOT/ACE_CONSTITUTION_HIERARCHY.v1.md` |
+| 知情与职责 | owner / orchestrator / validator / worker 的任务所需信息和独立授权 | `core/task_admission.py`、`core/worker_capsule.py`、`core/outcome_receipt.py` |
+| 认知/执行空间 | 按需装配职责与经验、FreeZone 隔离候选 | `core/free_research_sandbox.py`、`core/free_zone_admission_gate.py` |
+
+认知空间组合不产生权限并集；有限知情必须保留正当目的、安全判断所需
+风险、接口及验收条件，不得为绕过审查遮蔽必要上下文。FreeZone 可以
+有自己的持久实验和失败记录，禁止的是未经治理写生产核心，并非一切
+持久化。当前未证实统一五界选择、跨空间仲裁、退出清理、权限恢复或
+操作系统级任意工具隔离；本节为目标约束与实现索引，不新增权限规则。
+
+### 15.7 验收路径（当前组合 vs 独立候选）
+
+| 步骤 | 已有资产 / 可验证范围 | 尚未证明，不要当成生产事实 |
+|---|---|---|
+| 1 能力登记 | `core/governance/provider_registry.py`、`08_GOVERNANCE/provider_registry/registry.json`；模型注册、别名、状态；独立 [#24](https://github.com/zhangapple21-web/ace_core/pull/24) 精确绑定传输模型与拒绝 Agent 混入 | 统一模型、工具、设备能力登记及真实服务连接 |
+| 2 租约 | `TaskPool.claim_task/renew_lease/reclaim_stale_leases`；实际 task owner/claim/fence/expiry 与 worker CLI 已有，不另建 JSON Lease；见下方修复 | 任务租约不等于工具 capability lease，不证明 OS 身份、预算、外部副作用撤权 |
+| 3 scope/receipt/revoke | 既有 `execution_gate`、WorkerCapsule 回提、OutcomeReceipt、task ledger；任务拒绝与回收可测试 | 逐工具 scope、所有外部副作用受管回收、撤销后在途动作隔离 |
+| 4 sandbox | 基线已有 FreeResearchSandbox 隔离记录、proposal、反例、FreeZone admission gate；[#24](https://github.com/zhangapple21-web/ace_core/pull/24) 是模型/Agent 传输边界，不是 OS sandbox | 任意工具受限执行、文件/网络隔离和预算 enforcement 的端到端测试 |
+| 5 checkpoint/rollback | 基线已有 ContinuityAuditor；独立 [#22](https://github.com/zhangapple21-web/ace_core/pull/22) 外部 pin/分叉只读诊断 | 诊断不等于真实设备独占身份或副作用回滚 |
+| 6 Validator | 现有验证角色及 OutcomeReceipt 绑定结果/证据，组合 #26 合成冷接手有独立结果核验；独立 [#21](https://github.com/zhangapple21-web/ace_core/pull/21) 原子反证闭包、四态回评 | #21 未合入组合；不等于整套生产独立执行权限或真值验证 |
+| 7 第二次复用 | [#20](https://github.com/zhangapple21-web/ace_core/pull/20) 已由 #26 组合；本文件记录实际文件/CLI、冷接手、消融、预算和私域保护 | 尚无真实异构模型、树莓派或跨物理设备行为改进 |
+| 8 硬件可信根 | FUTURE；不阻塞最小闭环 | OS 身份、attestation、硬件支持回滚均需独立验收 |
+
+顺序优先补现有入口可见缺口，再选择一个已经明确授权、可逆、有真实
+验收标准的能力走 scope → execution → receipt → revoke 的单一闭环；
+不得因规范描述而宣布第 4–7 步已整体完成，也不得在原有路径旁先造
+第二个系统。独立草稿与当前综合草稿仍须治理，main 不自动改动。
+
+### 真实续租反例修复（任务租约，不是通用能力租约）
+
+在实际 worker CLI 合成临时池复现：已有租期结束但尚未回收的任务，
+原 `renew` 仍返回 RENEWED，把旧 claim 重新生效；传入与当前
+fencing token 不同的 `--token` 也返回 RENEWED（此前参数解析后
+未传入池）。两个新增回归在 b7230fc 基线上失败。
+在 TaskPool 原锁内先查当前 claim/owner、CLI 传入的 fence、时间及
+有效期；到期、空/损坏/与现行无时区格式不相容的时间值拒绝续租。
+正常租期续租不改变 claim/fence；内部 researcher 同样传当前 fence，
+现有 Python 兼容调用仍可按 owner/claim 续有效租约。
+旧过期提示改为回收再领取。真实 CLI 回归证明拒绝不改变任务文件，
+回收/重领后新 claim 和 fence 增长，原 claim 不再续租。
+未引入新租约系统；不宣称任意直接写入受控、系统时钟回拨可检测、
+通用授权撤回或已经修改生产。
+
+本轮 Python 3.12.16 本地针对性回归：177 passed，涵盖 worker CLI、任务
+角色/不收敛/账本/准入、结果回执、冷复用/职责、FreeZone 及现有注册/宪法
+测试；仅合成数据，不是全量、真实外部模型、真实设备或生产验收。

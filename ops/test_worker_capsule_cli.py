@@ -1038,3 +1038,58 @@ def test_native_posix_port_uses_current_interpreter_and_literal_pool_path(tmp_pa
     result = _run_literal(command)
     assert result.returncode == 0, (result.stdout, result.stderr)
     assert _one_json_line(result)["status"] == "LISTED"
+
+
+def test_cli_renew_cannot_revive_expired_or_malformed_lease(tmp_path):
+    """The real worker port must not revive a dead claim before recovery."""
+    from datetime import datetime, timedelta
+    from core.task import TaskPool
+
+    pool_dir = tmp_path / "pool"
+    task = _seed_task(pool_dir)
+    owner = "lease-audit-worker"
+    started = _one_json_line(_run(pool_dir, "start", "--task-id", task.task_id, "--owner", owner)[0])
+    renew_args = ("renew", "--task-id", task.task_id, "--owner", owner, "--claim", started["claim_id"], "--token", str(started["fencing_token"]), "--lease", "600")
+    live = _run(pool_dir, *renew_args)[0]
+    assert live.returncode == 0
+    assert _one_json_line(live)["status"] == "RENEWED"
+
+    pool = TaskPool(str(pool_dir))
+    path = pool._find_task_file(task.task_id)
+    original = json.loads(path.read_text(encoding="utf-8"))
+    expired_at = (datetime.now() - timedelta(seconds=1)).isoformat()
+    for expiry in (expired_at, "", "not-a-timestamp", "2030-01-01T00:00:00+00:00", expired_at):
+        record = dict(original, lease_expires_at=expiry)
+        path.write_text(json.dumps(record, ensure_ascii=False), encoding="utf-8")
+        before = path.read_bytes()
+        rejected = _run(pool_dir, *renew_args)[0]
+        receipt = _one_json_line(rejected)
+        assert rejected.returncode == 3, receipt
+        assert receipt["reason"] == "renew_rejected_owner_claim_or_expired"
+        assert receipt["runtime_mutation"] is False
+        assert path.read_bytes() == before
+
+    # Recovery must yield a fresh claim + fence, never resurrect the old claim.
+    reclaimed = _one_json_line(_run(pool_dir, "reclaim", "--task-id", task.task_id, "--actor", owner)[0])
+    assert reclaimed["status"] == "LEASE_RECLAIMED"
+    again = _one_json_line(_run(pool_dir, "start", "--task-id", task.task_id, "--owner", owner)[0])
+    assert again["status"] == "STARTED"
+    assert again["claim_id"] != started["claim_id"]
+    assert again["fencing_token"] > started["fencing_token"]
+    assert _run(pool_dir, *renew_args)[0].returncode == 3
+
+
+def test_cli_renew_checks_fencing_token(tmp_path):
+    from core.task import TaskPool
+
+    pool_dir = tmp_path / "pool"
+    task = _seed_task(pool_dir)
+    owner = "lease-audit-worker"
+    started = _one_json_line(_run(pool_dir, "start", "--task-id", task.task_id, "--owner", owner)[0])
+    path = TaskPool(str(pool_dir))._find_task_file(task.task_id)
+    before = path.read_bytes()
+    rejected = _run(pool_dir, "renew", "--task-id", task.task_id, "--owner", owner,
+                    "--claim", started["claim_id"], "--token", str(started["fencing_token"] + 1))[0]
+    assert rejected.returncode == 3, _one_json_line(rejected)
+    assert _one_json_line(rejected)["runtime_mutation"] is False
+    assert path.read_bytes() == before

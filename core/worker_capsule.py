@@ -545,7 +545,7 @@ def check_capsule_authority(
         return _refusal(
             "capsule_lease_expired",
             task_id,
-            "renew_lease before continuing, or let reclaim_stale_leases return the task to pending",
+            "reclaim the expired lease and start a fresh claim before continuing",
             lease_expires_at=getattr(task, "lease_expires_at", ""),
         )
     if lease == "absent":

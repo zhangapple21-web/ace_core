@@ -294,7 +294,7 @@ def main(argv=None) -> int:
         task = pool.load_task(args.task_id)
         if task is None:
             return _emit({"status": "REFUSED", "reason": "task_not_found", "task_id": args.task_id, "runtime_mutation": False})
-        renewed = pool.renew_lease(args.task_id, args.owner, args.claim, lease_seconds=args.lease)
+        renewed = pool.renew_lease(args.task_id, args.owner, args.claim, lease_seconds=args.lease, fencing_token=args.token)
         if renewed is None:
             return _emit(
                 {

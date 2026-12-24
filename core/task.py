@@ -1087,14 +1087,27 @@ class TaskPool:
             )
             return self._transition(task, "active", owner, "lease_claimed")
 
-    def renew_lease(self, task_id: str, owner: str, claim_id: str, lease_seconds: int = 300) -> Optional[Task]:
+    def renew_lease(self, task_id: str, owner: str, claim_id: str, lease_seconds: int = 300, *,
+                    fencing_token: Optional[int] = None) -> Optional[Task]:
+        """Extend only a live claim; an expired claim must be recovered and reissued."""
         with self._locked():
-            if not isinstance(owner, str) or not owner.strip() or not isinstance(claim_id, str) or not claim_id.strip() or not isinstance(lease_seconds, int) or lease_seconds <= 0:
+            if not isinstance(owner, str) or not owner.strip() or not isinstance(claim_id, str) or not claim_id.strip() or type(lease_seconds) is not int or lease_seconds <= 0:
                 return None
             task = self.load_task(task_id)
             if not task or task.status != "active" or task.lease_owner != owner or task.claim_id != claim_id:
                 return None
-            task.lease_expires_at = (datetime.now() + timedelta(seconds=lease_seconds)).isoformat()
+            # Compatibility for existing in-process callers; the worker port
+            # always supplies its fencing token. Check it under the pool lock.
+            if fencing_token is not None and (type(fencing_token) is not int or fencing_token != task.fencing_token):
+                return None
+            now = datetime.now()
+            try:
+                if datetime.fromisoformat(task.lease_expires_at) <= now:
+                    return None
+                new_expiry = now + timedelta(seconds=lease_seconds)
+            except (TypeError, ValueError, OverflowError):
+                return None
+            task.lease_expires_at = new_expiry.isoformat()
             task.audit_log.append({
                 "event": "lease_renewed",
                 "actor": owner,
