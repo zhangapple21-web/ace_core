@@ -271,3 +271,117 @@ def test_distilled_need_cannot_be_substituted_for_packet_need(tmp_path):
     row["distillation_hash"] = _digest(row)
     path.write_text(json.dumps(row))
     assert autonomy._contextual_learning_candidates({}) == []
+
+
+@pytest.mark.parametrize("interference", ["unrelated", "replay", "quarantine", "corrupted_record"])
+def test_identity_diagnostic_ignores_unrelated_or_inherited_observations(tmp_path, monkeypatch, interference):
+    """Recording a different scene or replay must not create fictitious drift."""
+    from copy import deepcopy
+    from core.free_research_sandbox import FreeResearchSandbox
+
+    times = iter(f"2026-12-24T00:00:{i:02d}+00:00" for i in range(30))
+    monkeypatch.setattr("core.free_research_sandbox._now", lambda: next(times))
+    box = FreeResearchSandbox(tmp_path)
+    scene = _scene()
+    b = ContextualStatePacket().build(scene)
+    other = deepcopy(scene)
+    other["scope"] = "different-scene"
+    other["question"] = "What is missing from another scene?"
+    for row in other["facts"]:
+        row["scope"] = other["scope"]
+    a = ContextualStatePacket().build(other)
+
+    def record(eid, packet, **extra):
+        return box.record_experiment(
+            experiment_id=eid, hypothesis="Observe context", method="fixture",
+            outcome="INCONCLUSIVE", evidence={"observed": True},
+            metadata={"contextual_state_packet": packet, **extra})
+
+    record("EXP-B", b)
+    old = (box.experiments / "EXP-B.json").read_bytes()
+    control = record("EXP-B-CONTROL", b)["metadata"]["identity_drift"]
+    assert control["status"] == "IDENTITY_STABLE"
+    if interference == "unrelated":
+        record("EXP-A", a)
+    elif interference == "replay":
+        older = deepcopy(scene)
+        older["relations"][0]["state"] = "INACTIVE"
+        earlier = ContextualStatePacket().build(older)
+        record("EXP-B-EARLIER", earlier)
+        # A same-lineage replay must not replace the latest original.
+        record("EXP-B-LATEST", b)
+        replay = record("EXP-B-REPLAY", earlier, source_kind="contextual_learning_need")
+        assert replay["metadata"]["identity_drift"]["comparison_status"] == "INHERITED_PACKET"
+    elif interference == "quarantine":
+        contaminated = deepcopy(scene)
+        contaminated["relations"][0]["state"] = "INACTIVE"
+        quarantine = record("EXP-B-QUARANTINED", ContextualStatePacket().build(contaminated), untrusted_source=True)
+        assert quarantine["metadata"]["identity_drift"]["comparison_status"] == "QUARANTINED_OBSERVATION"
+    else:
+        import json
+        corrupted = deepcopy(scene)
+        corrupted["relations"][0]["state"] = "INACTIVE"
+        record("EXP-CORRUPTED", ContextualStatePacket().build(corrupted))
+        path = box.experiments / "EXP-CORRUPTED.json"
+        raw = json.loads(path.read_text())
+        raw["method"] = "tampered after recording"
+        path.write_text(json.dumps(raw))
+    drift = record("EXP-B-NEXT", b)["metadata"]["identity_drift"]
+    assert drift["status"] == "IDENTITY_STABLE"
+    assert drift["changed_variant_fields"] == control["changed_variant_fields"] == []
+    assert drift["invariant_violations"] == []
+    assert drift["comparison_status"] == "COMPARED_SAME_SCENE"
+    assert drift["baseline_experiment_id"] == ("EXP-B-LATEST" if interference == "replay" else "EXP-B-CONTROL")
+    assert drift["baseline_packet_hash"] == b["packet_hash"]
+    import json
+    baseline = json.loads((box.experiments / f"{drift['baseline_experiment_id']}.json").read_text())
+    assert drift["baseline_record_hash"] == baseline["record_hash"]
+    assert drift["write_action"] is None
+    assert drift["production_authority"] is False
+    assert (box.experiments / "EXP-B.json").read_bytes() == old
+
+
+def test_identity_diagnostic_detects_real_same_scene_relation_change(tmp_path):
+    from core.free_research_sandbox import FreeResearchSandbox
+
+    box = FreeResearchSandbox(tmp_path)
+    scene = _scene()
+    first = ContextualStatePacket().build(scene)
+    def record(eid, packet):
+        return box.record_experiment(
+            experiment_id=eid, hypothesis="Observe relation", method="fixture",
+            outcome="INCONCLUSIVE", evidence={"observed": True},
+            metadata={"contextual_state_packet": packet})
+    record("EXP-FIRST", first)
+    scene["relations"][0]["state"] = "INACTIVE"
+    changed = ContextualStatePacket().build(scene)
+    drift = record("EXP-CHANGED", changed)["metadata"]["identity_drift"]
+    assert drift["status"] == "ALLOWED_VARIANT"
+    assert drift["comparison_status"] == "COMPARED_SAME_SCENE"
+    assert drift["baseline_experiment_id"] == "EXP-FIRST"
+    assert drift["baseline_packet_hash"] == first["packet_hash"]
+    assert "relevant_relations" in drift["changed_variant_fields"]
+    assert drift["invariant_violations"] == []
+    assert drift["write_action"] is None
+
+
+def test_identity_diagnostic_does_not_choose_between_same_timestamp_conflicting_baselines(tmp_path, monkeypatch):
+    from core.free_research_sandbox import FreeResearchSandbox
+
+    monkeypatch.setattr("core.free_research_sandbox._now", lambda: "2026-12-24T00:00:00+00:00")
+    box = FreeResearchSandbox(tmp_path)
+    scene = _scene()
+    first = ContextualStatePacket().build(scene)
+    def record(eid, packet):
+        return box.record_experiment(
+            experiment_id=eid, hypothesis="Observe relation", method="fixture",
+            outcome="INCONCLUSIVE", evidence={"observed": True},
+            metadata={"contextual_state_packet": packet})
+    record("EXP-FIRST", first)
+    scene["relations"][0]["state"] = "INACTIVE"
+    record("EXP-CONFLICT", ContextualStatePacket().build(scene))
+    drift = record("EXP-NEXT", first)["metadata"]["identity_drift"]
+    assert drift["comparison_status"] == "AMBIGUOUS_BASELINE"
+    assert drift["baseline_experiment_id"] is None
+    assert drift["invariant_violations"] == []
+    assert drift["production_authority"] is False

@@ -114,22 +114,36 @@ class FreeResearchSandbox:
         if not isinstance(evidence, Mapping):
             raise ValueError("evidence must be a mapping")
         details = dict(metadata or {})
-        contextual_state = details.get("contextual_state_packet")
-        if isinstance(contextual_state, Mapping) and self._valid_contextual_state_packet(contextual_state):
-            previous = self._latest_contextual_state_packet()
-            evidence_refs = self._contextual_evidence_refs(contextual_state)
-            constitution = IdentityConstitution(FREE_ZONE_CONTEXTUAL_CONSTITUTION)
-            details["identity_drift"] = (
-                constitution.compare(previous, contextual_state, evidence_refs=evidence_refs)
-                if previous is not None
-                else {
-                    **constitution.attest(contextual_state),
-                    "status": "INITIAL_IDENTITY_ATTESTED",
-                    "evidence_refs": evidence_refs,
-                }
-            )
         pollution = sorted(flag for flag in POLLUTION_FLAGS if details.get(flag) is True)
         source_kind = str(details.get("source_kind", "unknown"))
+        contextual_state = details.get("contextual_state_packet")
+        if isinstance(contextual_state, Mapping) and self._valid_contextual_state_packet(contextual_state):
+            evidence_refs = self._contextual_evidence_refs(contextual_state)
+            constitution = IdentityConstitution(FREE_ZONE_CONTEXTUAL_CONSTITUTION)
+            previous = None
+            if pollution:
+                comparison_status = "QUARANTINED_OBSERVATION"
+            elif source_kind == "contextual_learning_need":
+                comparison_status = "INHERITED_PACKET"
+            else:
+                previous, comparison_status = self._latest_contextual_state_packet(contextual_state)
+            if previous is not None:
+                baseline = previous["metadata"]["contextual_state_packet"]
+                report = constitution.compare(baseline, contextual_state, evidence_refs=evidence_refs)
+            else:
+                report = {
+                    **constitution.attest(contextual_state),
+                    "status": "INITIAL_IDENTITY_ATTESTED" if comparison_status == "NO_COMPARABLE_BASELINE" else "IDENTITY_ATTESTED",
+                    "evidence_refs": evidence_refs,
+                }
+            details["identity_drift"] = {
+                **report,
+                "comparison_status": comparison_status,
+                "baseline_experiment_id": previous["experiment_id"] if previous else None,
+                "baseline_packet_hash": baseline["packet_hash"] if previous else None,
+                "baseline_record_hash": previous["record_hash"] if previous else None,
+                "write_action": None,
+            }
         record = {
             "contract_version": CONTRACT_VERSION,
             "experiment_id": experiment_id,
@@ -284,24 +298,61 @@ class FreeResearchSandbox:
             raise ValueError("unsupported sandbox distillation")
         return value
 
-    def _latest_contextual_state_packet(self) -> dict[str, Any] | None:
-        """Return the latest prior valid packet; never infer one from prose."""
-        candidates: list[tuple[str, dict[str, Any]]] = []
-        for directory in (self.experiments, self.quarantine):
-            if not directory.is_dir():
+    @staticmethod
+    def _contextual_lineage(packet: Mapping[str, Any]) -> str:
+        """Use the same explicit scene identity for comparison and scheduling."""
+        return _digest([packet.get("packet_id"), packet.get("scene_scope"), packet.get("entities")])
+
+    def _latest_contextual_state_packet(
+        self, candidate: Mapping[str, Any],
+    ) -> tuple[dict[str, Any] | None, str]:
+        """Find a comparable original observation, never a replay or quarantine.
+
+        Recording precedes distillation, so the diagnostic can compare clean
+        originals before they are eligible for scheduling. Neither hashes nor
+        this report establish that an observation is factually correct.
+        """
+        lineage = self._contextual_lineage(candidate)
+        latest: datetime | None = None
+        selected: dict[str, Any] | None = None
+        ambiguous = False
+        for path in self.experiments.glob("*.json"):
+            try:
+                record = json.loads(path.read_text(encoding="utf-8"))
+            except (OSError, UnicodeDecodeError, json.JSONDecodeError):
                 continue
-            for path in directory.glob("*.json"):
-                try:
-                    record = json.loads(path.read_text(encoding="utf-8"))
-                except (OSError, UnicodeDecodeError, json.JSONDecodeError):
+            if not isinstance(record, dict):
+                continue
+            metadata = record.get("metadata")
+            packet = metadata.get("contextual_state_packet") if isinstance(metadata, Mapping) else None
+            if (not isinstance(packet, Mapping)
+                    or metadata.get("source_kind") == "contextual_learning_need"
+                    or record.get("pollution_flags") != []
+                    or record.get("contract_version") != CONTRACT_VERSION
+                    or record.get("experiment_id") != path.stem
+                    or not self._valid_contextual_state_packet(packet)
+                    or self._contextual_lineage(packet) != lineage
+                    or record.get("record_hash") != _digest({k: v for k, v in record.items() if k != "record_hash"})):
+                continue
+            try:
+                stamp = datetime.fromisoformat(record["recorded_at"])
+                if stamp.tzinfo is None:
                     continue
-                if not isinstance(record, Mapping):
-                    continue
-                metadata = record.get("metadata")
-                packet = metadata.get("contextual_state_packet") if isinstance(metadata, Mapping) else None
-                if isinstance(packet, Mapping) and self._valid_contextual_state_packet(packet):
-                    candidates.append((str(record.get("recorded_at", "")), dict(packet)))
-        return max(candidates, key=lambda item: item[0])[1] if candidates else None
+            except (KeyError, TypeError, ValueError):
+                continue
+            if latest is None or stamp > latest:
+                latest, selected, ambiguous = stamp, record, False
+            elif stamp == latest and selected is not None:
+                prior = selected["metadata"]["contextual_state_packet"]
+                if prior["packet_hash"] != packet["packet_hash"]:
+                    ambiguous = True
+                elif record["experiment_id"] < selected["experiment_id"]:
+                    selected = record
+        if ambiguous:
+            return None, "AMBIGUOUS_BASELINE"
+        if selected is None:
+            return None, "NO_COMPARABLE_BASELINE"
+        return selected, "COMPARED_SAME_SCENE"
 
     @staticmethod
     def _contextual_evidence_refs(packet: Mapping[str, Any]) -> list[str]:

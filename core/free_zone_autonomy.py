@@ -367,7 +367,7 @@ class FreeZoneAutonomy:
                     continue
             except (TypeError, ValueError, KeyError):
                 continue
-            lineage = _digest([packet.get("packet_id"), packet.get("scene_scope"), packet.get("entities")])
+            lineage = self.sandbox._contextual_lineage(packet)
             previous = current.get(lineage)
             if previous is None or stamp > previous[0]:
                 current[lineage] = (stamp, dict(packet), experiment_id)
