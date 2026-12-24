@@ -1230,8 +1230,15 @@ class Researcher:
                 unique_candidates.append(c)
         
         if self.policy_card_store:
-            unique_candidates = self.policy_card_store.rank_candidates(task, unique_candidates)
-        return unique_candidates[:max_candidates]
+            unique_candidates = self.policy_card_store.rank_candidates(task, unique_candidates, source_task_loader=self.task_pool.load_task)
+        selected = unique_candidates[:max_candidates]
+        # An explicit counterexample is a reason to challenge the current
+        # premise, not an optional low-score branch to lose to related terms.
+        if max_candidates > 0 and not any(c.get("type") == "negation" for c in selected):
+            negation = next((c for c in unique_candidates if c.get("type") == "negation"), None)
+            if negation is not None and selected:
+                selected[-1] = negation
+        return selected
 
     def research_task(self, task: Task, max_evidence: int = 5) -> Dict[str, Any]:
         """对任务进行研究，收集证据"""
