@@ -32,6 +32,8 @@ from __future__ import annotations
 
 import json
 import sys
+
+import pytest
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[1]
@@ -156,3 +158,76 @@ def test_the_store_still_works_after_a_row_is_skipped(tmp_path):
         "the malformed row survived a rewrite that should have healed it"
     )
     assert keep.obs_id in stored, "healing one row lost an unrelated one"
+
+@pytest.mark.parametrize("bad_rows", [b"{not json\n", b"{not json\n\xff\n"])
+def test_live_converter_adopts_valid_watch_rows_despite_corrupt_record(tmp_path, bad_rows):
+    from core.observation_to_task import ObservationToTaskConverter
+    from core.task import TaskPool
+
+    daemon = _observer(tmp_path)
+    # Keep a valid but unrelated record in the daemon's startup snapshot.
+    own = daemon.record(description="unrelated host perception", system_state={},
+                        source="host_session", category="environment_change")
+    with daemon.observations_file.open("ab") as handle:
+        handle.write(bad_rows)
+    watch = _observer(tmp_path)
+    finding = watch.record(
+        description="daemon liveness watch: daemon not running",
+        system_state={"kind": "DAEMON_STOPPED", "severity": "high",
+                      "rule": None, "task_id": None, "disposition": "start_task"},
+        severity="high", source="daemon_liveness_watch",
+        category="structural_gap", dedup_key="daemon_liveness:DAEMON_STOPPED")
+    # Old record format before related_tasks existed must follow the same
+    # decoding contract, whether seen at startup or during live adoption.
+    rows = daemon.observations_file.read_bytes().split(b"\n")
+    payload = json.loads(rows[-2])
+    payload.pop("related_tasks")
+    rows[-2] = json.dumps(payload).encode()
+    daemon.observations_file.write_bytes(b"\n".join(rows))
+
+    pending = daemon.get_unprocessed()
+    assert {row.obs_id for row in pending} == {own.obs_id, finding.obs_id}
+    assert len(daemon.skipped_rows) == bad_rows.count(b"\n")
+    pool = TaskPool(str(tmp_path / "pool"))
+    converter = ObservationToTaskConverter(daemon, pool)
+    result = converter.convert()
+    assert result["tasks_created"] == 1
+    task = pool.list_tasks(status="pending", limit=10)[0]
+    assert task.outputs["source_obs_id"] == finding.obs_id
+    reloaded = _observer(tmp_path)
+    stored = {row.obs_id: row for row in reloaded.get_recent()}
+    assert own.obs_id in stored
+    assert stored[finding.obs_id].task_generated == task.task_id
+    assert stored[finding.obs_id].related_tasks == [task.task_id]
+    assert reloaded.skipped_rows == []
+    assert ObservationToTaskConverter(reloaded, pool).convert()["tasks_created"] == 0
+
+
+def test_unreadable_live_store_cannot_be_rewritten_from_stale_snapshot(tmp_path, monkeypatch):
+    daemon = _observer(tmp_path)
+    own = _record(daemon, "previous record")
+    watch = _observer(tmp_path)
+    unseen = _record(watch, "new report")
+    before = daemon.observations_file.read_bytes()
+    original = Path.read_bytes
+    original_text = Path.read_text
+
+    def blocked(path):
+        if path == daemon.observations_file:
+            raise PermissionError("injected read error")
+        return original(path)
+
+    def blocked_text(path, *args, **kwargs):
+        if path == daemon.observations_file:
+            raise PermissionError("injected read error")
+        return original_text(path, *args, **kwargs)
+
+    with monkeypatch.context() as patch:
+        patch.setattr(Path, "read_bytes", blocked)
+        patch.setattr(Path, "read_text", blocked_text)
+        assert daemon.get_unprocessed() == []
+        assert daemon.skipped_rows
+        with pytest.raises(OSError):
+            daemon.mark_consumed(own.obs_id, "RQ-20261224-001")
+    assert daemon.observations_file.read_bytes() == before
+    assert {row.obs_id for row in daemon.get_unprocessed()} == {own.obs_id, unseen.obs_id}

@@ -2,6 +2,7 @@
 
 import hashlib
 import json
+import logging
 import os
 from dataclasses import asdict, dataclass
 from datetime import datetime
@@ -51,40 +52,7 @@ class RuntimeObserver:
                 self._seq = int(self._seq_file.read_text(encoding="utf-8").strip())
             except ValueError:
                 self._seq = 0
-        if self.observations_file.exists():
-            try:
-                text = self.observations_file.read_text(encoding="utf-8")
-            except OSError:
-                text = ""
-            # One row is one row. A row that cannot be built is skipped and named,
-            # because the alternative - losing the whole store to a single truncated
-            # line - is how a partial problem becomes a total one: the process then
-            # believes it has never seen an observation and rewrites the file from an
-            # empty list.
-            for number, line in enumerate(text.splitlines(), start=1):
-                if not line.strip():
-                    continue
-                try:
-                    payload = json.loads(line)
-                except ValueError as error:
-                    self.skipped_rows.append(
-                        f"line {number}: unparseable json ({type(error).__name__})")
-                    continue
-                if not isinstance(payload, dict):
-                    self.skipped_rows.append(f"line {number}: row is not an object")
-                    continue
-                # A row written before a field existed must still load. The field is
-                # absent, not the row: skipping it would lose history every time the
-                # schema grows, which is how a compatibility question turns into a
-                # silent deletion.
-                if payload.get("related_tasks") is None:
-                    payload["related_tasks"] = []
-                try:
-                    self._observations.append(Observation(**payload))
-                except TypeError as error:
-                    label = str(payload.get("obs_id") or f"line {number}")
-                    self.skipped_rows.append(f"{label}: {error}")
-            self._observations = self._observations[-200:]
+        self._adopt_external_appends()
         if self.index_file.exists():
             try:
                 self._signature_index = json.loads(
@@ -92,6 +60,45 @@ class RuntimeObserver:
                 ).get("signatures", {})
             except (OSError, json.JSONDecodeError, AttributeError):
                 self._signature_index = {}
+
+    def _read_rows(self) -> List[Observation]:
+        """Decode the same wire format at startup and during live adoption.
+
+        Split on the JSONL delimiter *before* UTF-8 decoding: one damaged byte
+        or old-schema record must not hide later independent observations.
+        A whole-file read failure is different from a malformed row; the
+        caller must not use an older snapshot to rewrite an unread store.
+        """
+        try:
+            raw = self.observations_file.read_bytes()
+        except FileNotFoundError:
+            raw = b""
+        rows = []
+        skipped = []
+        for number, line in enumerate(raw.split(b"\n"), start=1):
+            if not line.strip():
+                continue
+            try:
+                payload = json.loads(line.decode("utf-8"))
+            except ValueError as error:
+                skipped.append(
+                    f"line {number}: unparseable json ({type(error).__name__})")
+                continue
+            if not isinstance(payload, dict):
+                skipped.append(f"line {number}: row is not an object")
+                continue
+            if payload.get("related_tasks") is None:
+                payload["related_tasks"] = []
+            try:
+                rows.append(Observation(**payload))
+            except TypeError as error:
+                label = str(payload.get("obs_id") or f"line {number}")
+                skipped.append(f"{label}: {error}")
+        if skipped and skipped != self.skipped_rows:
+            logging.getLogger(__name__).warning(
+                "Observation store skipped %d malformed row(s)", len(skipped))
+        self.skipped_rows = skipped
+        return rows[-200:]
 
     def _save_seq(self):
         self._seq_file.write_text(str(self._seq), encoding="utf-8")
@@ -280,14 +287,15 @@ class RuntimeObserver:
         # appended belongs in the answer. Without this, an escalated finding would
         # only surface whenever some unrelated consumption happened to trigger the
         # rewrite - its latency decided by activity it has nothing to do with.
-        self._adopt_external_appends()
+        if not self._adopt_external_appends():
+            return []
         return [
             observation
             for observation in reversed(self._observations)
             if observation.task_generated is None
         ][:limit]
 
-    def _adopt_external_appends(self) -> None:
+    def _adopt_external_appends(self) -> bool:
         """Take in rows another process appended since this one loaded the file.
 
         The daemon holds one RuntimeObserver for hours while the structural watches
@@ -305,23 +313,24 @@ class RuntimeObserver:
         a record the file no longer holds is older than the window it keeps, and
         re-appending it would promote an ancient row to the newest position.
         """
-        if not self.observations_file.exists():
-            return
         try:
-            rows = [
-                Observation(**json.loads(line))
-                for line in self.observations_file.read_text(encoding="utf-8").splitlines()
-                if line.strip()
-            ]
-        except (OSError, json.JSONDecodeError, TypeError):
-            return
-        if rows:
-            self._observations = rows[-200:]
+            rows = self._read_rows()
+        except OSError as error:
+            issue = [f"store unreadable ({type(error).__name__})"]
+            if issue != self.skipped_rows:
+                logging.getLogger(__name__).warning(
+                    "Observation store unreadable; live adoption blocked (%s)",
+                    type(error).__name__)
+            self.skipped_rows = issue
+            return False
+        self._observations = rows
+        return True
 
     def mark_consumed(self, obs_id: str, task_id: str):
         # Before the lookup, so a record this process has never seen is still
         # resolvable - and before the rewrite, so it survives to be converted.
-        self._adopt_external_appends()
+        if not self._adopt_external_appends():
+            raise OSError("observation store unreadable; refusing stale rewrite")
         observation = self._find_observation(obs_id)
         if observation is None:
             return
