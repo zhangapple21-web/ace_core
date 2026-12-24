@@ -2,6 +2,8 @@
 
 > Autonomous Cognitive Ecology — 自主认知生态运行时
 
+新接手 ACE 先从 [AGENTS.md](AGENTS.md) 的“接手坐标”进入；下文日期、历史收据与目录示意不可作为当前 checkout 的生产状态或授权证明。
+
 ## 当前运行时边界（2026-09-06）
 
 当前唯一现代生产运行时是 `AceDaemon`。`core.scheduler`、`core.task_queue`、`04_PROTOCOLS/heartbeat` 与相关 legacy 生命周期入口均已 fail-closed；旧源文件和旧行为说明保留在下方作为历史/考古资料，不代表可运行的生产入口。
