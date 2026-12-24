@@ -344,3 +344,40 @@ def test_read_only_recovery_is_rechecked_even_after_ordinary_budget(stage):
     assert calls == ["docs/ORDINARY.md"]
     assert result["delivery_execution"]["checked"] == 2
     assert pool.load_task(recovering.task_id).status == "blocked"
+
+
+def test_read_only_delivery_does_not_consume_worker_budget(stage):
+    daemon, pool, tmp = stage
+    first = _put_in_review(pool, _delivery_task(pool, "docs/READY.md"))
+    second = _put_in_review(pool, _delivery_task(pool, "docs/NEEDS_WORK.md"))
+    (tmp / "docs/READY.md").write_text("already prepared", encoding="utf-8")
+    calls = []
+
+    def worker(**kwargs):
+        calls.append(kwargs["required_path"])
+        (tmp / kwargs["required_path"]).write_text("new result", encoding="utf-8")
+        return {"success": True}
+
+    daemon._delivery_runner_cache = worker
+    result = {}
+    daemon._run_declared_deliveries(result)
+    assert calls == ["docs/NEEDS_WORK.md"]
+    assert result["delivery_execution"]["delivered"] == 2
+    for task in (first, second):
+        assert pool.load_task(task.task_id).outputs["delivery"]["verification"]["satisfied"] is True
+
+
+def test_escaped_delivery_is_blocked_without_worker_or_false_note(stage):
+    daemon, pool, tmp = stage
+    task = _put_in_review(pool, _delivery_task(pool, "../outside-fixture.md"))
+    calls = []
+    daemon._delivery_runner_cache = lambda **kw: calls.append(kw) or {"success": True}
+    daemon._run_declared_deliveries({})
+    stored = pool.load_task(task.task_id)
+    assert calls == []
+    assert stored.status == "blocked"
+    assert stored.outputs["delivery"]["execution"]["status"] == "INVALID_CONTRACT"
+    assert stored.outputs["delivery"]["verification"]["reason"] == "delivery_path_escapes_workspace"
+    assert not any(e.get("source") == "delivery_verification" for e in stored.evidence)
+    assert not any("交付已验证" in n.get("note", "") for n in stored.research_notes)
+    assert not pool.unblock_ready_dependencies(delivery_workspace=tmp)

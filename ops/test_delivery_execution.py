@@ -161,3 +161,26 @@ def test_executor_attempt_does_not_claim_ok_when_real_worker_reports_failure(tmp
 def test_contract_payload_is_json_serialisable_for_task_storage(tmp_path):
     json.dumps(delivery_contract(_delivery_task()), ensure_ascii=False)
     json.dumps(verify_delivery(_delivery_task(), tmp_path), ensure_ascii=False)
+
+def test_zero_attempt_budget_cannot_invoke_worker(tmp_path):
+    calls = []
+    result = DeliveryExecutor(tmp_path, worker_runner=lambda **kw: calls.append(kw)).execute(
+        _delivery_task(), max_attempts=0)
+    assert not calls
+    assert result["status"] == "ATTEMPT_BUDGET_EXHAUSTED"
+    assert result["verification"]["satisfied"] is False
+
+
+def test_out_of_workspace_target_refused_before_dispatch(tmp_path):
+    calls = []
+    result = DeliveryExecutor(tmp_path, worker_runner=lambda **kw: calls.append(kw)).execute(
+        _delivery_task(required_path="../fixture.md"))
+    assert not calls
+    assert result["status"] == "INVALID_CONTRACT"
+    assert result["verification"]["reason"] == REASON_OUT_OF_BOUNDS
+
+
+def test_worker_claim_requires_explicit_boolean_success():
+    assert worker_verdict({"success": "false"})["ok"] is False
+    assert worker_verdict({"stdout": "unverified"})["ok"] is False
+    assert worker_verdict({"success": True, "instruction_gate": "BLOCKED"})["ok"] is False

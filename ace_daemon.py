@@ -4113,16 +4113,36 @@ class AceDaemon:
         writes elsewhere leaves nothing behind and cannot influence the next
         attempt.
         """
+        import posixpath
         import shutil
         import tempfile
 
-        from core.delivery_execution import resolve_delivery_path
+        from pathlib import PureWindowsPath
+
+        from core.delivery_execution import resolve_delivery_path, worker_verdict
 
         repo = Path(self.base_dir)
-        required_path = str(kwargs.get("required_path", "") or "")
+        required_path = str(kwargs.get("required_path", "") or "").replace("\\", "/")
         target = resolve_delivery_path(repo, required_path) if required_path else None
-        if target is None:
-            return {"success": False, "error": "delivery_path_escapes_workspace"}
+        relative = posixpath.normpath(required_path)
+        reserved = {"agents.md", "opencode.json"}
+
+        def refused(reason, report=None, **placement):
+            # The record belongs to the real placement caller, not to the
+            # model. Refusals must never be turned into deliveries by the
+            # presence of a staged file.
+            return {**(report or {}), "success": False, "error": reason,
+                    "delivery_staging": {"artifact_placed": False,
+                        "required_path": required_path, "reason": reason, **placement}}
+
+        if target is None or Path(required_path).is_absolute() or PureWindowsPath(required_path).drive:
+            return refused("delivery_path_escapes_workspace")
+        if relative.casefold() in reserved or target.relative_to(repo.resolve()).as_posix().casefold() in reserved:
+            return refused("delivery_target_reserved_for_staging")
+        # Reject aliases to another existing target, rather than granting a
+        # worker a larger scope via a symlink inside the repository.
+        if target != repo.resolve() / relative:
+            return refused("delivery_artifact_scope_denied")
 
         staging = Path(tempfile.mkdtemp(prefix="ace_delivery_stage_"))
         try:
@@ -4167,15 +4187,24 @@ class AceDaemon:
                 expected_result=required_path,
                 verification_method="file_exists_nonempty",
             )
+            # A refused/failed attempt may still have left a file (or merely
+            # encountered a host-created input). It has no copy-back authority.
+            if not worker_verdict(receipt)["ok"]:
+                return refused(receipt.get("error") or "delivery_worker_not_accepted", receipt,
+                               staged_workspace=str(staging))
             produced = resolve_delivery_path(staging, required_path)
-            if produced is None or not produced.is_file():
-                receipt["delivery_staging"] = {
-                    "staged_workspace": str(staging),
-                    "artifact_placed": False,
-                    "required_path": required_path,
-                }
-                return receipt
+            if produced is None or produced != staging.resolve() / relative:
+                return refused("delivery_artifact_scope_denied", receipt, staged_workspace=str(staging))
+            if not produced.is_file():
+                return refused("delivery_staged_artifact_missing", receipt, staged_workspace=str(staging))
+            # A long-running worker cannot enlarge the destination scope by
+            # changing a path during the call. This is a boundary recheck,
+            # not a claim of OS-level isolation or a full concurrency lock.
+            if resolve_delivery_path(repo, required_path) != target:
+                return refused("delivery_target_changed_during_execution", receipt, staged_workspace=str(staging))
             target.parent.mkdir(parents=True, exist_ok=True)
+            if resolve_delivery_path(repo, required_path) != target:
+                return refused("delivery_target_changed_during_execution", receipt, staged_workspace=str(staging))
             shutil.copy2(produced, target)
             receipt["delivery_staging"] = {
                 "staged_workspace": str(staging),
@@ -4460,8 +4489,8 @@ class AceDaemon:
             executor = DeliveryExecutor(self.base_dir, worker_runner=self._delivery_worker_runner())
             # Only a worker-invoking check costs model time. Without a worker the
             # stage is a pure disk read, so there is nothing worth deferring.
-            budget = 1 if executor.has_worker else len(self.task_pool.list_tasks(status="review", limit=5))
-            ordinary_checks = 0
+            budget = 1
+            worker_attempts = 0
             for task in self.task_pool.list_tasks(status="review", limit=5):
                 summary["review_seen"] += 1
                 if not declares_delivery(task):
@@ -4480,11 +4509,15 @@ class AceDaemon:
                     outcome = {"status": "ALREADY_DELIVERED" if verification.get("satisfied") is True
                                else "NO_WORKER_AVAILABLE", "verification": verification}
                 else:
-                    if ordinary_checks >= budget:
+                    # Even after spending the one actual worker attempt, a
+                    # read-only verification can finish or refuse a task. Only
+                    # missing artifacts needing a worker are deferred.
+                    remaining = max(0, budget - worker_attempts) if executor.has_worker else 1
+                    outcome = executor.execute(task, max_attempts=remaining)
+                    if outcome["status"] == "ATTEMPT_BUDGET_EXHAUSTED":
                         summary["deferred"] += 1
                         continue
-                    ordinary_checks += 1
-                    outcome = executor.execute(task)
+                    worker_attempts += len(outcome.get("attempts", []))
                     verification = outcome.get("verification") or {}
                 delivery = dict(task.outputs.get("delivery") or {})
                 delivery["execution"] = outcome
@@ -4501,8 +4534,9 @@ class AceDaemon:
                 # abort update_task and lose a verified delivery off the record.
                 try:
                     task.add_research_note(
-                        f"交付已验证: {verification.get('required_path')} "
-                        f"({verification.get('size_bytes')} bytes)",
+                        (f"交付已验证: {verification.get('required_path')} ({verification.get('size_bytes')} bytes)"
+                         if verification.get("satisfied") is True
+                         else f"交付未验证: {verification.get('reason')}; {outcome.get('status')}"),
                         researcher="delivery_executor",
                     )
                 except Exception as exc:
