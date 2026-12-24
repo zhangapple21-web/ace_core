@@ -778,7 +778,7 @@ def _experience_payload_reason(candidate: Any, payload: Any) -> Optional[str]:
         conclusion, current_origin, current_verification = ExperienceDeposition._automatic_conclusion(
             candidate, ExperienceDeposition._verification_state(candidate))
         if (current_origin != origin or payload.get("conclusion") != conclusion
-                or verification.get("result_sha256") != current_verification.get("result_sha256")):
+                or any(verification.get(key) != value for key, value in current_verification.items())):
             return "EXPERIENCE_RESULT_BINDING_MISMATCH"
     return None
 

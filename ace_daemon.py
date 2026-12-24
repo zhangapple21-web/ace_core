@@ -2292,20 +2292,56 @@ class AceDaemon:
             "high_priority_tasks": high_priority_tasks,
         }
 
-    def _project_verified_policy_cards(self) -> int:
-        if not self.task_pool or not self.policy_card_store:
+    def _project_verified_policy_cards(self, result: Optional[Dict[str, Any]] = None) -> int:
+        if not self.task_pool:
             return 0
+        policy = getattr(self, "policy_card_store", None)
         known_card_ids = {
             card.get("card_id")
-            for card in self.policy_card_store.list_cards()
+            for card in (policy.list_cards() if policy else [])
             if card.get("card_id")
         }
         projected = 0
+        ready = []
+        deposition = getattr(self, "experience_deposition", None)
         for task in self.task_pool.list_tasks(limit=10000):
-            card = self.policy_card_store.project(task)
-            if card and card.get("card_id") not in known_card_ids:
-                known_card_ids.add(card["card_id"])
-                projected += 1
+            if policy is not None:
+                try:
+                    card = policy.project(task)
+                except (OSError, ValueError, TypeError, RuntimeError) as exc:
+                    # A damaged optional ranking store cannot stop evidence
+                    # returning to the authoritative experience path.
+                    self._log_error("policy_feedback_projection", type(exc).__name__, task.task_id)
+                    policy = None
+                    card = None
+                if card and card.get("card_id") not in known_card_ids:
+                    known_card_ids.add(card["card_id"])
+                    projected += 1
+            if deposition and deposition.verified_archive_ready(task):
+                ready.append(task.task_id)
+        # Reuse this existing scan of independently verified outcomes. Archive
+        # deposition ran before a late receipt existed; reconcile at most eight
+        # current sources per cycle, without creating a new queue or verifier.
+        if ready:
+            from core.knowledge_reuse import knowledge_source_revision
+
+            ready.sort()
+            cursor = getattr(self, "_verified_archive_cursor", "")
+            order = [tid for tid in ready if tid > cursor] + [tid for tid in ready if tid <= cursor]
+            for task_id in order[:8]:
+                self._verified_archive_cursor = task_id
+                try:
+                    current = self.task_pool.load_task(task_id)
+                    if not deposition.verified_archive_ready(current):
+                        continue
+                    before = knowledge_source_revision(deposition.index_path)
+                    deposition.deposit_from_task(current, lexicon=getattr(self, "lexicon", None), lane=DEPOSITING_LANE)
+                    if result is not None and before != knowledge_source_revision(deposition.index_path):
+                        result["verified_experience_reconciled"] = result.get("verified_experience_reconciled", 0) + 1
+                except (OSError, ValueError, TypeError, RuntimeError) as exc:
+                    if result is not None:
+                        result["verified_experience_reconcile_failures"] = result.get("verified_experience_reconcile_failures", 0) + 1
+                    self._log_error("experience_verified_reconcile", type(exc).__name__, task_id)
         return projected
 
     def _refresh_governed_external_mining_receipts(self) -> int:
@@ -2621,7 +2657,7 @@ class AceDaemon:
             self._log_error("guardian", str(e))
 
         try:
-            result["policy_cards_projected"] = self._project_verified_policy_cards()
+            result["policy_cards_projected"] = self._project_verified_policy_cards(result)
         except Exception as e:
             self._log_error("policy_feedback_projection", str(e))
 

@@ -375,3 +375,148 @@ def test_distinct_verified_lessons_same_intent_are_not_collapsed(tmp_path, monke
     assert submit["status"] == "SUBMITTED"
     contributions = artifact_contributions(pool.load_task(subject.task_id), output.name, root)
     assert {c["source"] for c in contributions} == {e["source"] for e in plan["selected"]}
+
+
+def test_late_verification_returns_to_ace_cold_learning_without_user_redeposit(tmp_path):
+    """Exercise the real daemon projection and cold handoff, not manual replay."""
+    import json
+    import shutil
+    from ace_daemon import AceDaemon
+    from core.task import TaskPool
+    from core.policy_feedback import PolicyCardStore
+    from core.knowledge_reuse import KnowledgeReuseGate
+    from core.ace_start import ace_start
+    from core.worker_capsule import render_task_capsule
+    from ops.build_knowledge_join_index import rebuild_workspace
+
+    root = tmp_path / "ace"
+    pool = TaskPool(str(root / "task_pool"))
+    dep = ExperienceDeposition(str(root / "09_KNOWLEDGE"))
+    admission = {"source_type": "system_observation", "source_ref": "fixture://late-verification",
+                 "why_now": "a local artifact can recover after blocking",
+                 "evidence": [{"source": "fixture://local-observation", "content": "a recovery was observed"}],
+                 "expected_result": "verified local recovery", "verification_method": "independent checks",
+                 "risk": "scratch only", "estimated_scope": "one artifact"}
+    prior = pool.create_task("Recover a missing local deliverable", hypothesis="A failed attempt requires asking the user.",
+                             creator="fixture", data_class="CAPABILITY", tags=["intent:local-delivery-recovery"],
+                             admission=admission)
+    for state in ("active", "review", "approved", "archived"):
+        assert pool.move_task(prior.task_id, state, actor="fixture")
+    prior = pool.load_task(prior.task_id)
+    prior.guardian_decision = "experience"
+    prior.result = {"summary": "Recheck the original local artifact before re-executing or asking the user."}
+    OutcomeReceiptRecorder().stage(prior)
+    assert pool.update_task(prior)
+    old = dep.deposit_from_task(prior)
+    assert old.conclusion_origin == "UNVERIFIED_TASK_RESULT"
+    history_path = root / "09_KNOWLEDGE" / "pattern" / f"{old.experience_id}.json"
+    history_bytes = history_path.read_bytes()
+    rebuild_workspace(root)
+
+    # A genuine independent-verification receipt is supplied later by this
+    # controlled fixture. It is NOT inferred from the stage or Guardian.
+    bind_result(prior)
+    assert pool.update_task(prior)
+    daemon = AceDaemon.__new__(AceDaemon)
+    daemon.task_pool, daemon.experience_deposition = pool, dep
+    daemon.lexicon = None
+    daemon.policy_card_store = PolicyCardStore(root / "policy")
+    daemon._project_verified_policy_cards()
+    assert history_path.read_bytes() == history_bytes
+    verified = [item for item in dep.get_all() if item.conclusion_origin == "VERIFIED_TASK_RESULT"]
+    assert len(verified) == 1 and verified[0].experience_id != old.experience_id
+    assert verified[0].conclusion == prior.result["summary"]
+    index = dep.index_path.read_bytes()
+    daemon._project_verified_policy_cards()
+    assert dep.index_path.read_bytes() == index
+
+    rebuild_workspace(root)
+    second = tmp_path / "cold"
+    shutil.copytree(root, second)
+    pool = TaskPool(str(second / "task_pool"))
+    subject = pool.create_task("Recover a second report", hypothesis="Check whether local recovery is possible now.",
+                               creator="fixture", data_class="CAPABILITY", tags=["intent:local-delivery-recovery"],
+                               admission=admission)
+    lease = ace_start(pool, subject.task_id, "cold-worker", lease_seconds=300)
+    assert lease["status"] == "STARTED"
+    gate = KnowledgeReuseGate(second, pool, {"enabled": True, "mode": "canary", "canary_task": subject.task_id})
+    subject = pool.load_task(subject.task_id)
+    plan = gate.plan(subject)
+    assert len(plan["selected"]) == 1, plan
+    material = json.loads((second / plan["selected"][0]["artifact"]).read_text())
+    assert material["experience_id"] == verified[0].experience_id
+    assert gate.attach(subject, plan)["attached"] == 1
+    brief = render_task_capsule(pool, subject.task_id, claim_id=lease["claim_id"], fencing_token=lease["fencing_token"])
+    assert brief["status"] == "CAPSULE_READY"
+    assert plan["selected"][0]["source"] in brief["capsule_text"]
+
+
+def test_verified_revision_never_overwrites_original_and_stale_proof_is_not_reused(tmp_path):
+    from core.knowledge_reuse import _experience_payload_reason
+    dep = ExperienceDeposition(str(tmp_path))
+    source = source_task()
+    source.guardian_decision = "experience"
+    old = dep.deposit_from_task(source)
+    bind_result(source)
+    first = dep.deposit_from_task(source)
+    assert old.experience_id != first.experience_id
+    first_path = tmp_path / "pattern" / f"{first.experience_id}.json"
+    original = first_path.read_bytes()
+    assert dep.deposit_from_task(source).experience_id == first.experience_id
+
+    # The conclusion itself need not change: a proof can be withdrawn or
+    # replaced, and only the current independent proof is reusable.
+    OutcomeReceiptRecorder().verify(source, result_ref="fixture://result",
+                                    verification_ref="fixture://new-independent-review",
+                                    evidence_refs=["fixture://new-a", "fixture://new-b"],
+                                    independent_evidence_groups=2, verifier="other-reviewer")
+    second = dep.deposit_from_task(source)
+    assert second.experience_id != first.experience_id
+    assert first_path.read_bytes() == original
+    assert _experience_payload_reason(source, first.to_dict()) == "EXPERIENCE_RESULT_BINDING_MISMATCH"
+    assert _experience_payload_reason(source, second.to_dict()) is None
+    assert len(dep.get_all()) == 3
+
+
+def test_archive_reconciliation_never_turns_pending_or_private_into_verified_learning(tmp_path):
+    dep = ExperienceDeposition(str(tmp_path))
+    source = source_task()
+    source.status = "archived"
+    assert not dep.verified_archive_ready(source)
+    bind_result(source)
+    assert dep.verified_archive_ready(source)
+    source.data_class = "PRIVATE"
+    assert not dep.verified_archive_ready(source)
+    source.data_class = "CAPABILITY"
+    source.status = "review"
+    assert not dep.verified_archive_ready(source)
+    source.status = "archived"
+    source.result["summary"] = "changed without independent verification"
+    assert not dep.verified_archive_ready(source)
+    assert not dep.get_all()
+
+
+def test_corrupt_optional_policy_store_cannot_stop_verified_archive_return(tmp_path):
+    from ace_daemon import AceDaemon
+    from core.policy_feedback import PolicyCardStore
+    from core.task import TaskPool
+    pool = TaskPool(str(tmp_path / "tasks"))
+    dep = ExperienceDeposition(str(tmp_path / "knowledge"))
+    source = source_task()
+    source.status = "archived"
+    bind_result(source)
+    pool._save_task(source)
+    daemon = AceDaemon.__new__(AceDaemon)
+    daemon.task_pool, daemon.experience_deposition = pool, dep
+    daemon.lexicon = None
+    daemon.policy_card_store = PolicyCardStore(tmp_path / "policy")
+    daemon.policy_card_store.cards_path.parent.mkdir()
+    daemon.policy_card_store.cards_path.write_text("{bad history", encoding="utf-8")
+    errors = []
+    daemon._log_error = lambda *args: errors.append(args)
+    result = {}
+    assert daemon._project_verified_policy_cards(result) == 0
+    assert result["verified_experience_reconciled"] == 1
+    assert errors[0][0] == "policy_feedback_projection"
+    assert daemon.policy_card_store.cards_path.read_text() == "{bad history"
+    assert dep.get_all()[0].conclusion_origin == "VERIFIED_TASK_RESULT"

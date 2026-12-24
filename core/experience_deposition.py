@@ -423,8 +423,39 @@ class ExperienceDeposition:
         if experience_type not in Experience.EXPERIENCE_TYPES:
             experience_type = "observation"
 
+        verification = self._verification_state(task)
+        if isinstance(conclusion, str) and conclusion.strip():
+            resolved_conclusion, conclusion_origin = conclusion, "EXPLICIT_CONCLUSION"
+        else:
+            resolved_conclusion, conclusion_origin, verification = self._automatic_conclusion(task, verification)
+
+        # An independently verified result is a different immutable observation
+        # from an earlier unverified deposit of the same task and kind. Bind its
+        # address to the proof rather than overwriting the earlier history.
+        verified_revision = conclusion_origin == "VERIFIED_TASK_RESULT"
+        exp_id = self._experience_id(task.task_id, experience_type)
+        if verified_revision:
+            revision = OutcomeReceiptRecorder._hash({
+                "verification": verification,
+                "data_class": getattr(task, "data_class", "PRIVATE"),
+            })
+            exp_id = f"{exp_id}-v{revision[:24]}"
+            path = self.knowledge_dir / self.EXPERIENCE_DIRS[experience_type] / f"{exp_id}.json"
+            if path.exists():
+                current = self._load_experience(path)
+                if (not current or current.source_task_id != task.task_id
+                        or current.experience_type != experience_type
+                        or current.conclusion_origin != conclusion_origin
+                        or current.conclusion != resolved_conclusion or current.verification != verification
+                        or current.data_class != getattr(task, "data_class", "PRIVATE")):
+                    raise RuntimeError(f"experience_identity_collision:{exp_id}")
+                self._index_experience(current, path)
+                return current
+
         existing = self._find_existing(task.task_id, experience_type)
-        if existing is not None:
+        if existing is not None and (not verified_revision or (
+                existing.conclusion_origin == conclusion_origin and existing.conclusion == resolved_conclusion
+                and existing.verification == verification and existing.data_class == getattr(task, "data_class", "PRIVATE"))):
             # A re-deposit of something already on file must still carry its
             # provenance. Before this the early return handed back the stored
             # record untouched, so a depositing lane passed on the second and
@@ -437,11 +468,6 @@ class ExperienceDeposition:
                 self._persist_lane_only(existing)
             return existing
 
-        verification = self._verification_state(task)
-        if isinstance(conclusion, str) and conclusion.strip():
-            resolved_conclusion, conclusion_origin = conclusion, "EXPLICIT_CONCLUSION"
-        else:
-            resolved_conclusion, conclusion_origin, verification = self._automatic_conclusion(task, verification)
         downgrade_reason = ""
         if experience_type in LONG_TERM_TYPES and verification["status"] != "VERIFIED":
             downgrade_reason = "downgraded_from_{}:{}".format(
@@ -449,7 +475,8 @@ class ExperienceDeposition:
             )
             experience_type = MAX_UNVERIFIED_TYPE
 
-        exp_id = self._experience_id(task.task_id, experience_type)
+        if not verified_revision:
+            exp_id = self._experience_id(task.task_id, experience_type)
 
         evidence = []
         for ev in (task.evidence or [])[:10]:
@@ -555,6 +582,16 @@ class ExperienceDeposition:
             constraints_updated=constraints,
             related_concepts=related,
             lane=lane,
+        )
+
+    @classmethod
+    def verified_archive_ready(cls, task) -> bool:
+        """The existing independent outcome and Guardian gates must both pass."""
+        return (
+            getattr(task, "status", None) == "archived"
+            and getattr(task, "guardian_decision", None) in {"experience", "constraint", "axiom"}
+            and getattr(task, "data_class", None) in {"PUBLIC", "CAPABILITY", "STRUCTURE"}
+            and cls._automatic_conclusion(task, cls._verification_state(task))[1] == "VERIFIED_TASK_RESULT"
         )
 
     def get_all(self, experience_type: Optional[str] = None, limit: int = 50) -> List[Experience]:
