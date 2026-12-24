@@ -138,9 +138,11 @@ def test_idle_compilation_requires_opt_in_and_existing_write_lock(tmp_path):
         assert daemon._refresh_knowledge_index_if_idle(dry_run=False)["status"] == "COOLDOWN"
         original = gate.index_path().read_bytes()
         (gate.index_path().parent / "index.json").write_text("invalid source")
-        daemon._knowledge_compile_attempt -= 1801
+        # Changed source may trigger one early attempt. Corruption does not
+        # publish a new derived index or retry the same bad revision each turn.
         assert daemon._refresh_knowledge_index_if_idle(dry_run=False)["status"] == "COLD_COMPILE_FAILED"
         assert gate.index_path().read_bytes() == original
+        assert daemon._refresh_knowledge_index_if_idle(dry_run=False)["status"] == "COOLDOWN"
     finally:
         daemon._release_workspace_write_lock()
 

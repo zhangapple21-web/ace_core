@@ -148,3 +148,68 @@ def test_nine_distinct_lessons_remain_overflow_after_two_cold_builds(tmp_path):
         assert "== ARCHIVE REFERENCES" not in capsule["capsule_text"]
     finally:
         daemon._release_workspace_write_lock()
+
+
+def test_new_verified_experience_triggers_bounded_lookahead_before_next_task(tmp_path, monkeypatch):
+    """A new result is deposited immediately; stale discovery is not completeness."""
+    root = tmp_path
+    daemon, admission = fixture(root, ["Check file exists"])
+    pool = daemon.task_pool
+    gate = daemon.knowledge_reuse
+    assert daemon._acquire_workspace_write_lock()
+    try:
+        assert daemon._refresh_knowledge_index_if_idle(dry_run=False)["status"] == "COMPILED"
+        future = SimpleNamespace(task_id="RQ-FUTURE", status="active", data_class="CAPABILITY",
+            tags=["intent:coverage"], outputs={}, references=[], evidence=[])
+        assert len(gate.plan(future)["selected"]) == 1
+        prior = pool.create_task("new verified correction", hypothesis="existing file is enough",
+            creator="fixture", admission=admission, tags=["intent:coverage"], data_class="CAPABILITY")
+        for status in ("active", "review", "approved", "archived"):
+            assert pool.move_task(prior.task_id, status, actor="fixture")
+        prior = pool.load_task(prior.task_id)
+        prior.guardian_decision = "constraint"
+        prior.result = {"summary":"An existing output can be stale; check expected content hash"}
+        OutcomeReceiptRecorder().verify(prior, result_ref="fixture://corrected", verification_ref="fixture://review",
+            evidence_refs=["fixture://a","fixture://b"], independent_evidence_groups=2, verifier="fixture")
+        assert pool.update_task(prior)
+        receipt = {"experiences_deposited":0, "experience_deposition_failures":0}
+        daemon._deposit_archived_experience(prior, receipt)
+        assert receipt["experiences_deposited"] == 1
+        # Existing old postings point only to the first lesson. Detect the
+        # new source revision without reading/decomposing all historical rows.
+        with monkeypatch.context() as patch:
+            patch.setattr(pool, "list_tasks", lambda *a,**k: (_ for _ in ()).throw(
+                AssertionError("foreground archive scan")))
+            outdated = gate.plan(future)
+        assert outdated["reason"] == "COLD_REBUILD_REQUIRED"
+        assert outdated["archive_coverage"]["status"] == "INCOMPLETE"
+        assert not outdated["selected"]
+        # No autonomous task is queued just to rebuild; the usual lock and
+        # idle gate still control work. A pending workload takes precedence.
+        with monkeypatch.context() as patch:
+            patch.setattr(pool, "get_stats", lambda: {"executable":1,"in_flight":0})
+            assert daemon._refresh_knowledge_index_if_idle(dry_run=False)["status"] == "NOT_IDLE"
+        # New source, not elapsed time, allows one early idle refresh. An
+        # unchanged source still respects the original cooldown.
+        refreshed = daemon._refresh_knowledge_index_if_idle(dry_run=False)
+        assert refreshed["status"] == "COMPILED" and refreshed["source_revision_changed"]
+        assert daemon._refresh_knowledge_index_if_idle(dry_run=False)["status"] == "COOLDOWN"
+        # Redeposition of the same verified episode is not another change.
+        daemon._deposit_archived_experience(prior, receipt)
+        assert daemon._refresh_knowledge_index_if_idle(dry_run=False)["status"] == "COOLDOWN"
+        assert len(gate.plan(future)["selected"]) == 2
+        subject = pool.create_task("verify next delivery", hypothesis="check current artifact",
+            creator="fixture", admission=admission, tags=["intent:coverage"], data_class="CAPABILITY")
+        lease = ace_start(pool, subject.task_id, "worker", lease_seconds=300)
+        task = pool.load_task(subject.task_id)
+        gate.settings["canary_task"] = subject.task_id
+        plan = gate.plan(task)
+        assert gate.attach(task, plan)["attached"] == 2
+        brief = render_task_capsule(pool, task.task_id, claim_id=lease["claim_id"],
+                                   fencing_token=lease["fencing_token"])
+        assert brief["status"] == "CAPSULE_READY"
+        assert all(entry["source"] in brief["capsule_text"] for entry in plan["selected"])
+        assert {json.loads((root/e["artifact"]).read_text())["conclusion"] for e in plan["selected"]} == {
+            "Check file exists", "An existing output can be stale; check expected content hash"}
+    finally:
+        daemon._release_workspace_write_lock()

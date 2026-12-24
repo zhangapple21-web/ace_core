@@ -29,7 +29,7 @@ from typing import Any, Dict, List, Set
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
-from core.knowledge_reuse import INDEX_PROTOCOL, POSTINGS_PROTOCOL, compile_identity_postings, compile_verified_lesson_digests  # noqa: E402
+from core.knowledge_reuse import INDEX_PROTOCOL, POSTINGS_PROTOCOL, compile_identity_postings, compile_verified_lesson_digests, knowledge_source_revision  # noqa: E402
 
 KNOWLEDGE = ROOT / "09_KNOWLEDGE"
 INDEX_PATH = KNOWLEDGE / "join_index.v1.json"
@@ -126,6 +126,7 @@ def build(root: Path | None = None) -> Dict[str, Any]:
         root = Path(root).resolve()
         knowledge = root / "09_KNOWLEDGE"
         index_path, pool = knowledge / "index.json", None
+    revision = knowledge_source_revision(index_path)
     knowledge_index = _load_index(index_path, strict=strict)
 
     by_task: Dict[str, Dict[str, List[str]]] = {}
@@ -189,8 +190,11 @@ def build(root: Path | None = None) -> Dict[str, Any]:
     lessons = compile_verified_lesson_digests(archived, {"by_task": by_task}, root)
     postings = compile_identity_postings(archived, lesson_digests=lessons,
                                          compacted=compacted, representatives=representatives)
+    if knowledge_source_revision(index_path) != revision:
+        raise ValueError("knowledge source changed during cold compilation")
     return {
         "protocol": INDEX_PROTOCOL,
+        "source_knowledge_revision": revision,
         "built_at": datetime.now().isoformat(),
         "source": "ops/build_knowledge_join_index.py",
         "endpoints": {

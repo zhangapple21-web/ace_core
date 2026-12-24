@@ -72,6 +72,18 @@ def _text(value: Any) -> str:
     return "" if value is None else str(value)
 
 
+def knowledge_source_revision(path: Path) -> Optional[List[int]]:
+    """Cheap portable discovery revision; not evidence integrity or authority."""
+    from stat import S_ISREG
+    try:
+        info = path.stat()
+    except OSError:
+        return None
+    if not S_ISREG(info.st_mode):
+        return None
+    return [info.st_size, info.st_mtime_ns]
+
+
 def identity_keys(task: Any) -> Dict[str, str]:
     """Identity keys of a task. Title is deliberately absent."""
     outputs = getattr(task, "outputs", None) or {}
@@ -428,6 +440,22 @@ class KnowledgeReuseGate:
         if index is None:
             report["reason"] = status
             return report
+
+        # A newly deposited lesson can be absent from otherwise valid warm
+        # postings. Do not infer completeness from a stale discovery snapshot.
+        # The foreground performs exactly one stat, not a source/index walk.
+        if ("source_knowledge_revision" in index
+                or index.get("source") == "ops/build_knowledge_join_index.py"):
+            expected_revision = index.get("source_knowledge_revision")
+            actual_revision = knowledge_source_revision(self.base_dir / "09_KNOWLEDGE" / "index.json")
+            if ("source_knowledge_revision" not in index or expected_revision != actual_revision
+                    or (expected_revision is not None and
+                        (not isinstance(expected_revision, list) or len(expected_revision) != 2
+                         or any(type(value) is not int for value in expected_revision)))):
+                report["reason"] = "COLD_REBUILD_REQUIRED"
+                report["skipped"].append({"reason": "SOURCE_KNOWLEDGE_REVISION_CHANGED"})
+                report["archive_coverage"] = incomplete_archive_coverage(report)
+                return report
 
         limit = int(evidence_budget if evidence_budget is not None
                     else self.settings.get("budget_evidence_per_task") or 3)

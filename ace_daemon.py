@@ -4250,20 +4250,27 @@ class AceDaemon:
             return {"status": "WRITE_LOCK_REQUIRED"}
         if self.shutdown_event.is_set() or self.task_pool is None:
             return {"status": "NOT_IDLE"}
+        expected = (self.base_dir / "09_KNOWLEDGE" / "join_index.v1.json").resolve()
+        if gate.index_path().resolve() != expected:
+            return {"status": "CUSTOM_INDEX_REQUIRES_OPERATOR"}
+        from core.knowledge_reuse import knowledge_source_revision
+        revision = knowledge_source_revision(expected.parent / "index.json")
+        if revision is None:
+            return {"status": "SOURCE_INDEX_MISSING"}
         now = time.monotonic()
         previous = getattr(self, "_knowledge_compile_attempt", None)
-        if previous is not None and now - previous < 1800:
+        # One attempt per changed source may occur early, but only in the
+        # existing idle stage. Same-revision failures respect the cooldown;
+        # no new task, timer, or polling loop is introduced.
+        changed = revision != getattr(self, "_knowledge_compile_source_revision", None)
+        if previous is not None and now - previous < 1800 and not changed:
             return {"status": "COOLDOWN"}
         stats = self.task_pool.get_stats()
         if any(type(stats.get(key)) is not int or stats[key] != 0
                for key in ("executable", "in_flight")):
             return {"status": "NOT_IDLE"}
-        expected = (self.base_dir / "09_KNOWLEDGE" / "join_index.v1.json").resolve()
-        if gate.index_path().resolve() != expected:
-            return {"status": "CUSTOM_INDEX_REQUIRES_OPERATOR"}
-        if not (expected.parent / "index.json").is_file():
-            return {"status": "SOURCE_INDEX_MISSING"}
         self._knowledge_compile_attempt = now
+        self._knowledge_compile_source_revision = revision
         try:
             from ops.build_knowledge_join_index import rebuild_workspace
             payload = rebuild_workspace(self.base_dir)
@@ -4273,6 +4280,7 @@ class AceDaemon:
             compiled_status = "COMPILED_WITH_UNRESOLVED_FANOUT" if overflow else "COMPILED"
             return {"status": compiled_status if status == "OK" else status,
                     "postings": len(payload["identity_postings"]),
+                    "source_revision_changed": changed,
                     "overflow_buckets": overflow,
                     "compacted_memberships": sum(payload["identity_compacted_counts"].values())}
         except (OSError, ValueError, TypeError) as exc:
