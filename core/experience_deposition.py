@@ -350,47 +350,53 @@ class ExperienceDeposition:
             index[experience.experience_id] = entry
             self._save_index(index)
 
-    def _persist_lane_only(self, experience: "Experience") -> None:
-        """Attach a depositing lane to a record already on disk, nothing else.
-
-        Deliberately narrow: it rewrites the lane field and leaves the rest of
-        the record byte-identical, so re-attribution can never quietly change a
-        stored conclusion. Refuses when the record is not on disk rather than
-        writing a new file.
-        """
+    def _local_version_record(self, experience: "Experience"):
+        """Resolve only this exact experience version inside its local store."""
         index = self._load_index()
-        record = None
-        for entry in index.values():
-            if isinstance(entry, dict) and str(entry.get("source_task")) == experience.source_task_id:
-                if str(entry.get("type")) == experience.experience_type:
-                    record = entry
-                    break
-        if record is None:
-            subdir = self.EXPERIENCE_DIRS.get(experience.experience_type, "observation")
-            candidate = self.knowledge_dir / subdir / f"{experience.experience_id}.json"
-            if not candidate.is_file():
-                return
-            record = {"path": str(candidate), "source_task": experience.source_task_id,
-                      "type": experience.experience_type}
-        path_text = str(record.get("path", ""))
-        if not path_text:
-            return
-        path = Path(path_text)
-        if not path.is_file():
-            return
+        record = index.get(experience.experience_id)
+        subdir = self.EXPERIENCE_DIRS.get(experience.experience_type, "observation")
+        fallback = self.knowledge_dir / subdir / f"{experience.experience_id}.json"
+        candidates = [fallback]
+        if (isinstance(record, dict) and record.get("source_task") == experience.source_task_id
+                and record.get("type") == experience.experience_type and record.get("path")):
+            candidates.insert(0, Path(record["path"]))
+        root = self.knowledge_dir.resolve()
+        for path in candidates:
+            try:
+                path = path.resolve()
+                path.relative_to(root)
+                data = json.loads(path.read_text(encoding="utf-8"))
+            except (OSError, ValueError, TypeError, RuntimeError):
+                continue
+            if (isinstance(data, dict) and data.get("experience_id") == experience.experience_id
+                    and data.get("source_task_id") == experience.source_task_id
+                    and data.get("experience_type") == experience.experience_type):
+                return path, data
+        return None, None
+
+    @staticmethod
+    def _write_reference_metadata(path: Path, data: Dict[str, Any]) -> None:
+        """Update read metadata without rewriting/indexing another version."""
+        temporary = None
         try:
-            data = json.loads(path.read_text(encoding="utf-8"))
-        except (OSError, ValueError):
-            return
-        if data.get("depositing_lane") == experience.depositing_lane:
+            descriptor, name = tempfile.mkstemp(prefix=path.name + ".", suffix=".tmp", dir=path.parent)
+            temporary = Path(name)
+            with os.fdopen(descriptor, "w", encoding="utf-8") as handle:
+                json.dump(data, handle, ensure_ascii=False, indent=2)
+                handle.flush()
+                os.fsync(handle.fileno())
+            os.replace(temporary, path)
+        finally:
+            if temporary is not None:
+                temporary.unlink(missing_ok=True)
+
+    def _persist_lane_only(self, experience: "Experience") -> None:
+        """Attach donating-lane metadata to the exact persisted version."""
+        path, data = self._local_version_record(experience)
+        if path is None or data.get("depositing_lane") == experience.depositing_lane:
             return
         data["depositing_lane"] = experience.depositing_lane
-        temporary = path.with_suffix(".json.tmp")
-        with open(temporary, "w", encoding="utf-8") as handle:
-            json.dump(data, handle, ensure_ascii=False, indent=2)
-            handle.flush()
-            os.fsync(handle.fileno())
-        os.replace(temporary, path)
+        self._write_reference_metadata(path, data)
 
     def deposit(
         self,
@@ -669,32 +675,26 @@ class ExperienceDeposition:
             # and not a wall
             selected = wanted + others
         selected = selected[:limit]
-        # Reuse is the only thing that turns a stored record into knowledge ACE
-        # actually kept.  Persist the reference so a later audit can prove the
-        # loop closed instead of inferring it from a file count.
+        # Persist the exact version's retrieval metadata. This counts a read,
+        # not a verified changed decision or a closed learning loop.
         for exp in selected:
             self._record_reuse(exp)
         return selected
 
     def _record_reuse(self, experience: Experience) -> None:
-        """Persist reference_count/last_used_at for a reused experience."""
-        index = self._load_index()
-        path_text = ""
-        for record in index.values():
-            if isinstance(record, dict) and record.get("source_task") == experience.source_task_id:
-                if record.get("type") == experience.experience_type:
-                    path_text = str(record.get("path", ""))
-                    break
-        if not path_text:
-            subdir = self.EXPERIENCE_DIRS.get(experience.experience_type, "observation")
-            candidate = self.knowledge_dir / subdir / f"{experience.experience_id}.json"
-            path_text = str(candidate) if candidate.is_file() else ""
-        if not path_text:
-            return
+        """Record retrieval metadata only; retrieval is not proof of benefit."""
         try:
-            self._persist_experience(experience, Path(path_text))
-        except OSError:
-            # A reuse counter must never break the research path that reused it.
+            path, current = self._local_version_record(experience)
+            if path is None:
+                return
+            current["reference_count"] = int(current.get("reference_count", 0) or 0) + 1
+            current["last_used_at"] = experience.last_used_at
+            current["last_used_by"] = experience.last_used_by
+            self._write_reference_metadata(path, current)
+            experience.reference_count = current["reference_count"]
+        except (OSError, ValueError, TypeError, OverflowError):
+            # Read bookkeeping cannot break a research path or claim a write
+            # succeeded on corrupt/missing history.
             return
 
     def get_stats(self) -> Dict[str, Any]:

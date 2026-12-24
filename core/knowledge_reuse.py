@@ -45,6 +45,7 @@ HOT_RECORDS_PER_TASK = 8
 HOT_RECORD_BYTES = 65536
 HOT_DELIVERY_BYTES = 262144
 HOT_POINTER_BYTES = 800
+PUBLIC_RESEARCH_CONTEXT_BYTES = 800
 _ARCHIVED_TASK_ID = re.compile(r"RQ-[A-Za-z0-9_.-]{1,96}\Z")
 JOIN_SOURCE_PREFIX = "knowledge_join:"
 
@@ -59,6 +60,7 @@ DEFAULTS: Dict[str, Any] = {
     "index_max_age_days": 7,
     "allow_legacy_archive_scan": False,
     "idle_compile_enabled": False,
+    "public_research_context_enabled": False,
     "canary_task": None,
     "canary_success_receipt": None,
     "index_path": "09_KNOWLEDGE/join_index.v1.json",
@@ -652,6 +654,80 @@ class KnowledgeReuseGate:
             report["would_write"] = False
         report["archive_coverage"] = incomplete_archive_coverage(report)
         return report
+
+    def public_research_context(self, task: Any) -> Dict[str, Any]:
+        """Project a bounded current PUBLIC lesson into the existing model turn.
+
+        This is not a new retrieval owner, evidence grade, external authorization
+        or write. The separately opted-in canary may use only the already held,
+        currently valid, explicitly public result-bound references.
+        """
+        from core.mirror_constitution import validate_data_boundary
+
+        def refuse(reason: str):
+            return {"status": "HOLD", "reason": reason, "guidance": [], "sources": []}
+
+        if (self.settings.get("public_research_context_enabled") is not True
+                or not self.may_write(_text(getattr(task, "task_id", "")))):
+            return {"status": "DISABLED", "guidance": [], "sources": []}
+
+        def public_declared(record):
+            outputs = getattr(record, "outputs", None)
+            provenance = outputs.get("data_class_provenance") if isinstance(outputs, dict) else None
+            return getattr(record, "data_class", None) == "PUBLIC" and provenance == {
+                "data_class": "PUBLIC", "source": "declared"}
+
+        if not public_declared(task):
+            return refuse("MODEL_CONTEXT_NOT_EXPLICIT_PUBLIC")
+        pointers = [row for row in (getattr(task, "evidence", None) or [])
+                    if isinstance(row, dict) and row.get("kind") == "archived_knowledge"]
+        if not pointers:
+            return {"status": "NO_HELD_REFERENCE", "guidance": [], "sources": []}
+        if len(pointers) > 3 or task_archive_coverage(task):
+            return refuse("ARCHIVE_COVERAGE_INCOMPLETE")
+        index, status = self.load_index()
+        revision = knowledge_source_revision(self.base_dir / "09_KNOWLEDGE" / "index.json")
+        if index is None or revision is None or index.get("source_knowledge_revision") != revision:
+            return refuse("COLD_REBUILD_REQUIRED")
+        keys = identity_keys(task)
+        ids, posting_status = lookup_identity_postings(index, keys)
+        if posting_status != "OK":
+            return refuse("COLD_REBUILD_REQUIRED")
+        guidance = []
+        for pointer in pointers:
+            tid = pointer.get("archived_task")
+            if (not isinstance(tid, str) or not _ARCHIVED_TASK_ID.fullmatch(tid)
+                    or tid not in ids or pointer.get("read_only") is not True
+                    or not isinstance(pointer.get("lesson_sha256"), str)):
+                return refuse("HELD_REFERENCE_NOT_CURRENT")
+            try:
+                source = self.task_pool.load_task(tid)
+                if (not public_declared(source) or getattr(source, "status", None) != "archived"
+                        or getattr(source, "task_id", None) != tid
+                        or source.outputs.get("terminal_non_convergent")):
+                    return refuse("SOURCE_NOT_CURRENT_PUBLIC")
+                matched = match_keys(keys, source)
+                if not matched:
+                    return refuse("HELD_REFERENCE_NOT_CURRENT")
+                current = candidate_evidence(source, matched, keys, index, workspace=self.base_dir)
+                fields = ("source", "archived_task", "artifact", "identity_key", "lesson_sha256")
+                if not current or any(current.get(key) != pointer.get(key) for key in fields):
+                    return refuse("HELD_REFERENCE_NOT_CURRENT")
+                payload, reason = _read_experience(source, current["artifact"], self.base_dir)
+                if reason is not None or _bound_lesson_digest(payload) != current["lesson_sha256"]:
+                    return refuse("HELD_REFERENCE_NOT_CURRENT")
+                row = {"source": current["source"], "prior_verified_guidance": payload["conclusion"]}
+                if not validate_data_boundary({"data_class": "PUBLIC"}, target="MODEL_CONTEXT", payload=row)["valid"]:
+                    return refuse("MODEL_CONTEXT_BOUNDARY_REFUSED")
+                guidance.append(row)
+            except (OSError, ValueError, TypeError, KeyError, RuntimeError):
+                return refuse("HELD_REFERENCE_UNREADABLE")
+        encoded = json.dumps(guidance, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+        if len(encoded) > PUBLIC_RESEARCH_CONTEXT_BYTES or len({row["source"] for row in guidance}) != len(guidance):
+            return refuse("RESEARCH_CONTEXT_BUDGET_OR_DUPLICATE")
+        return {"status": "PREPARED_ADVISORY", "guidance": guidance,
+                "sources": [row["source"] for row in guidance], "bytes": len(encoded),
+                "context_sha256": hashlib.sha256(encoded).hexdigest()}
 
     # ── the only write, gated ─────────────────────────────
     def attach(self, task: Any, plan: Dict[str, Any]) -> Dict[str, Any]:

@@ -483,6 +483,7 @@ class AceDaemon:
                 task_pool=self.task_pool,
                 settings=self.config.get("runtime", {}).get("knowledge_reuse", {}),
             )
+            self.researcher.knowledge_reuse_gate = self.knowledge_reuse
             self._knowledge_reuse_day = ""
             self._knowledge_reuse_entries: list = []
             self._knowledge_reuse_attached = 0

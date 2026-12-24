@@ -150,6 +150,8 @@ def test_governor_is_injected_before_the_reuse_gate_and_shares_one_pool(tmp_path
     # Researcher's experience_deposition stays None on purpose: archived-knowledge
     # reuse has exactly one owner, and a second reader would be a parallel path.
     assert daemon.researcher.experience_deposition is None
+    assert daemon.researcher.knowledge_reuse_gate is daemon.knowledge_reuse
+    assert daemon.knowledge_reuse.settings["public_research_context_enabled"] is False
 
 
 def test_intent_task_matches_the_graded_record_and_records_a_join(tmp_path):

@@ -520,3 +520,126 @@ def test_corrupt_optional_policy_store_cannot_stop_verified_archive_return(tmp_p
     assert errors[0][0] == "policy_feedback_projection"
     assert daemon.policy_card_store.cards_path.read_text() == "{bad history"
     assert dep.get_all()[0].conclusion_origin == "VERIFIED_TASK_RESULT"
+
+
+def test_hippocampal_recall_updates_the_exact_version_not_its_predecessor(tmp_path):
+    """Guardian's existing keyword recall must not rewrite immutable history."""
+    import json
+    dep = ExperienceDeposition(str(tmp_path))
+    task = source_task()
+    task.guardian_decision = "experience"
+    old = dep.deposit_from_task(task)
+    bind_result(task)
+    fresh = dep.deposit_from_task(task)
+    old_file = tmp_path / "pattern" / f"{old.experience_id}.json"
+    new_file = tmp_path / "pattern" / f"{fresh.experience_id}.json"
+    old_contents = json.loads(old_file.read_text())
+    new_contents = json.loads(new_file.read_text())
+    assert old_contents["experience_id"] != new_contents["experience_id"]
+    # Both records match, but each read must increment its own version.
+    dep.find_related("artifact", actor="guardian")
+    old_after, new_after = json.loads(old_file.read_text()), json.loads(new_file.read_text())
+    for before, after in ((old_contents, old_after), (new_contents, new_after)):
+        assert after["experience_id"] == before["experience_id"]
+        assert after["conclusion_origin"] == before["conclusion_origin"]
+        assert after["verification"] == before["verification"]
+        assert after["reference_count"] == before["reference_count"] + 1
+    assert dep._load_index()[fresh.experience_id]["path"] == str(new_file)
+    assert dep._load_index()[old.experience_id]["path"] == str(old_file)
+
+
+def test_verified_public_lesson_enters_existing_researcher_turn_as_guidance(tmp_path):
+    """A persisted reference alone is not conditioning: exercise the real caller."""
+    import json
+    from core.task import TaskPool
+    from core.knowledge_reuse import KnowledgeReuseGate
+    from core.task_roles import Researcher
+    from ops.build_knowledge_join_index import rebuild_workspace
+
+    root = tmp_path / "ace"
+    pool = TaskPool(str(root / "task_pool"))
+    dep = ExperienceDeposition(str(root / "09_KNOWLEDGE"))
+    lesson = "Check the original artifact before requesting another execution."
+    def admission(ref):
+        return {"source_type": "system_observation", "source_ref": ref,
+                "why_now": "synthetic public recovery experiment",
+                "evidence": [{"source": ref, "content": "Output is missing."}],
+                "expected_result": "Check current evidence", "verification_method": "inspect local artifact",
+                "risk": "synthetic public fixture", "estimated_scope": "one report"}
+    prior = pool.create_task("Prior recovery", hypothesis="A prior guess", creator="fixture",
+                             data_class="PUBLIC", tags=["intent:local-recovery"],
+                             admission=admission("fixture://prior"))
+    for stage in ("active", "review", "approved", "archived"):
+        assert pool.move_task(prior.task_id, stage, actor="fixture")
+    prior = pool.load_task(prior.task_id)
+    prior.guardian_decision = "experience"
+    prior.result = {"summary": lesson}
+    bind_result(prior)
+    assert pool.update_task(prior)
+    dep.deposit_from_task(prior)
+    rebuild_workspace(root)
+
+    class Router:
+        def __init__(self):
+            self.prompts = []
+        def chat(self, **kwargs):
+            self.prompts.append(kwargs["messages"][0]["content"])
+            # The deterministic adapter models a changed decision only if the
+            # verified guidance was actually present in the runtime request.
+            decision = "recheck local file" if lesson in self.prompts[-1] else "request another run"
+            return {"success": True, "content": json.dumps({"next_verification": decision}),
+                    "provider": "glm", "model": "glm-4-flash", "tried_models": ["glm:glm-4-flash"]}
+
+    def run(number, opted_in, invalidate=None):
+        subject = pool.create_task("New recovery", hypothesis="What should we check now?",
+                                   creator="fixture", data_class="PUBLIC",
+                                   tags=["intent:local-recovery", "task_type:reasoning"],
+                                   admission=admission(f"fixture://subject-{number}"))
+        task = pool.claim_task(subject.task_id, "researcher")
+        gate = KnowledgeReuseGate(root, pool, {"enabled": True, "mode": "canary",
+                                  "canary_task": task.task_id, "public_research_context_enabled": opted_in})
+        plan = gate.plan(task)
+        assert len(plan["selected"]) == 1
+        assert gate.attach(task, plan)["attached"] == 1
+        if invalidate is not None:
+            invalidate()
+        router = Router()
+        researcher = Researcher(pool, llm_router=router)
+        researcher.knowledge_reuse_gate = gate
+        researcher.research_task(pool.load_task(task.task_id))
+        assert len(router.prompts) == 1
+        return pool.load_task(task.task_id), router.prompts[0], plan["selected"][0]
+
+    before, before_prompt, _ = run(1, False)
+    after, after_prompt, entry = run(2, True)
+    assert lesson not in before_prompt
+    assert lesson in after_prompt
+    assert entry["artifact"] not in after_prompt  # no local paths or raw source evidence travel
+    assert after.outputs["knowledge_reflex_receipt"]["status"] == "PREPARED_ADVISORY"
+    assert after.outputs["knowledge_reflex_receipt"]["sources"] == [entry["source"]]
+    assert "recheck local file" in after.outputs["model_research_result"]["content"]
+    assert "request another run" in before.outputs["model_research_result"]["content"]
+    assert not any(e.get("content") == lesson for e in after.evidence)
+
+    def revoke_public_source():
+        changed = pool.load_task(prior.task_id)
+        changed.data_class = "PRIVATE"
+        assert pool.update_task(changed)
+
+    revoked, prompt, _ = run(3, True, revoke_public_source)
+    assert lesson not in prompt
+    assert "Prior archive guidance is unavailable" in prompt
+    assert revoked.outputs["knowledge_reflex_receipt"]["reason"] == "SOURCE_NOT_CURRENT_PUBLIC"
+
+    restored = pool.load_task(prior.task_id)
+    restored.data_class = "PUBLIC"
+    assert pool.update_task(restored)
+
+    def revise_result_without_verification():
+        changed = pool.load_task(prior.task_id)
+        changed.result = {"summary": "A conflicting unverified new result."}
+        assert pool.update_task(changed)
+
+    invalid, prompt, _ = run(4, True, revise_result_without_verification)
+    assert lesson not in prompt
+    assert invalid.outputs["knowledge_reflex_receipt"]["reason"] == "HELD_REFERENCE_NOT_CURRENT"
