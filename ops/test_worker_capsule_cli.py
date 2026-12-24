@@ -266,7 +266,7 @@ def test_cli_fail_command_classifies_and_releases_the_lease(tmp_path):
 
 
 def test_cli_refuses_a_made_up_failure_type_instead_of_retrying_it(tmp_path):
-    """``fail_task`` has no vocabulary check, so this port must have one.
+    """Unknown failure types must be refused, with a useful shell hint.
 
     Measured on a scratch pool at 2026-09-28T17:42:38: failure_type="permnnent",
     "typos_are_silent" and "" all stored the task back to *pending* with a retry
@@ -345,10 +345,9 @@ def test_cli_refuses_a_made_up_failure_type_instead_of_retrying_it(tmp_path):
 
 
 def test_cli_fail_refuses_a_stale_claim_that_the_pool_would_have_honoured(tmp_path):
-    """The pool's ``fail_task`` takes a task id and no claim, so it is unfenced.
+    """A stale worker is refused before mutation; the pool also checks under lock.
 
-    Without this gate a zombie worker (its claim superseded by a reclaim) can
-    still move a task its successor is holding.
+    A superseded claim must never disturb the successor's task.
     """
 
     pool_dir = tmp_path / "pool"
@@ -1092,4 +1091,59 @@ def test_cli_renew_checks_fencing_token(tmp_path):
                     "--claim", started["claim_id"], "--token", str(started["fencing_token"] + 1))[0]
     assert rejected.returncode == 3, _one_json_line(rejected)
     assert _one_json_line(rejected)["runtime_mutation"] is False
+    assert path.read_bytes() == before
+
+
+def test_fail_port_rechecks_authority_after_the_cli_preflight(tmp_path, monkeypatch, capsys):
+    """Deterministically interleave a successor claim between check and write."""
+    from datetime import datetime, timedelta
+    from core.task import TaskPool
+    from ops import worker_capsule_cli as cli
+
+    pool_dir = tmp_path / "pool"
+    task = _seed_task(pool_dir)
+    pool = TaskPool(str(pool_dir))
+    first = pool.claim_task(task.task_id, "old", lease_seconds=60)
+    original = TaskPool.fail_task
+    observed = {}
+
+    def handoff_then_fail(self, task_id, *args, **kwargs):
+        # Simulate a scheduler recovering the expired old claim after the
+        # CLI has already authorized it. No artificial sleep or model call.
+        old = self.load_task(task_id)
+        old.lease_expires_at = (datetime.now() - timedelta(seconds=1)).isoformat()
+        assert self.update_task(old)
+        assert self.reclaim_stale_leases()
+        successor = self.claim_task(task_id, "new", lease_seconds=300)
+        assert successor is not None
+        current_path = self._find_task_file(task_id)
+        observed.update(successor=successor, path=current_path, before=current_path.read_bytes())
+        return original(self, task_id, *args, **kwargs)
+
+    monkeypatch.setattr(TaskPool, "fail_task", handoff_then_fail)
+    exit_code = cli.main(["--pool", str(pool_dir), "fail", "--task-id", task.task_id,
+                          "--claim", first.claim_id, "--token", str(first.fencing_token),
+                          "--actor", "old", "--reason", "late failure", "--type", "retryable"])
+    receipt = json.loads(capsys.readouterr().out)
+    assert exit_code == 3, receipt
+    assert receipt["runtime_mutation"] is False
+    after = pool.load_task(task.task_id)
+    assert after.claim_id == observed["successor"].claim_id
+    assert after.fencing_token == first.fencing_token + 1
+    assert after.status == "active" and after.retry_count == 0
+    assert observed["path"].read_bytes() == observed["before"]
+
+
+def test_fail_task_cannot_requeue_completed_work_without_a_live_claim(tmp_path):
+    from core.task import TaskPool
+
+    pool_dir = tmp_path / "pool"
+    task = _seed_task(pool_dir)
+    pool = TaskPool(str(pool_dir))
+    first = pool.claim_task(task.task_id, "old", lease_seconds=60)
+    assert pool.move_task(task.task_id, "review", actor="old", claim_id=first.claim_id)
+    path = pool._find_task_file(task.task_id)
+    before = path.read_bytes()
+    assert pool.fail_task(task.task_id, "late exception", actor="old") is None
+    assert pool.load_task(task.task_id).status == "review"
     assert path.read_bytes() == before

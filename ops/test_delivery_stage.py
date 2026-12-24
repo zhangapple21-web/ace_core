@@ -252,3 +252,95 @@ def test_receipt_is_json_serialisable_for_the_task_record(stage):
     daemon._run_declared_deliveries({})
     stored = pool.load_task(task.task_id)
     json.dumps(stored.outputs["delivery"], ensure_ascii=False)
+
+def test_waiting_delivery_recovers_to_review_without_reexecution(stage):
+    daemon, pool, tmp = stage
+    task = _put_in_review(pool, _delivery_task(pool))
+    daemon._run_declared_deliveries({})
+    blocked = pool.load_task(task.task_id)
+    assert blocked.status == "blocked"
+    assert blocked.outputs["delivery"]["verification"]["satisfied"] is False
+    (tmp / "docs" / "DELIVERY_STAGE_PROBE.md").write_text("# available now\n", encoding="utf-8")
+    # The daemon's existing blocked-dependency stage checks the same pool.
+    # Previously this ignored every external-condition block, even when the
+    # exact local artifact subsequently became available.
+    recovered = pool.unblock_ready_dependencies(delivery_workspace=tmp)
+    assert [item.task_id for item in recovered] == [task.task_id]
+    stored = pool.load_task(task.task_id)
+    assert stored.status == "review"
+    assert stored.guardian_decision is None
+    assert stored.outputs["delivery"]["verification"]["satisfied"] is True
+    assert any(e.get("source") == "delivery_verification" for e in stored.evidence)
+    assert stored.outputs["delivery"]["execution"] == blocked.outputs["delivery"]["execution"]
+    assert stored.outputs["delivery"]["recovery"]["previous_verification"] == blocked.outputs["delivery"]["verification"]
+    assert not pool.unblock_ready_dependencies(delivery_workspace=tmp)
+    calls = []
+    daemon._delivery_runner_cache = lambda **kwargs: calls.append(kwargs) or {"success": True}
+    daemon._run_declared_deliveries({})
+    assert calls == []
+    assert pool.load_task(task.task_id).status == "review"
+    from core.execution_discipline import validate_execution_discipline
+    from core.task_roles import Validator
+    assert validate_execution_discipline(pool.load_task(task.task_id))["valid"]
+    assert Validator(pool).validate_task(pool.load_task(task.task_id))["passed"] is True
+    assert pool.load_task(task.task_id).status == "approved"
+
+
+def test_delivery_recovery_never_overrides_manual_or_changed_contract(stage):
+    daemon, pool, tmp = stage
+    ids = []
+    for filename in ("MANUAL.md", "CHANGED.md", "ABSENT.md"):
+        task = _put_in_review(pool, _delivery_task(pool, f"docs/{filename}"))
+        ids.append(task.task_id)
+    daemon._run_declared_deliveries({})
+    manual, changed, absent = [pool.load_task(task_id) for task_id in ids]
+    pool.block_task(manual.task_id, "explicit user decision required", actor="validator", block_type="manual_gate_blocked")
+    changed.outputs["delivery"]["success_metric"] = "user_accepted"
+    assert pool.update_task(changed)
+    (tmp / "docs" / "MANUAL.md").write_text("# exists\n", encoding="utf-8")
+    (tmp / "docs" / "CHANGED.md").write_text("# exists\n", encoding="utf-8")
+    snapshots = {task_id: pool._find_task_file(task_id).read_bytes() for task_id in ids}
+    assert not pool.unblock_ready_dependencies(delivery_workspace=tmp)
+    for task_id in ids:
+        assert pool.load_task(task_id).status == "blocked"
+        assert pool._find_task_file(task_id).read_bytes() == snapshots[task_id]
+
+
+def test_delivery_recovery_rotates_and_does_not_spend_worker_budget(stage):
+    daemon, pool, tmp = stage
+    # Block 6 local artifact requests without invoking any model.
+    tasks = [_put_in_review(pool, _delivery_task(pool, f"docs/ROTATE_{i}.md")) for i in range(6)]
+    while pool.list_tasks(status="review"):
+        daemon._run_declared_deliveries({})
+    (tmp / "docs" / "ROTATE_5.md").write_text("available later", encoding="utf-8")
+    assert not pool.unblock_ready_dependencies(delivery_workspace=tmp)
+    recovered = pool.unblock_ready_dependencies(delivery_workspace=tmp)
+    assert [item.task_id for item in recovered] == [tasks[-1].task_id]
+    # Even if the artifact disappears before review, do not invoke a worker
+    # just because the read-only check briefly found it.
+    (tmp / "docs" / "ROTATE_5.md").unlink()
+    calls = []
+    daemon._delivery_runner_cache = lambda **kwargs: calls.append(kwargs) or {"success": True}
+    daemon._run_declared_deliveries({})
+    assert calls == []
+    assert pool.load_task(tasks[-1].task_id).status == "blocked"
+
+
+def test_read_only_recovery_is_rechecked_even_after_ordinary_budget(stage):
+    daemon, pool, tmp = stage
+    ordinary = _delivery_task(pool, "docs/ORDINARY.md")
+    recovering = _put_in_review(pool, _delivery_task(pool, "docs/RETURNED.md"))
+    daemon._run_declared_deliveries({})
+    (tmp / "docs" / "RETURNED.md").write_text("available", encoding="utf-8")
+    assert pool.unblock_ready_dependencies(delivery_workspace=tmp)
+    _put_in_review(pool, ordinary)
+    # Ordinary is older and receives the one worker call. Restored artifact
+    # disappears, so the recheck must still happen and must not invoke worker.
+    (tmp / "docs" / "RETURNED.md").unlink()
+    calls = []
+    daemon._delivery_runner_cache = lambda **kwargs: calls.append(kwargs["required_path"]) or {"success": False}
+    result = {}
+    daemon._run_declared_deliveries(result)
+    assert calls == ["docs/ORDINARY.md"]
+    assert result["delivery_execution"]["checked"] == 2
+    assert pool.load_task(recovering.task_id).status == "blocked"

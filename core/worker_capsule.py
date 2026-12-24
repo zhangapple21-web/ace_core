@@ -496,11 +496,9 @@ def check_capsule_authority(
     """The one ruler that answers "may this caller touch this task right now".
 
     Returns ``{"status": "AUTHORIZED", "task": task, "lease_seconds_remaining": n}``
-    or a refusal.  Render uses it, and so must every *write* port that the pool
-    itself does not fence (e.g. ``TaskPool.fail_task``: it takes a task id and
-    moves it regardless of who holds the lease).  Keeping the rule here means one
-    rule has one enforcement point instead of a read gate and an ad-hoc write
-    check that drift apart.
+    or a refusal. Render uses it and write ports use it for diagnostics.
+    The authoritative mutation must recheck the live lease inside the pool
+    lock, since another worker can claim between preflight and the write.
 
     It deliberately stops short of the envelope check: a task with a damaged
     envelope must not be rendered as a healthy brief, but its holder must still

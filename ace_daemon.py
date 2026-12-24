@@ -2542,8 +2542,9 @@ class AceDaemon:
             self._log_error("discovery_mode", str(e))
 
         try:
-            unblocked = self.task_pool.unblock_ready_dependencies()
+            unblocked = self.task_pool.unblock_ready_dependencies(delivery_workspace=self.base_dir)
             result["blocked_unblocked"] = len(unblocked)
+            result["delivery_recovered"] = sum(task.status == "review" for task in unblocked)
         except Exception as e:
             self._log_error("blocked_check", str(e))
 
@@ -2566,12 +2567,16 @@ class AceDaemon:
                     self.researcher.research_task(task)
                     result["researched"] += 1
                 except Exception as e:
-                    self.task_pool.fail_task(
+                    failed = self.task_pool.fail_task(
                         task.task_id,
                         str(e),
                         actor="researcher",
                         failure_type="retryable",
+                        claim_id=task.claim_id,
+                        fencing_token=task.fencing_token,
                     )
+                    if failed is None:
+                        result["stale_failure_refused"] = result.get("stale_failure_refused", 0) + 1
                     self._log_error("researcher_task", str(e), task.task_id)
         except Exception as e:
             self._log_error("researcher", str(e))
@@ -3230,8 +3235,14 @@ class AceDaemon:
                 else:
                     summary["blocked"] += 1
             except Exception as error:
-                self.task_pool.fail_task(task.task_id, str(error), actor="ace-local-evidence", failure_type="external_condition")
-                summary["blocked"] += 1
+                failed = self.task_pool.fail_task(
+                    task.task_id, str(error), actor="ace-local-evidence", failure_type="external_condition",
+                    claim_id=task.claim_id, fencing_token=task.fencing_token,
+                )
+                if failed is not None:
+                    summary["blocked"] += 1
+                else:
+                    summary["stale_failure_refused"] = summary.get("stale_failure_refused", 0) + 1
         return summary
 
     def _execute_task_with_worker(self, task) -> Dict[str, Any]:
@@ -4407,21 +4418,37 @@ class AceDaemon:
         if not self.task_pool:
             return
         try:
-            from core.delivery_execution import DeliveryExecutor, declares_delivery
+            from core.delivery_execution import DeliveryExecutor, declares_delivery, verify_delivery
 
             executor = DeliveryExecutor(self.base_dir, worker_runner=self._delivery_worker_runner())
             # Only a worker-invoking check costs model time. Without a worker the
             # stage is a pure disk read, so there is nothing worth deferring.
             budget = 1 if executor.has_worker else len(self.task_pool.list_tasks(status="review", limit=5))
+            ordinary_checks = 0
             for task in self.task_pool.list_tasks(status="review", limit=5):
                 summary["review_seen"] += 1
                 if not declares_delivery(task):
                     continue
-                if summary["checked"] >= budget:
-                    summary["deferred"] += 1
-                    continue
-                outcome = executor.execute(task)
-                verification = outcome.get("verification") or {}
+                last_transition = next((row for row in reversed(task.audit_log)
+                                        if isinstance(row, dict) and row.get("event") == "transition"), {})
+                recovering = (last_transition.get("actor") == "delivery_recovery"
+                              and last_transition.get("to") == "review")
+                if recovering:
+                    # This has no worker cost and must not be deferred because
+                    # an ordinary delivery already used the worker budget.
+                    try:
+                        verification = verify_delivery(task, self.base_dir, max_bytes=256 * 1024)
+                    except (OSError, RuntimeError, ValueError):
+                        verification = {"satisfied": False, "reason": "delivery_recheck_unavailable"}
+                    outcome = {"status": "ALREADY_DELIVERED" if verification.get("satisfied") is True
+                               else "NO_WORKER_AVAILABLE", "verification": verification}
+                else:
+                    if ordinary_checks >= budget:
+                        summary["deferred"] += 1
+                        continue
+                    ordinary_checks += 1
+                    outcome = executor.execute(task)
+                    verification = outcome.get("verification") or {}
                 delivery = dict(task.outputs.get("delivery") or {})
                 delivery["execution"] = outcome
                 delivery["verification"] = verification
