@@ -150,3 +150,150 @@ def test_telegram_api_failure_is_a_runtime_error_without_response_details(monkey
         raise AssertionError("expected a normalized runtime error")
 
 
+
+
+class LocalFrameAPI(FakeAPI):
+    def send_text(self, chat_id, text):
+        super().send_text(chat_id, text)
+        return len(self.sent)
+
+
+def private_update(update_id, chat_id, text, *, reply_to=None, sender=None):
+    message = {"chat": {"id": chat_id, "type": "private"},
+               "from": {"id": chat_id if sender is None else sender, "is_bot": False},
+               "text": text}
+    if reply_to is not None:
+        message["reply_to_message"] = {"message_id": reply_to, "chat": {"id": chat_id}}
+    return {"update_id": update_id, "message": message}
+
+
+def test_explicit_followup_reuses_pinned_role_across_local_model_replacement():
+    api = LocalFrameAPI()
+    seen = []
+    def local_a(text, frame):
+        seen.append((text, frame))
+        return "先整理已有协议。"
+    bot = TgCompanion(api, frozenset({100, 200}), lambda _: "普通回复",
+                      local_frame_responder=local_a)
+    bot.process_updates([private_update(1, 100, "帮我梳理协议：FIXTURE-PRIVATE")])
+    assert seen[-1][1]["role"]["persona"] == "scholar"
+    assert "FIXTURE-PRIVATE" not in json.dumps(seen[-1][1], ensure_ascii=False)
+
+    def local_b(text, frame):
+        seen.append((text, frame))
+        return "先归纳并核验证据。" if frame.get("role", {}).get("persona") == "scholar" else "你指什么事？"
+
+    # Replace the executor, keep the bounded local frame.
+    bot.local_frame_responder = local_b
+    bot.process_updates([private_update(2, 100, "下一步呢？", reply_to=1)])
+    assert api.sent[-1][1] == "先归纳并核验证据。"
+    carried = seen[-1][1]
+    assert carried["continuity"] == "EXPLICIT_REPLY"
+    assert not carried["execution_authorized"]
+    assert not carried["runtime_mutation"]
+    assert "FIXTURE-PRIVATE" not in json.dumps(carried, ensure_ascii=False)
+
+    # Ablation: same next message, same executor, new adapter without saved frame.
+    fresh = TgCompanion(LocalFrameAPI(), frozenset({100}), lambda _: "普通回复",
+                        local_frame_responder=local_b)
+    fresh.process_updates([private_update(2, 100, "下一步呢？", reply_to=1)])
+    assert fresh.api.sent[-1][1] == "你指什么事？"
+    assert seen[-1][1]["continuity"] == "NONE"
+
+
+def test_frame_is_scoped_and_current_explicit_intent_wins(monkeypatch):
+    from core import tg_companion
+    from core.persona_matrix_router import PERSONA_DEFS
+    api = LocalFrameAPI()
+    seen = []
+    def local(text, frame):
+        seen.append(frame)
+        return "收到"
+    bot = TgCompanion(api, frozenset({100, 200, -300}), lambda _: "无状态",
+                      local_frame_responder=local)
+    bot.process_updates([private_update(1, 100, "帮我总结协议")])
+    assert seen[-1]["role"]["persona"] == "scholar"
+
+    # IDs are scoped to the direct chat; a malicious/mismatched sender or
+    # group must never acquire a local frame even if the chat is allowlisted.
+    bot.process_updates([private_update(2, 200, "继续", reply_to=1)])
+    assert seen[-1]["continuity"] == "NONE"
+    count = len(seen)
+    bot.process_updates([private_update(3, 100, "继续", reply_to=1, sender=200),
+        {"update_id": 4, "message": {"chat":{"id":-300,"type":"group"},
+                                    "from":{"id":100},"text":"继续"}}])
+    assert len(seen) == count
+
+    bot.process_updates([private_update(5, 100, "帮我查 API 报错", reply_to=1)])
+    assert seen[-1]["role"]["persona"] == "engineer"
+    assert seen[-1]["continuity"] == "CURRENT_TURN"
+    msg_id = len(api.sent)
+    # Changing the current role revision invalidates prior context.
+    monkeypatch.setitem(PERSONA_DEFS["engineer"], "duties", ["新职责"])
+    bot.process_updates([private_update(6, 100, "继续", reply_to=msg_id)])
+    assert seen[-1]["continuity"] == "NONE"
+    assert seen[-1].get("role") is None
+    # Expiry and automatic topic release: no indefinite role pin.
+    clock = [10.0]
+    monkeypatch.setattr(tg_companion.time, "monotonic", lambda: clock[0])
+    bot.process_updates([private_update(7, 100, "帮我总结协议")])
+    msg_id = len(api.sent)
+    clock[0] += 10000
+    bot.process_updates([private_update(8, 100, "继续", reply_to=msg_id)])
+    assert seen[-1]["continuity"] == "NONE"
+
+
+def test_local_frame_requires_ack_and_success_and_does_not_escape_stock_or_release():
+    api = LocalFrameAPI()
+    seen = []
+    def local(text, frame):
+        seen.append(frame)
+        if text == "帮我总结异常":
+            raise RuntimeError("simulated local model failure")
+        return "收到"
+
+    bot = TgCompanion(api, frozenset({100}), lambda _: "普通回复",
+                      local_frame_responder=local)
+    bot.process_updates([private_update(1, 100, "帮我总结协议")])
+    bot.process_updates([private_update(2, 100, "今天大盘怎样", reply_to=1)])
+    assert seen[-1]["continuity"] == "NONE"
+    bot.process_updates([private_update(3, 100, "继续", reply_to=2)])
+    assert seen[-1]["continuity"] == "NONE"
+
+    bot.process_updates([private_update(4, 100, "帮我总结协议")])
+    bot.local_frame_responder = None
+    bot.process_updates([])
+    bot.local_frame_responder = local
+    bot.process_updates([private_update(5, 100, "继续", reply_to=4)])
+    assert seen[-1]["continuity"] == "NONE"
+
+    bot.process_updates([private_update(6, 100, "帮我总结异常")])
+    bot.process_updates([private_update(7, 100, "继续", reply_to=6)])
+    assert seen[-1]["continuity"] == "NONE"
+
+    no_ack = TgCompanion(FakeAPI(), frozenset({100}), lambda _: "普通回复",
+                         local_frame_responder=local)
+    no_ack.process_updates([private_update(8, 100, "帮我总结协议"),
+                            private_update(9, 100, "继续", reply_to=1)])
+    assert seen[-1]["continuity"] == "NONE"
+
+
+def test_send_text_only_returns_matching_acknowledged_message_id(monkeypatch):
+    from core.tg_companion import TelegramAPI
+    api = TelegramAPI("123:fake")
+    monkeypatch.setattr(api, "call", lambda *_a, **_k: {"chat":{"id":100},"message_id":17})
+    assert api.send_text(100, "fixture") == 17
+    assert api.send_text(200, "fixture") is None
+
+
+def test_governed_model_boundary_not_bypassed_by_dialogue_frame():
+    from core.miner_pool.miner_pool import MinerPool
+    # Existing real gate rejects before initialization, hence this is safe
+    # without provider configuration, credentials, network or a test stub.
+    pool = MinerPool.__new__(MinerPool)
+    for boundary in (None, {"data_class":"PRIVATE"}, {"data_class":"STRUCTURE"}):
+        refused = pool.chat("execution", [{"role":"user","content":"synthetic"}],
+                           system_prompt="role advisory", data_boundary=boundary)
+        assert not refused["success"]
+        assert refused["routing"]["selected_route_state"] == "DATA_BOUNDARY_BLOCKED"
+        assert not refused["attempts"]

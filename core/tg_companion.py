@@ -16,7 +16,7 @@ import tempfile
 import time
 import urllib.error
 import urllib.request
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Callable, Iterable
 
@@ -135,12 +135,18 @@ class TelegramAPI:
             payload["offset"] = offset
         return self.call("getUpdates", payload, timeout=32)
 
-    def send_text(self, chat_id: int, text: str) -> None:
-        self.call("sendMessage", {
+    def send_text(self, chat_id: int, text: str) -> int | None:
+        result = self.call("sendMessage", {
             "chat_id": chat_id,
             "text": text,
             "disable_web_page_preview": True,
         })
+        # A reply anchor must come from the acknowledged send, not user text.
+        if isinstance(result, dict) and isinstance(result.get("chat"), dict):
+            message_id = result.get("message_id")
+            if result["chat"].get("id") == chat_id and type(message_id) is int and message_id > 0:
+                return message_id
+        return None
 
 
 def allowed_chat_ids(raw: str | None) -> frozenset[int]:
@@ -270,15 +276,75 @@ def public_stock_context(user_text: str) -> str:
     return "\n\n".join(snapshots)
 
 
+# Local pilot only. A reply carries a bounded role revision, never the prior
+# message, model output, owner identity or memory. This is not a fingerprint.
+_LOCAL_FRAME_LIMIT = 32
+_LOCAL_FRAME_TTL = 900.0
+_CONTINUATION = re.compile(r"^(?:继续|接着|下一步|然后呢|刚才|那接下来)")
+
+
+@dataclass(frozen=True)
+class _DialogueFrame:
+    reply_id: int
+    hint: dict[str, str]
+    expires: float
+
+
+def _direct_sender(message: dict[str, Any], chat_id: int) -> bool:
+    chat = message.get("chat")
+    sender = message.get("from")
+    return (isinstance(chat, dict) and chat.get("type") == "private"
+            and isinstance(sender, dict) and type(chat_id) is int and chat_id > 0
+            and type(sender.get("id")) is int and sender["id"] == chat_id
+            and sender.get("is_bot") is False)
+
+
+def _local_dialogue_frame(text: str, previous: _DialogueFrame | None, message: dict[str, Any],
+                          chat_id: int) -> tuple[dict[str, Any], dict[str, str] | None]:
+    from core.persona_matrix_router import persona_unit_hint, project_persona_unit, semantic_route
+
+    empty = {"continuity": "NONE", "execution_authorized": False, "runtime_mutation": False}
+    if detect_stock_intent(text).is_stock:
+        return empty, None  # no stale financial subject, evidence or role inheritance
+    route = semantic_route(text)
+    hint = None
+    continuity = "NONE"
+    if route["reason"] == "semantic_single" and route["selected"] in {"engineer", "scholar", "librarian"}:
+        hint = persona_unit_hint(route["selected"], "dialogue_current")
+        continuity = "CURRENT_TURN"
+    elif (route["reason"] == "no_signal_default_assistant"
+          and previous is not None and time.monotonic() < previous.expires
+          and _CONTINUATION.match(text.strip())):
+        reply = message.get("reply_to_message")
+        if (isinstance(reply, dict) and type(reply.get("message_id")) is int
+                and reply["message_id"] == previous.reply_id
+                and isinstance(reply.get("chat"), dict)
+                and reply["chat"].get("id") == chat_id):
+            hint = previous.hint
+            continuity = "EXPLICIT_REPLY"
+    if hint is None:
+        return empty, None
+    projection = project_persona_unit(hint, expected_capability=hint["capability"])
+    if projection["status"] != "RESOLVED_ADVISORY":
+        return empty, None
+    return {**projection, "continuity": continuity}, hint
+
+
 @dataclass
 class TgCompanion:
     api: TelegramAPI
     allowed_ids: frozenset[int]
     responder: Callable[[str], str]
+    # Trusted in-process LOCAL consumer only; not wired into ace_responder,
+    # its external model gateway, config, or the daemon's memory writer.
+    local_frame_responder: Callable[[str, dict[str, Any]], str] | None = None
+    _frames: dict[int, _DialogueFrame] = field(default_factory=dict, init=False, repr=False)
 
     def process_updates(self, updates: Iterable[dict[str, Any]]) -> int | None:
         """Process eligible direct/group text messages and return next update offset."""
         next_offset: int | None = None
+        if self.local_frame_responder is None:
+            self._frames.clear()
         for update in updates:
             update_id = update.get("update_id")
             if isinstance(update_id, int):
@@ -287,6 +353,8 @@ class TgCompanion:
             if not isinstance(message, dict):
                 continue
             chat = message.get("chat") or {}
+            if not isinstance(chat, dict):
+                continue
             chat_id = chat.get("id")
             text = message.get("text")
             # No allowlist means no accidental public bot; no replies to strangers.
@@ -300,13 +368,35 @@ class TgCompanion:
             if not is_safe_inbound(text):
                 self.api.send_text(chat_id, "我这里只接收不超过 3500 字的纯文字消息。")
                 continue
+            local = self.local_frame_responder if _direct_sender(message, chat_id) else None
+            hint = None
+            accepted = False
             try:
-                reply = safe_reply(self.responder(text))
+                if local is not None:
+                    # One live reply anchor per scoped chat; clear even when
+                    # a new topic arrives or a local response fails.
+                    previous = self._frames.pop(chat_id, None)
+                    frame, hint = _local_dialogue_frame(text, previous, message, chat_id)
+                    raw_reply = local(text, frame)
+                    accepted = (isinstance(raw_reply, str) and bool(raw_reply.strip())
+                                and not _SENSITIVE_OUTPUT.search(raw_reply)
+                                and not _INTERNAL_DISCLOSURE.search(raw_reply))
+                else:
+                    raw_reply = self.responder(text)
+                reply = safe_reply(raw_reply)
             except Exception:
                 # A failed upstream model must not make Telegram repeatedly
                 # replay the same update or disclose internal provider errors.
+                accepted = False
                 reply = "我这边刚好没接上脑回路，先别急着把锅扣给你；过一会儿再戳我一次。"
-            self.api.send_text(chat_id, reply)
+            reply_id = self.api.send_text(chat_id, reply)
+            if local is not None and accepted and hint is not None and type(reply_id) is int and reply_id > 0:
+                # Expired or LRU frames do not accumulate across chats.
+                now = time.monotonic()
+                self._frames = {key: frame for key, frame in self._frames.items() if frame.expires > now}
+                if len(self._frames) >= _LOCAL_FRAME_LIMIT:
+                    self._frames.pop(next(iter(self._frames)))
+                self._frames[chat_id] = _DialogueFrame(reply_id, hint, now + _LOCAL_FRAME_TTL)
         return next_offset
 
 
