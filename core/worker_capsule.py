@@ -968,7 +968,10 @@ def render_task_capsule(
     # the port face the tail is kept from its front, so the commands survive and
     # this prose is what goes.  These four lines also live in the task record.
     lines.append("== FORBIDDEN ==")
-    forbidden = list(ng_lines) + [f"- {row}" for row in _PORT_FORBIDDEN]
+    from .knowledge_reuse import task_archive_coverage
+    archive_coverage = task_archive_coverage(task)
+    coverage_line = "- ARCHIVE COVERAGE INCOMPLETE: verify current conditions directly; unresolved gaps stay unknown."
+    forbidden = ([coverage_line] if archive_coverage else []) + list(ng_lines) + [f"- {row}" for row in _PORT_FORBIDDEN]
     lines.extend(forbidden)
 
     lines.append("== STOP ==")
@@ -1033,6 +1036,9 @@ def render_task_capsule(
                 persona_activation = {"status": "HOLD", "reason": "persona_capsule_budget",
                                       "execution_authorized": False, "runtime_mutation": False}
 
+    if archive_coverage and coverage_line not in body:
+        return _refusal("capsule_archive_coverage_budget", task_id,
+                        "current coverage warning cannot fit; re-render with a usable budget")
     capsule_hash = _digest({"capsule_version": CAPSULE_VERSION, "task_id": task_id, "text": body})
     return {
         "status": "CAPSULE_READY",
@@ -1056,6 +1062,7 @@ def render_task_capsule(
         "fencing_token": authority["fencing_token"],
         "runtime_mutation": False,
         **({"persona_activation": persona_activation} if persona_activation is not None else {}),
+        **({"archive_coverage": archive_coverage} if archive_coverage else {}),
     }
 
 
@@ -1170,6 +1177,9 @@ def submit_task_capsule_result(
                 "re-render the current task capsule and submit its exact hash; nothing was written",
             )
 
+    if gate.get("archive_coverage") and seen_capsule_hash != gate.get("capsule_hash"):
+        return _refusal("capsule_archive_coverage_receipt_mismatch", task_id,
+                        "re-render incomplete archive coverage and submit current hash; nothing was written")
     for row in evidence_rows:
         task.add_evidence(row["content"], row["source"])
         add_evidence_ledger_entry(task, "result", f"{row['source']}::{row['content'][:80]}")

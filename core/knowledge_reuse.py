@@ -223,6 +223,38 @@ def lookup_identity_postings(index: Dict[str, Any], keys: Dict[str, str]) -> Tup
     return sorted(ids), "OK"
 
 
+ARCHIVE_COVERAGE_SCHEMA = "ace.knowledge.archive-coverage.v1"
+_ARCHIVE_INCOMPLETE_REASONS = {
+    "OVER_EVIDENCE_BUDGET", "DAILY_EVIDENCE_BUDGET", "COLD_FUSION_REQUIRED",
+    "COLD_REBUILD_REQUIRED", "COMPILED_INDEX_REQUIRED", "COMPILED_INDEX_INVALID",
+    "STAGE_TIMEOUT",
+}
+
+
+def incomplete_archive_coverage(plan: Dict[str, Any]) -> Optional[Dict[str, str]]:
+    """Record a known gap, never assert archive completeness or authorize action."""
+    reason = plan.get("reason")
+    if not isinstance(reason, str) or reason not in _ARCHIVE_INCOMPLETE_REASONS:
+        reason = "OVER_EVIDENCE_BUDGET" if any(
+            row.get("reason") == "OVER_EVIDENCE_BUDGET"
+            for row in plan.get("skipped", []) if isinstance(row, dict)
+        ) else None
+    if reason is None:
+        return None
+    return {"schema": ARCHIVE_COVERAGE_SCHEMA, "status": "INCOMPLETE", "reason": reason}
+
+
+def task_archive_coverage(task: Any) -> Optional[Dict[str, str]]:
+    outputs = getattr(task, "outputs", None)
+    marker = outputs.get("knowledge_reuse_coverage") if isinstance(outputs, dict) else None
+    if (isinstance(marker, dict) and marker.get("schema") == ARCHIVE_COVERAGE_SCHEMA
+            and marker.get("status") == "INCOMPLETE"
+            and isinstance(marker.get("reason"), str)
+            and marker["reason"] in _ARCHIVE_INCOMPLETE_REASONS):
+        return {"schema": ARCHIVE_COVERAGE_SCHEMA, "status": "INCOMPLETE", "reason": marker["reason"]}
+    return None
+
+
 class KnowledgeReuseGate:
     """Decides whether a task may be told about archived knowledge.
 
@@ -258,6 +290,16 @@ class KnowledgeReuseGate:
         if not nominated or task_id != nominated or self.mode != "canary":
             return False
         if not isinstance(report, dict) or report.get("verdict") != "BENEFIT_PROVEN":
+            return False
+        # Citation receipts cannot promote a canary whose archive coverage
+        # is explicitly incomplete. Check the current authoritative task too.
+        if nominated in (report.get("archive_coverage_incomplete_tasks") or []):
+            return False
+        try:
+            current = self.task_pool.load_task(nominated)
+        except (OSError, ValueError, TypeError):
+            return False
+        if current is None or task_archive_coverage(current):
             return False
         changed = report.get("changed")
         contributions = changed.get("artifact_contributions") if isinstance(changed, dict) else None
@@ -435,6 +477,7 @@ class KnowledgeReuseGate:
             archive = self.archived()
         else:
             report["reason"] = posting_status
+            report["archive_coverage"] = incomplete_archive_coverage(report)
             return report
         by_id = {t.task_id: t for t in archive}
         referenced = set(getattr(task, "references", None) or [])
@@ -446,6 +489,13 @@ class KnowledgeReuseGate:
         # Older attachments used one source token per identity. Do not
         # attach a second reference for that same archived artifact merely
         # because a modern result-bound lesson has a more precise token.
+        existing_archive_sources = {
+            _text(e.get("source")) for e in (getattr(task, "evidence", None) or [])
+            if isinstance(e, dict) and e.get("kind") == "archived_knowledge"
+            and _text(e.get("source")).startswith(JOIN_SOURCE_PREFIX)
+        }
+        remaining_evidence = max(0, limit - len(existing_archive_sources))
+        report["remaining_evidence_budget"] = remaining_evidence
         existing_artifacts = {
             (_text(e.get("archived_task")), _text(e.get("artifact")))
             for e in (getattr(task, "evidence", None) or [])
@@ -523,7 +573,7 @@ class KnowledgeReuseGate:
                 report["skipped"].append({"task": tid, "via": matched,
                                           "reason": "TERMINAL_NON_CONVERGENT"})
                 continue
-            if len(selected) < limit:
+            if len(selected) < remaining_evidence:
                 selected.append(entry)
                 chosen_sources.add(entry["source"])
             else:
@@ -572,6 +622,7 @@ class KnowledgeReuseGate:
                 group["selected_sources"] = []
             report["expected_writes"] = {"evidence": 0, "reference_counts": 0}
             report["would_write"] = False
+        report["archive_coverage"] = incomplete_archive_coverage(report)
         return report
 
     # ── the only write, gated ─────────────────────────────
@@ -581,12 +632,20 @@ class KnowledgeReuseGate:
         if not self.may_write(task_id):
             return {"attached": 0, "reason": "WRITE_NOT_PERMITTED", "mode": self.mode}
         entries = plan.get("selected") or []
-        if not entries:
+        coverage = incomplete_archive_coverage(plan)
+        if not entries and coverage is None:
             return {"attached": 0, "reason": "NOTHING_SELECTED", "mode": self.mode}
-        evidence = getattr(task, "evidence", None)
-        if evidence is None:
-            evidence = []
-            task.evidence = evidence
+        old_evidence = getattr(task, "evidence", None)
+        old_outputs = getattr(task, "outputs", None)
+        evidence = list(old_evidence or [])
+        task.evidence = evidence
+        outputs = dict(old_outputs or {})
+        # A known gap stays a gap for the lifetime of this task. A later
+        # bounded scan alone cannot certify the entire archive was covered.
+        changed_coverage = coverage is not None and task_archive_coverage(task) != coverage
+        if changed_coverage:
+            outputs["knowledge_reuse_coverage"] = coverage
+            task.outputs = outputs
         attached = 0
         for entry in entries:
             if entry["source"] in {_text(e.get("source")) for e in evidence if isinstance(e, dict)}:
@@ -604,9 +663,22 @@ class KnowledgeReuseGate:
                 "at": None,
             })
             attached += 1
-        if attached:
-            self.task_pool.update_task(task)
-        return {"attached": attached, "reason": None, "mode": self.mode}
+        if attached or changed_coverage:
+            try:
+                persisted = self.task_pool.update_task(task)
+            except Exception:
+                task.evidence = old_evidence
+                task.outputs = old_outputs
+                raise
+            if persisted is False:
+                task.evidence = old_evidence
+                task.outputs = old_outputs
+                return {"attached": 0, "reason": "TASK_UPDATE_REFUSED", "mode": self.mode}
+        if coverage and task_id == self.settings.get("canary_task"):
+            self._canary_success_verified = False
+            self.settings.pop("canary_success_receipt", None)
+        return {"attached": attached, "reason": None, "mode": self.mode,
+                **({"archive_coverage": task_archive_coverage(task)} if coverage else {})}
 
 
 def _read_experience(candidate: Any, record_path: str,
@@ -1002,6 +1074,9 @@ def build_daily_report(date: str, mode: str, entries: List[Dict[str, Any]],
             "items": cited_evidence,
         },
         "changed": changed,
+        "archive_coverage_incomplete_tasks": sorted({
+            str(e["task"]) for e in entries if e.get("task") and e.get("archive_coverage")
+        }),
         "skipped": {"reasons": sorted(set(skipped_reasons)) or [skip_reason] if (skipped_reasons or skip_reason) else [None]},
         "verdict": verdict,
     }

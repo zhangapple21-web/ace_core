@@ -3880,7 +3880,7 @@ class AceDaemon:
                         # work cycle, only with an explicitly opted-in gate.
                         cold_compile = self._refresh_knowledge_index_if_idle(dry_run=dry_run)
                         self.state.setdefault("cycle_progress", {})["knowledge_idle_compile"] = cold_compile
-                        if cold_compile.get("status") in {"COMPILED", "COLD_COMPILE_FAILED"}:
+                        if cold_compile.get("status") in {"COMPILED", "COMPILED_WITH_UNRESOLVED_FANOUT", "COLD_COMPILE_FAILED"}:
                             self._save_state()
                     print(f"本轮执行任务: {tasks_done} | 累计: {total_tasks_executed}")
                     if self._backup_due():
@@ -4264,8 +4264,12 @@ class AceDaemon:
             from ops.build_knowledge_join_index import rebuild_workspace
             payload = rebuild_workspace(self.base_dir)
             _, status = gate.load_index()  # warm the changed signature outside task work
-            return {"status": "COMPILED" if status == "OK" else status,
+            from core.knowledge_reuse import HOT_CANDIDATE_LIMIT
+            overflow = sum(len(ids) > HOT_CANDIDATE_LIMIT for ids in payload["identity_postings"].values())
+            compiled_status = "COMPILED_WITH_UNRESOLVED_FANOUT" if overflow else "COMPILED"
+            return {"status": compiled_status if status == "OK" else status,
                     "postings": len(payload["identity_postings"]),
+                    "overflow_buckets": overflow,
                     "compacted_memberships": sum(payload["identity_compacted_counts"].values())}
         except (OSError, ValueError, TypeError) as exc:
             self._log_error("knowledge_idle_compile", str(exc))
@@ -4292,13 +4296,20 @@ class AceDaemon:
             self._log_error("knowledge_reuse_plan", str(e), task_id)
             return {"status": "PLAN_FAILED", "task": task_id, "error": str(e)}
 
+        from core.knowledge_reuse import incomplete_archive_coverage
         attach: Dict[str, Any] = {"attached": 0, "reason": "DRY_RUN"}
         budget = int(gate.settings.get("budget_evidence_per_day") or 20)
-        if plan.get("selected") and self._knowledge_reuse_attached >= budget:
-            attach = {"attached": 0, "reason": "DAILY_BUDGET_EXHAUSTED"}
-        elif plan.get("selected") and gate.may_write(task_id):
+        remaining = max(0, budget - self._knowledge_reuse_attached)
+        effective_plan = plan
+        if len(plan.get("selected", [])) > remaining:
+            effective_plan = {**plan, "selected": plan["selected"][:remaining],
+                              "reason": "DAILY_EVIDENCE_BUDGET"}
+        coverage = incomplete_archive_coverage(effective_plan)
+        if (effective_plan.get("selected") or coverage) and gate.may_write(task_id):
             try:
-                attach = gate.attach(task, plan)
+                attach = gate.attach(task, effective_plan)
+                if effective_plan is not plan and not effective_plan["selected"] and not attach.get("reason"):
+                    attach["reason"] = "DAILY_BUDGET_EXHAUSTED"
             except Exception as e:
                 self._log_error("knowledge_reuse_attach", str(e), task_id)
                 attach = {"attached": 0, "reason": f"ATTACH_FAILED:{type(e).__name__}"}
@@ -4317,6 +4328,8 @@ class AceDaemon:
             "pointer_bytes": plan.get("pointer_bytes"),
             "pointer_budget_bytes": plan.get("pointer_budget_bytes"),
             "fusion_groups": plan.get("fusion_groups", []),
+            "archive_coverage": coverage,
+            "archive_coverage_persisted": bool(attach.get("archive_coverage")),
             "elapsed_s": plan.get("elapsed_s"),
             "identity_keys": plan.get("identity_keys", {}),
             "selected": plan.get("selected", []),

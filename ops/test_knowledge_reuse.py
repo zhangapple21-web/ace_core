@@ -222,6 +222,9 @@ def test_full_mode_requires_a_daemon_authenticated_canary_receipt():
         gate.settings["mode"] = "full"
         assert gate.may_write("RQ-OTHER") is False
         gate.settings["mode"] = "canary"
+        # A trusted report still needs a current, existing canary record.
+        assert not gate.record_canary_success("RQ-CANARY", forged_report, _trusted=True)
+        pool.tasks["RQ-CANARY"] = subject("RQ-CANARY", source_file="f.json")
         assert gate.record_canary_success(
             "RQ-CANARY", forged_report, _trusted=True) is True
         gate.settings["mode"] = "full"
