@@ -52,6 +52,7 @@ REASON_OUT_OF_BOUNDS = "delivery_path_escapes_workspace"
 REASON_UNDECLARED = "no_delivery_declared"
 REASON_EXTERNAL = "requires_external_receipt"
 REASON_BAD_CONTRACT = "delivery_contract_invalid"
+REASON_BUDGET = "delivery_read_budget_exceeded"
 
 
 def declares_delivery(task: Any) -> bool:
@@ -97,7 +98,7 @@ def resolve_delivery_path(workspace: Path, required_path: str) -> Optional[Path]
     return candidate
 
 
-def verify_delivery(task: Any, workspace: Path) -> Dict[str, Any]:
+def verify_delivery(task: Any, workspace: Path, *, max_bytes: Optional[int] = None) -> Dict[str, Any]:
     """Check the declared artifact on disk. Pure and read-only."""
     if not declares_delivery(task):
         return {
@@ -148,6 +149,30 @@ def verify_delivery(task: Any, workspace: Path) -> Dict[str, Any]:
     receipt["size_bytes"] = size
     if size == 0:
         receipt["reason"] = REASON_EMPTY
+        return receipt
+    if max_bytes is not None:
+        # Hot consumers use one bounded read for both schema and hash checks.
+        # The default production Validator path is unchanged.
+        if type(max_bytes) is not int or max_bytes <= 0 or size > max_bytes:
+            receipt["reason"] = REASON_BUDGET
+            return receipt
+        try:
+            with target.open("rb") as stream:
+                data = stream.read(max_bytes + 1)
+            if len(data) > max_bytes:
+                receipt["reason"] = REASON_BUDGET
+                return receipt
+            if not data:
+                receipt["reason"] = REASON_EMPTY
+                return receipt
+            if metric == "schema_valid_json":
+                json.loads(data.decode("utf-8"))
+        except (OSError, UnicodeDecodeError, json.JSONDecodeError) as exc:
+            receipt["reason"] = REASON_BAD_JSON if metric == "schema_valid_json" else REASON_MISSING
+            return receipt
+        receipt.update(satisfied=True, reason=REASON_OK, size_bytes=len(data),
+                       modified_at=target.stat().st_mtime,
+                       content_sha256=hashlib.sha256(data).hexdigest())
         return receipt
     if metric == "schema_valid_json":
         try:

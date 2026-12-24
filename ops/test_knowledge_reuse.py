@@ -35,6 +35,9 @@ class FakePool:
             found = [t for t in found if getattr(t, "status", "pending") == status]
         return found[:limit]
 
+    def load_task(self, task_id):
+        return self.tasks.get(task_id)
+
     def update_task(self, task):
         self.tasks[task.task_id] = task
         self.updates.append(task.task_id)
@@ -121,6 +124,14 @@ def make_gate(root, pool, **settings):
         },
         "by_experience": {}, "by_observation": {}, "dangling": [],
     }
+    # Retain the old offline comparison tests; live/canary fixtures use
+    # the same explicit compiled postings as the new cold builder.
+    if settings.get("mode") != "dry-run":
+        from core.knowledge_reuse import POSTINGS_PROTOCOL, compile_identity_postings
+        index["identity_postings_protocol"] = POSTINGS_PROTOCOL
+        index["identity_postings"] = compile_identity_postings(pool.tasks.values())
+    else:
+        settings.setdefault("allow_legacy_archive_scan", True)
     path = root / "09_KNOWLEDGE" / "join_index.v1.json"
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(index), encoding="utf-8")

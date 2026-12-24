@@ -122,10 +122,13 @@ def _seeded_rule(daemon: AceDaemon):
     record_payload["experience_type"] = "constraint"
     record.write_text(json.dumps(record_payload, ensure_ascii=False), encoding="utf-8")
     _classify_experience_local(record)
+    from core.knowledge_reuse import POSTINGS_PROTOCOL, compile_identity_postings
     (daemon.base_dir / "09_KNOWLEDGE" / "join_index.v1.json").write_text(
         json.dumps({
             "protocol": "ace.knowledge.join.v1",
             "built_at": datetime.now().isoformat(),
+            "identity_postings_protocol": POSTINGS_PROTOCOL,
+            "identity_postings": compile_identity_postings([pool.load_task(prior.task_id)]),
             "by_task": {prior.task_id: {"patterns": [str(record)], "cards": []}},
             "by_experience": {graded.experience_id: [str(record)]},
             "by_observation": {},

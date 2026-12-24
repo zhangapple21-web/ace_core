@@ -3875,6 +3875,13 @@ class AceDaemon:
                     self._save_state()
                     tasks_done = result.get("auto_result", {}).get("tasks_executed", 0)
                     total_tasks_executed += tasks_done
+                    if tasks_done == 0:
+                        # No second scheduler or writer; run after the existing
+                        # work cycle, only with an explicitly opted-in gate.
+                        cold_compile = self._refresh_knowledge_index_if_idle(dry_run=dry_run)
+                        self.state.setdefault("cycle_progress", {})["knowledge_idle_compile"] = cold_compile
+                        if cold_compile.get("status") in {"COMPILED", "COLD_COMPILE_FAILED"}:
+                            self._save_state()
                     print(f"本轮执行任务: {tasks_done} | 累计: {total_tasks_executed}")
                     if self._backup_due():
                         stage_started = self._start_cycle_stage("backup")
@@ -4229,6 +4236,41 @@ class AceDaemon:
         for item in contributions:
             if item not in self._knowledge_reuse_contributions:
                 self._knowledge_reuse_contributions.append(item)
+    def _refresh_knowledge_index_if_idle(self, *, dry_run: bool) -> Dict[str, Any]:
+        """Optional cold work within the existing daemon cycle and write lock."""
+        gate = getattr(self, "knowledge_reuse", None)
+        if dry_run or gate is None or not gate.enabled or gate.settings.get("idle_compile_enabled") is not True:
+            return {"status": "DISABLED"}
+        lock = self.workspace_write_lock
+        if not lock.token or lock._read_owner().get("token") != lock.token:
+            return {"status": "WRITE_LOCK_REQUIRED"}
+        if self.shutdown_event.is_set() or self.task_pool is None:
+            return {"status": "NOT_IDLE"}
+        now = time.monotonic()
+        previous = getattr(self, "_knowledge_compile_attempt", None)
+        if previous is not None and now - previous < 1800:
+            return {"status": "COOLDOWN"}
+        stats = self.task_pool.get_stats()
+        if any(type(stats.get(key)) is not int or stats[key] != 0
+               for key in ("executable", "in_flight")):
+            return {"status": "NOT_IDLE"}
+        expected = (self.base_dir / "09_KNOWLEDGE" / "join_index.v1.json").resolve()
+        if gate.index_path().resolve() != expected:
+            return {"status": "CUSTOM_INDEX_REQUIRES_OPERATOR"}
+        if not (expected.parent / "index.json").is_file():
+            return {"status": "SOURCE_INDEX_MISSING"}
+        self._knowledge_compile_attempt = now
+        try:
+            from ops.build_knowledge_join_index import rebuild_workspace
+            payload = rebuild_workspace(self.base_dir)
+            _, status = gate.load_index()  # warm the changed signature outside task work
+            return {"status": "COMPILED" if status == "OK" else status,
+                    "postings": len(payload["identity_postings"]),
+                    "compacted_memberships": sum(payload["identity_compacted_counts"].values())}
+        except (OSError, ValueError, TypeError) as exc:
+            self._log_error("knowledge_idle_compile", str(exc))
+            return {"status": "COLD_COMPILE_FAILED", "reason": type(exc).__name__}
+
     def _run_knowledge_reuse_stage(self, task: Task, result: Dict[str, Any]) -> Dict[str, Any]:
         """Tell an in-flight task what the archive already knows — or find out
         that we cannot, without touching the task.
@@ -4268,6 +4310,14 @@ class AceDaemon:
             "mode": plan.get("mode"),
             "enabled": plan.get("enabled"),
             "reason": plan.get("reason"),
+            "index_status": plan.get("index_status"),
+            "selection_mode": plan.get("selection_mode"),
+            "indexed_candidates": plan.get("indexed_candidates"),
+            "cold_compacted_memberships": plan.get("cold_compacted_memberships"),
+            "pointer_bytes": plan.get("pointer_bytes"),
+            "pointer_budget_bytes": plan.get("pointer_budget_bytes"),
+            "fusion_groups": plan.get("fusion_groups", []),
+            "elapsed_s": plan.get("elapsed_s"),
             "identity_keys": plan.get("identity_keys", {}),
             "selected": plan.get("selected", []),
             "expected_writes": plan.get("expected_writes", {}),

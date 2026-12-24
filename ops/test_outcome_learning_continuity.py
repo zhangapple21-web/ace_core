@@ -297,17 +297,39 @@ def test_distinct_verified_lessons_same_intent_are_not_collapsed(tmp_path, monke
     subject = pool.load_task(subject.task_id)
     gate = KnowledgeReuseGate(root, pool, {"enabled":True, "mode":"canary",
                                          "canary_task":subject.task_id})
+    original_listing = pool.list_tasks
+    def forbid_archive_scan(*args, **kwargs):
+        if kwargs.get("status") == "archived":
+            raise AssertionError("hot path must not enumerate archived tasks")
+        return original_listing(*args, **kwargs)
+    monkeypatch.setattr(pool, "list_tasks", forbid_archive_scan)
     plan = gate.plan(subject)
+    assert plan["selection_mode"] == "COMPILED_POSTINGS"
+    assert plan["indexed_candidates"] == 2
+    assert plan["cold_compacted_memberships"] >= 1
     assert len(plan["selected"]) == 2
     assert len({e["source"] for e in plan["selected"]}) == 2
     assert len({e["identity_key"] for e in plan["selected"]}) == 1
-    assert any(s.get("reason") == "SAME_IDENTITY_AS_SELECTED" for s in plan["skipped"])
     assert len(plan["fusion_groups"]) == 1
     assert plan["fusion_groups"][0]["distinct_lessons"] == 2
     assert plan["fusion_groups"][0]["decision"] == "REVIEW_IN_CURRENT_CONTEXT"
     limited = gate.plan(subject, evidence_budget=1)
     assert limited["fusion_groups"][0]["distinct_lessons"] == 2
     assert len(limited["fusion_groups"][0]["selected_sources"]) == 1
+    # If a cold representative changes, the suppressed siblings must not
+    # disappear silently behind a stale posting; the entire slice holds.
+    compiled, _ = gate.load_index()
+    representatives = compiled["identity_compacted_representatives"]
+    rep = next(e for e in plan["selected"] if e["archived_task"] in representatives)
+    rep_path = root / rep["artifact"]
+    original = rep_path.read_bytes()
+    tampered = json.loads(original)
+    tampered["conclusion"] = "unverified edit"
+    rep_path.write_text(json.dumps(tampered), encoding="utf-8")
+    held = gate.plan(subject)
+    assert held["reason"] == "COLD_REBUILD_REQUIRED" and not held["selected"]
+    rep_path.write_bytes(original)
+    plan = gate.plan(subject)
     assert gate.attach(subject, plan)["attached"] == 2
     capsule = render_task_capsule(pool, subject.task_id, claim_id=lease["claim_id"],
                                  fencing_token=lease["fencing_token"])
