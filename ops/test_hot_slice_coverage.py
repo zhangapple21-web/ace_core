@@ -213,3 +213,47 @@ def test_new_verified_experience_triggers_bounded_lookahead_before_next_task(tmp
             "Check file exists", "An existing output can be stale; check expected content hash"}
     finally:
         daemon._release_workspace_write_lock()
+
+
+def test_replayed_archived_experience_repairs_interrupted_index_and_triggers_refresh(tmp_path, monkeypatch):
+    daemon, admission = fixture(tmp_path, ["Check file exists"])
+    pool = daemon.task_pool
+    dep = daemon.experience_deposition
+    gate = daemon.knowledge_reuse
+    assert daemon._acquire_workspace_write_lock()
+    try:
+        assert daemon._refresh_knowledge_index_if_idle(dry_run=False)["status"] == "COMPILED"
+        old_index = dep.index_path.read_bytes()
+        prior = pool.create_task("late correction", hypothesis="existence is enough",
+            creator="fixture", admission=admission, tags=["intent:coverage"], data_class="CAPABILITY")
+        for status in ("active", "review", "approved", "archived"):
+            assert pool.move_task(prior.task_id, status, actor="fixture")
+        prior = pool.load_task(prior.task_id)
+        prior.guardian_decision = "constraint"
+        prior.result = {"summary": "Check expected content hash"}
+        OutcomeReceiptRecorder().verify(prior, result_ref="fixture://result",
+            verification_ref="fixture://review", evidence_refs=["fixture://a", "fixture://b"],
+            independent_evidence_groups=2, verifier="fixture")
+        assert pool.update_task(prior)
+        receipt = {"experiences_deposited": 0, "experience_deposition_failures": 0}
+        with monkeypatch.context() as patch:
+            def fail(_index):
+                raise OSError("simulated index commit interruption")
+            patch.setattr(dep, "_save_index", fail)
+            daemon._deposit_archived_experience(prior, receipt)
+        assert receipt == {"experiences_deposited": 0, "experience_deposition_failures": 1}
+        assert dep.index_path.read_bytes() == old_index
+
+        # Explicit replay of the same archived task, not a new lesson or
+        # promotion. A successfully repaired catalog is a new source revision.
+        daemon._deposit_archived_experience(prior, receipt)
+        assert receipt["experiences_deposited"] == 1
+        future = SimpleNamespace(task_id="RQ-FUTURE", status="active", data_class="CAPABILITY",
+            tags=["intent:coverage"], outputs={}, references=[], evidence=[])
+        assert gate.plan(future)["reason"] == "COLD_REBUILD_REQUIRED"
+        assert daemon._refresh_knowledge_index_if_idle(dry_run=False)["status"] == "COMPILED"
+        assert len(gate.plan(future)["selected"]) == 2
+        daemon._deposit_archived_experience(prior, receipt)
+        assert daemon._refresh_knowledge_index_if_idle(dry_run=False)["status"] == "COOLDOWN"
+    finally:
+        daemon._release_workspace_write_lock()

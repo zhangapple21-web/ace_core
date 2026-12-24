@@ -25,6 +25,7 @@ import hashlib
 import json
 import os
 import re
+import tempfile
 from pathlib import Path
 from datetime import datetime
 from typing import Dict, List, Any, Optional
@@ -178,8 +179,22 @@ class ExperienceDeposition:
         return {}
 
     def _save_index(self, index: Dict):
-        with open(self.index_path, "w", encoding="utf-8") as f:
-            json.dump(index, f, ensure_ascii=False, indent=2)
+        # The record and the index have separate commit points. An interrupted
+        # index write must leave the previous complete catalog available, not
+        # truncate all previously indexed experience.
+        temporary = None
+        try:
+            descriptor, name = tempfile.mkstemp(prefix="index.json.", suffix=".tmp",
+                                                dir=self.knowledge_dir)
+            temporary = Path(name)
+            with os.fdopen(descriptor, "w", encoding="utf-8") as handle:
+                json.dump(index, handle, ensure_ascii=False, indent=2)
+                handle.flush()
+                os.fsync(handle.fileno())
+            os.replace(temporary, self.index_path)
+        finally:
+            if temporary is not None:
+                temporary.unlink(missing_ok=True)
 
     @staticmethod
     def _experience_id(source_task_id: str, experience_type: str) -> str:
@@ -227,6 +242,10 @@ class ExperienceDeposition:
                 and experience.source_task_id == source_task_id
                 and experience.experience_type == experience_type
             ):
+                # A previous commit may have persisted the immutable record
+                # but failed to register it. Replaying must finish the index
+                # commit, without replacing the original conclusion.
+                self._index_experience(experience, path)
                 return experience
         return None
 
@@ -313,14 +332,23 @@ class ExperienceDeposition:
 
     def _index_experience(self, experience: Experience, path: Path) -> None:
         index = self._load_index()
-        index[experience.experience_id] = {
+        entry = {
             "path": str(path),
             "type": experience.experience_type,
             "epistemic_status": experience.epistemic_status,
             "conclusion": experience.conclusion[:100],
             "source_task": experience.source_task_id,
         }
-        self._save_index(index)
+        existing = index.get(experience.experience_id)
+        if experience.experience_id in index and (
+            not isinstance(existing, dict)
+            or existing.get("source_task") not in (None, "", experience.source_task_id)
+            or existing.get("type") not in (None, "", experience.experience_type)
+        ):
+            raise RuntimeError(f"experience_index_identity_collision:{experience.experience_id}")
+        if existing != entry:
+            index[experience.experience_id] = entry
+            self._save_index(index)
 
     def _persist_lane_only(self, experience: "Experience") -> None:
         """Attach a depositing lane to a record already on disk, nothing else.
@@ -461,6 +489,7 @@ class ExperienceDeposition:
                 or concurrent.experience_type != experience_type
             ):
                 raise RuntimeError(f"experience_identity_collision:{exp_id}")
+            self._index_experience(concurrent, exp_path)
             return concurrent
 
         try:
@@ -473,6 +502,7 @@ class ExperienceDeposition:
                 or concurrent.experience_type != experience_type
             ):
                 raise RuntimeError(f"experience_identity_collision:{exp_id}")
+            self._index_experience(concurrent, exp_path)
             return concurrent
 
         return exp
