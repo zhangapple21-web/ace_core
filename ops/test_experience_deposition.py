@@ -180,3 +180,55 @@ def test_reuse_records_its_actor_and_defaults_unspecified(tmp_path):
     target.write_text(json.dumps(stored), encoding="utf-8")
     reloaded = dep.find_related("reuse")
     assert reloaded[0].last_used_by in {"researcher", "unspecified"}
+
+
+def test_interrupted_index_write_preserves_prior_experiences(tmp_path, monkeypatch):
+    import pytest
+
+    dep = ExperienceDeposition(str(tmp_path))
+    first = dep.deposit(task("RQ-first"), "pattern")
+    before = dep.index_path.read_bytes()
+    original_dump = json.dump
+
+    def interrupted_dump(value, stream, *args, **kwargs):
+        if isinstance(value, dict) and first.experience_id in value and len(value) == 2:
+            stream.write("{")
+            raise OSError("injected interrupted index write")
+        return original_dump(value, stream, *args, **kwargs)
+
+    with monkeypatch.context() as patch:
+        patch.setattr(json, "dump", interrupted_dump)
+        with pytest.raises(OSError):
+            dep.deposit(task("RQ-second"), "pattern")
+    assert dep.index_path.read_bytes() == before
+    assert not list(tmp_path.glob("index.json.*.tmp"))
+    assert len(list((tmp_path / "pattern").glob("EXP-*.json"))) == 2
+
+
+def test_replay_repairs_unindexed_record_without_rewriting_history(tmp_path, monkeypatch):
+    import pytest
+
+    dep = ExperienceDeposition(str(tmp_path))
+    first = dep.deposit(task("RQ-older"), "pattern")
+    prior_index = dep.index_path.read_bytes()
+    with monkeypatch.context() as patch:
+        def fail_index(_index):
+            raise OSError("injected failure after record commit")
+        patch.setattr(dep, "_save_index", fail_index)
+        with pytest.raises(OSError):
+            dep.deposit(task("RQ-new", hypothesis="original experience"), "pattern")
+    new_id = dep._experience_id("RQ-new", "pattern")
+    record_path = tmp_path / "pattern" / f"{new_id}.json"
+    record_bytes = record_path.read_bytes()
+    assert dep.index_path.read_bytes() == prior_index
+
+    reopened = ExperienceDeposition(str(tmp_path))
+    replay = reopened.deposit(task("RQ-new", hypothesis="new conflicting claim"), "pattern")
+    index = json.loads(reopened.index_path.read_bytes())
+    assert set(index) == {first.experience_id, new_id}
+    assert replay.experience_id == new_id
+    assert replay.conclusion == "original experience"
+    assert record_path.read_bytes() == record_bytes
+    revision = reopened.index_path.stat().st_mtime_ns
+    reopened.deposit(task("RQ-new"), "pattern")
+    assert reopened.index_path.stat().st_mtime_ns == revision

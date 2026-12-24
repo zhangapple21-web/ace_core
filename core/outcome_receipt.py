@@ -38,11 +38,47 @@ class OutcomeReceiptRecorder:
                 refs.append(ref)
         return refs
 
+    @staticmethod
+    def _valid_proof_fields(receipt: Any) -> bool:
+        """Validate evidence shape, not the real-world independence of sources."""
+        if not isinstance(receipt, dict):
+            return False
+        refs = receipt.get("evidence_refs")
+        groups = receipt.get("independent_evidence_groups")
+        if not isinstance(refs, list) or not all(isinstance(ref, str) and ref.strip() for ref in refs):
+            return False
+        distinct = {ref.strip() for ref in refs}
+        return (
+            type(groups) is int and 2 <= groups <= len(distinct)
+            and all(isinstance(receipt.get(key), str) and receipt[key].strip()
+                    for key in ("verifier", "verified_at", "result_ref", "verification_ref"))
+        )
+
+    @classmethod
+    def current_verified_receipt(cls, task: Any) -> Optional[Dict[str, Any]]:
+        """Only current, result-bound proof may count as new learning.
+
+        Historical receipts remain intact. This checks structural binding,
+        never establishes that a caller is an authenticated verifier.
+        """
+        outputs = getattr(task, "outputs", None)
+        receipt = outputs.get("verified_outcome_receipt") if isinstance(outputs, dict) else None
+        result = getattr(task, "result", None)
+        if (
+            not cls._valid_proof_fields(receipt)
+            or receipt.get("status") != cls.VERIFIED
+            or receipt.get("task_id") != getattr(task, "task_id", None)
+            or result is None
+            or receipt.get("result_sha256") != cls._hash(result)
+        ):
+            return None
+        return receipt
+
     def stage(self, task: Any) -> Dict[str, Any]:
         """Create a pending, non-promotional receipt after archival work."""
         outputs = task.outputs if isinstance(getattr(task, "outputs", None), dict) else {}
-        existing = outputs.get("verified_outcome_receipt")
-        if isinstance(existing, dict) and existing.get("status") == self.VERIFIED:
+        existing = self.current_verified_receipt(task)
+        if existing is not None:
             return existing
         admission = outputs.get("admission", {})
         if not isinstance(admission, dict):
@@ -81,19 +117,25 @@ class OutcomeReceiptRecorder:
         verified_at: Optional[str] = None,
     ) -> Dict[str, Any]:
         """Attach a verified receipt; caller supplies all non-inferable proof."""
-        if not self._text(result_ref) or not self._text(verification_ref):
-            raise ValueError("result_and_verification_refs_required")
-        clean_refs = [self._text(ref) for ref in evidence_refs if self._text(ref)]
-        if len(clean_refs) < 2 or int(independent_evidence_groups) < 2:
+        stamp = verified_at or datetime.now().isoformat()
+        if not self._valid_proof_fields({
+            "result_ref": result_ref, "verification_ref": verification_ref,
+            "verifier": verifier, "verified_at": stamp, "evidence_refs": evidence_refs,
+            "independent_evidence_groups": independent_evidence_groups,
+        }):
             raise ValueError("independent_evidence_required")
+        clean_refs = list(dict.fromkeys(ref.strip() for ref in evidence_refs))
         receipt = {
             "schema_version": 1,
             "status": self.VERIFIED,
             "task_id": task.task_id,
-            "verified_at": verified_at or datetime.now().isoformat(),
+            "verified_at": stamp,
             "verifier": self._text(verifier),
             "result_ref": self._text(result_ref),
             "verification_ref": self._text(verification_ref),
+            # Bind the verified receipt to the current result snapshot. This
+            # is integrity evidence, not proof that the verifier was correct.
+            "result_sha256": self._hash(getattr(task, "result", None)),
             "evidence_refs": clean_refs,
             "independent_evidence_groups": int(independent_evidence_groups),
             "production_integration": False,

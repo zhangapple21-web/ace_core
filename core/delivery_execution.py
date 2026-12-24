@@ -27,7 +27,7 @@ from __future__ import annotations
 
 import hashlib
 import json
-from pathlib import Path
+from pathlib import Path, PureWindowsPath
 from typing import Any, Callable, Dict, Optional
 
 PROTOCOL = "ace.delivery.execution.v1"
@@ -52,6 +52,7 @@ REASON_OUT_OF_BOUNDS = "delivery_path_escapes_workspace"
 REASON_UNDECLARED = "no_delivery_declared"
 REASON_EXTERNAL = "requires_external_receipt"
 REASON_BAD_CONTRACT = "delivery_contract_invalid"
+REASON_BUDGET = "delivery_read_budget_exceeded"
 
 
 def declares_delivery(task: Any) -> bool:
@@ -70,7 +71,7 @@ def delivery_contract(task: Any) -> Dict[str, Any]:
     errors: list[str] = []
     if not raw_path:
         errors.append("required_path_required")
-    elif Path(raw_path).is_absolute():
+    elif Path(raw_path).is_absolute() or PureWindowsPath(raw_path).drive:
         errors.append("required_path_must_be_relative")
     elif Path(raw_path).suffix.lower() not in ALLOWED_OUTPUT_EXTS:
         errors.append("required_path_suffix_not_allowed")
@@ -88,16 +89,16 @@ def delivery_contract(task: Any) -> Dict[str, Any]:
 
 def resolve_delivery_path(workspace: Path, required_path: str) -> Optional[Path]:
     """Resolve ``required_path`` inside ``workspace``; None if it escapes."""
-    candidate = (workspace / required_path).resolve()
-    root = workspace.resolve()
     try:
+        candidate = (workspace / required_path).resolve()
+        root = workspace.resolve()
         candidate.relative_to(root)
-    except ValueError:
+    except (ValueError, OSError, RuntimeError):
         return None
     return candidate
 
 
-def verify_delivery(task: Any, workspace: Path) -> Dict[str, Any]:
+def verify_delivery(task: Any, workspace: Path, *, max_bytes: Optional[int] = None) -> Dict[str, Any]:
     """Check the declared artifact on disk. Pure and read-only."""
     if not declares_delivery(task):
         return {
@@ -127,16 +128,17 @@ def verify_delivery(task: Any, workspace: Path) -> Dict[str, Any]:
         "success_metric": metric,
     }
 
+    target = resolve_delivery_path(workspace, contract["required_path"])
+    if target is None:
+        receipt["reason"] = REASON_OUT_OF_BOUNDS
+        return receipt
+
     if metric in EXTERNAL_METRICS:
         # No verdict available here. Staying silent keeps existing behaviour.
         receipt["satisfied"] = None
         receipt["reason"] = REASON_EXTERNAL
         return receipt
 
-    target = resolve_delivery_path(workspace, contract["required_path"])
-    if target is None:
-        receipt["reason"] = REASON_OUT_OF_BOUNDS
-        return receipt
     if not target.exists():
         receipt["reason"] = REASON_MISSING
         return receipt
@@ -148,6 +150,30 @@ def verify_delivery(task: Any, workspace: Path) -> Dict[str, Any]:
     receipt["size_bytes"] = size
     if size == 0:
         receipt["reason"] = REASON_EMPTY
+        return receipt
+    if max_bytes is not None:
+        # Hot consumers use one bounded read for both schema and hash checks.
+        # The default production Validator path is unchanged.
+        if type(max_bytes) is not int or max_bytes <= 0 or size > max_bytes:
+            receipt["reason"] = REASON_BUDGET
+            return receipt
+        try:
+            with target.open("rb") as stream:
+                data = stream.read(max_bytes + 1)
+            if len(data) > max_bytes:
+                receipt["reason"] = REASON_BUDGET
+                return receipt
+            if not data:
+                receipt["reason"] = REASON_EMPTY
+                return receipt
+            if metric == "schema_valid_json":
+                json.loads(data.decode("utf-8"))
+        except (OSError, UnicodeDecodeError, json.JSONDecodeError) as exc:
+            receipt["reason"] = REASON_BAD_JSON if metric == "schema_valid_json" else REASON_MISSING
+            return receipt
+        receipt.update(satisfied=True, reason=REASON_OK, size_bytes=len(data),
+                       modified_at=target.stat().st_mtime,
+                       content_sha256=hashlib.sha256(data).hexdigest())
         return receipt
     if metric == "schema_valid_json":
         try:
@@ -210,16 +236,26 @@ def worker_verdict(report: Any) -> Dict[str, Any]:
     """
     evidence = instruction_evidence(report)
     if isinstance(report, dict):
+        placement = report.get("delivery_staging")
+        if isinstance(placement, dict):
+            # Retain the host's placement result, not its temporary paths.
+            evidence["delivery_staging"] = {
+                key: placement[key] for key in ("artifact_placed", "required_path", "reason")
+                if key in placement
+            }
         for key in ("success", "ok"):
             if key in report:
-                verdict: Dict[str, Any] = {"ok": bool(report[key])}
+                verdict: Dict[str, Any] = {
+                    "ok": report[key] is True
+                    and report.get("instruction_gate") != "BLOCKED"
+                    and not report.get("instruction_gate_blocked")
+                }
                 if not verdict["ok"] and report.get("error"):
                     verdict["error"] = str(report["error"])
                 verdict.update(evidence)
                 return verdict
-        # A mapping with no verdict field cannot be trusted either way.
-        return {"ok": bool(report), "claim": "unverifiable_no_verdict_field", **evidence}
-    return {"ok": bool(report), **evidence}
+        return {"ok": False, "claim": "unverifiable_no_verdict_field", **evidence}
+    return {"ok": False, "claim": "unverifiable_no_verdict_field", **evidence}
 
 
 class DeliveryExecutor:
@@ -253,8 +289,13 @@ class DeliveryExecutor:
             return {"status": "ALREADY_DELIVERED", "verification": before}
 
         contract = delivery_contract(task)
-        if not contract["valid"]:
-            return {"status": "INVALID_CONTRACT", "verification": before, "errors": contract["errors"]}
+        if not contract["valid"] or before.get("reason") == REASON_OUT_OF_BOUNDS:
+            return {"status": "INVALID_CONTRACT", "verification": before,
+                    "errors": contract["errors"] or [REASON_OUT_OF_BOUNDS]}
+        if type(max_attempts) is not int or max_attempts < 0:
+            return {"status": "INVALID_ATTEMPT_BUDGET", "verification": before, "attempts": []}
+        if max_attempts == 0:
+            return {"status": "ATTEMPT_BUDGET_EXHAUSTED", "verification": before, "attempts": []}
         if not self.has_worker:
             return {
                 "status": "NO_WORKER_AVAILABLE",
@@ -264,7 +305,8 @@ class DeliveryExecutor:
 
         attempts: list[Dict[str, Any]] = []
         status = "WORKER_FAILED"
-        for _ in range(max(1, max_attempts)):
+        refusal_reason = None
+        for _ in range(max_attempts):
             try:
                 report = self.worker_runner(
                     task_id=getattr(task, "task_id", ""),
@@ -275,7 +317,18 @@ class DeliveryExecutor:
                 )
             except Exception as exc:  # fail closed, never fabricate
                 report = {"ok": False, "error": f"{type(exc).__name__}: {exc}"}
-            attempts.append(worker_verdict(report))
+            verdict = worker_verdict(report)
+            attempts.append(verdict)
+            placement = verdict.get("delivery_staging", {})
+            if verdict.get("instruction_gate") == "BLOCKED" or verdict.get("instruction_gate_blocked"):
+                refusal_reason = "delivery_instruction_refused"
+                break
+            if isinstance(placement, dict) and placement.get("reason") in {
+                    "delivery_target_reserved_for_staging", "delivery_target_changed_during_execution",
+                    "delivery_artifact_scope_denied", REASON_OUT_OF_BOUNDS}:
+                status = "SCOPE_DENIED"
+                refusal_reason = placement["reason"]
+                break
             after = verify_delivery(task, self.workspace)
             if after.get("satisfied") is True:
                 status = "DELIVERED"
@@ -284,10 +337,18 @@ class DeliveryExecutor:
                 status = "EXTERNAL_RECEIPT_REQUIRED"
                 break
 
+        final = verify_delivery(task, self.workspace)
+        # A filesystem observation cannot substitute for authorization. Keep
+        # the observed result separately when a placement/gate refused.
+        if refusal_reason:
+            final = {"protocol": PROTOCOL, "declared": True, "satisfied": False,
+                     "reason": refusal_reason, "required_path": contract["required_path"],
+                     "success_metric": contract["success_metric"],
+                     "observed_artifact": final}
         return {
             "status": status,
             "attempts": attempts,
-            "verification": verify_delivery(task, self.workspace),
+            "verification": final,
             "required_path": contract["required_path"],
             "success_metric": contract["success_metric"],
         }

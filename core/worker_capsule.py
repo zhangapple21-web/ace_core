@@ -31,8 +31,12 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
+import re
+import shlex
+import sys
 from datetime import datetime
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 from typing import Any, Dict, List, Optional, Tuple
 
 from .execution_discipline import (
@@ -43,6 +47,8 @@ from .execution_discipline import (
     record_event,
     validate_execution_discipline,
 )
+
+from .mirror_constitution import contains_credential_like_content
 
 CAPSULE_VERSION = "ace.worker_capsule.v1"
 SUBMIT_RECEIPT_VERSION = "ace.worker_capsule.submit-receipt.v1"
@@ -74,7 +80,7 @@ ALLOWED_SUBMIT_KEYS = frozenset(
 # fields the worker can re-read, not new rules.  Keep them declarative: the
 # normative source stays ``execution_discipline`` + ``execution_contract``.
 _STAGE_HINTS: Dict[str, str] = {
-    "observe": "只依据本胶囊与 task 记录已有字段工作，胶囊之外的都不要假设。",
+    "observe": "仅依胶囊与 task 已有字段；不补假设。",
     "clarify": "把不清楚的部分写进 unknowns 交回，不要自己补事实。",
     "plan": "只做 minimal_plan.steps 里最小的那一步，不扩范围。",
     "route": "constraints.route 已决定串行/并行，不得自行改路由。",
@@ -107,16 +113,16 @@ _PORT_PY = "py -3.11"
 # checks against); these entries only describe it, and a key that gains no
 # description is caught by a fixture rather than silently going undocumented.
 _SUBMIT_KEY_HINTS: Dict[str, str] = {
-    "summary": "一句话结论；只交 summary 也算交回（全空会被拒）",
-    "facts": "字符串列表：本次得到的事实，落进 evidence_ledger 的 result 桶",
-    "evidence": "列表，每项 {content, source}（缺 source 的物件会被拒）；写成裸字符串也收，但 source 会被记成 worker-stated = 自评，不是可复算的指针",
-    "unknowns": "字符串列表：不清楚的就原样交回，不要自己补事实",
-    "objections": "字符串列表：对本次假设/做法的反对意见",
-    "next_verification": "字符串：下一步该怎么复算这件事",
-    "stop_condition": "字符串：什么条件下这条任务该停",
-    "checkpoint_name": "字符串：本次交回的检查点名（省略则 worker_submission）",
-    "transition": "review / blocked / pending / 空串（默认 review），其余值拒",
-    "reason": "字符串：本次交回或转换的一句话理由",
+    "summary": "一句话结论（可单交；全空拒绝）",
+    "facts": "字符串列表：事实 → ledger.result",
+    "evidence": "列表 {content, source}（缺 source 拒绝）；裸字符串 → worker-stated 自评，不是可复算指针",
+    "unknowns": "字符串列表：未知原样保留",
+    "objections": "字符串列表：反对意见",
+    "next_verification": "字符串：复核方法",
+    "stop_condition": "字符串：停止条件",
+    "checkpoint_name": "字符串：检查点名（默认 worker_submission）",
+    "transition": "review / blocked / pending / 空串（默认 review），其余拒",
+    "reason": "字符串：交回或转换理由",
 }
 _NO_DESCRIPTION = "(no description recorded)"
 
@@ -127,8 +133,22 @@ def pool_face(task_pool: Any) -> str:
     return str(getattr(task_pool, "pool_dir", "") or "<pool目录>")
 
 
+def _port_token(value: Any) -> str:
+    """POSIX shell arguments must remain a single literal token."""
+    text = str(value)
+    return text if os.name == "nt" else shlex.quote(text)
+
+
 def port_prefix(task_pool: Any) -> str:
-    return f'cd "{_REPO_ROOT}" && {_PORT_PY} -m {_PORT_MODULE} --pool "{pool_face(task_pool)}"'
+    if os.name == "nt":
+        return f'cd "{_REPO_ROOT}" && {_PORT_PY} -m {_PORT_MODULE} --pool "{pool_face(task_pool)}"'
+    # C-12: retain the Windows launcher on Windows; a real POSIX host uses
+    # the exact interpreter that generated the brief, not py.exe or a guessed
+    # PATH entry. The local path changes on migration and the brief re-renders.
+    return (
+        f"cd {_port_token(_REPO_ROOT)} && {_port_token(sys.executable)} "
+        f"-m {_PORT_MODULE} --pool {_port_token(pool_face(task_pool))}"
+    )
 
 
 def _return_protocol_lines(task_pool: Any, task_id: str, claim_id: str, fencing_token: int, owner: str) -> List[str]:
@@ -150,9 +170,10 @@ def _return_protocol_lines(task_pool: Any, task_id: str, claim_id: str, fencing_
     are the file the worker wrote and the hash on its own render receipt.
     """
 
-    actor = owner or "【你的worker名】"
+    actor = _port_token(owner or "【你的worker名】")
     prefix = port_prefix(task_pool)
-    creds = f"--task-id {task_id} --claim {claim_id} --token {int(fencing_token)}"
+    tid = _port_token(task_id)
+    creds = f"--task-id {tid} --claim {_port_token(claim_id)} --token {int(fencing_token)}"
 
     def command(label: str, tail: str) -> List[str]:
         return [f"- {label}:", f"    {prefix} {tail}"]
@@ -161,24 +182,24 @@ def _return_protocol_lines(task_pool: Any, task_id: str, claim_id: str, fencing_
         *command("找下一件活", "list-pending"),
         *command("还没做完，续租", f"renew {creds} --owner {actor} --lease 300"),
         *command(
-            "要 capsule_hash（交回时填这个；本胶囊正文里没有它，因为它是对正文算出来的，重跑一次得到同一个值）",
+            "取 capsule_hash（正文的哈希在 render 回执，交回时填入）",
             f"render {creds}",
         ),
         *command(
-            "做完了，交回（把两个【】换成你写的文件路径和上一条回执里的 capsule_hash）",
+            "做完了，交回（替换【】为结果路径和 render 回执哈希）",
             f"submit {creds} --actor {actor} --payload-file 【结果.json 的路径】 --capsule-hash 【capsule_hash】",
         ),
         *command(
-            "做不动，别硬撑（--type 只能四选一，写错会被端口拒）",
+            "不能继续（--type 四选一）",
             f"fail {creds} --actor {actor} --reason 【一句话原因】 --type 【retryable/permanent/manual_gate/external_condition】",
         ),
         *command(
-            "交回后自检（只读，看这条任务现在真的落在哪个状态；转 review 后 list-pending 就看不见它了）",
-            f"show --task-id {task_id}",
+            "交回后自检（只读；review 不在 list-pending）",
+            f"show --task-id {tid}",
         ),
-        *command("忘了凭证（只读，把你仍持有的任务连 claim/token 一起还给你）", f"recover --owner {actor}"),
-        *command("租约过期（只重开自己这一件，不扫全池）", f"reclaim --task-id {task_id} --actor {actor}"),
-        "- 注意: claim/token 只随 start 与 renew 的回执更新，换了凭证本胶囊即作废；交回后用「找下一件活」那条接着跑。",
+        *command("找回仍持有的任务及 claim/token（只读）", f"recover --owner {actor}"),
+        *command("租约过期（只重开自己这件）", f"reclaim --task-id {tid} --actor {actor}"),
+        "- claim/token 只随 start/renew 回执更新，换凭证胶囊即作废；交回后 list-pending。",
     ]
 
 
@@ -210,7 +231,7 @@ def _continuation(task_pool: Any, actor: str) -> Dict[str, Any]:
 
     listing["next_commands"] = [
         f"{prefix} list-pending",
-        f"{prefix} start --task-id 【从 list-pending 里挑的 id】 --owner {actor}",
+        f"{prefix} start --task-id 【从 list-pending 里挑的 id】 --owner {_port_token(actor)}",
         f"{prefix} render --task-id 【同一个 id】 --claim 【那次 start 的 claim_id】 --token 【它的 fencing_token】",
     ]
     listing["hint"] = (
@@ -362,6 +383,48 @@ def _section_lines(items: List[Any]) -> Tuple[List[str], int]:
     return lines[:_MAX_LINES_PER_SECTION], omitted
 
 
+
+_ARCHIVE_REFERENCE_SOURCE = re.compile(r"knowledge_join:(?:file|obs|intent|adm|exp):[0-9a-f]{12}")
+_ARCHIVE_TASK_ID = re.compile(r"[A-Za-z0-9_.:-]{1,96}")
+
+
+def _archive_reference_lines(task: Any) -> Tuple[List[str], int]:
+    """Project attached, read-only reference metadata, never archive contents.
+
+    This is a local leased-task brief, not a new retrieval/egress path. A
+    pointer records an earlier attachment; it does not prove current validity,
+    factual support, or grant permission to read the referenced artifact.
+    Keep protected tasks and arbitrary worker evidence out of this projection.
+    """
+    if str(getattr(task, "data_class", "PRIVATE")).strip().upper() not in {
+        "PUBLIC", "CAPABILITY", "STRUCTURE"
+    }:
+        return [], 0
+    rendered: List[str] = []
+    seen: set[str] = set()
+    for row in getattr(task, "evidence", None) or []:
+        if not isinstance(row, dict) or row.get("kind") != "archived_knowledge" or row.get("read_only") is not True:
+            continue
+        source = row.get("source")
+        archived_task = row.get("archived_task")
+        artifact = row.get("artifact")
+        identity = row.get("identity_key")
+        if (not isinstance(source, str) or not _ARCHIVE_REFERENCE_SOURCE.fullmatch(source)
+                or not isinstance(archived_task, str) or not _ARCHIVE_TASK_ID.fullmatch(archived_task)
+                or not isinstance(identity, str) or not identity.strip()
+                or not isinstance(artifact, str) or not artifact or len(artifact) > _MAX_LINE_CHARS
+                or any(ord(ch) < 32 or ord(ch) == 127 for ch in artifact)):
+            continue
+        path = PurePosixPath(artifact.replace("\\", "/"))
+        if path.is_absolute() or ".." in path.parts or ":" in artifact or not path.parts:
+            continue
+        if contains_credential_like_content((archived_task, artifact)) or source in seen:
+            continue
+        seen.add(source)
+        rendered.append(f"- reference: {source}; archived_task: {archived_task}; "
+                        f"artifact: {json.dumps(path.as_posix(), ensure_ascii=False)}")
+    return rendered[:_MAX_LINES_PER_SECTION], max(0, len(rendered) - _MAX_LINES_PER_SECTION)
+
 def _digest(value: Any) -> str:
     payload = json.dumps(value, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
     return hashlib.sha256(payload.encode("utf-8")).hexdigest()
@@ -433,11 +496,9 @@ def check_capsule_authority(
     """The one ruler that answers "may this caller touch this task right now".
 
     Returns ``{"status": "AUTHORIZED", "task": task, "lease_seconds_remaining": n}``
-    or a refusal.  Render uses it, and so must every *write* port that the pool
-    itself does not fence (e.g. ``TaskPool.fail_task``: it takes a task id and
-    moves it regardless of who holds the lease).  Keeping the rule here means one
-    rule has one enforcement point instead of a read gate and an ad-hoc write
-    check that drift apart.
+    or a refusal. Render uses it and write ports use it for diagnostics.
+    The authoritative mutation must recheck the live lease inside the pool
+    lock, since another worker can claim between preflight and the write.
 
     It deliberately stops short of the envelope check: a task with a damaged
     envelope must not be rendered as a healthy brief, but its holder must still
@@ -482,7 +543,7 @@ def check_capsule_authority(
         return _refusal(
             "capsule_lease_expired",
             task_id,
-            "renew_lease before continuing, or let reclaim_stale_leases return the task to pending",
+            "reclaim the expired lease and start a fresh claim before continuing",
             lease_expires_at=getattr(task, "lease_expires_at", ""),
         )
     if lease == "absent":
@@ -564,8 +625,8 @@ def recover_worker_leases(
                 "lease_seconds_remaining": round(seconds_remaining, 3) if seconds_remaining is not None else None,
                 "next_command": (
                     port_prefix(task_pool)
-                    + f" render --task-id {getattr(task, 'task_id', '')} "
-                    + f"--claim {stored_claim} --token {int(getattr(task, 'fencing_token', 0) or 0)}"
+                    + f" render --task-id {_port_token(getattr(task, 'task_id', ''))} "
+                    + f"--claim {_port_token(stored_claim)} --token {int(getattr(task, 'fencing_token', 0) or 0)}"
                 ),
             }
         )
@@ -686,7 +747,7 @@ def reclaim_own_expired_lease(
         "previous_claim_id": stored_claim,
         "previous_fencing_token": previous_token,
         "stored_status": moved.status,
-        "next_command": port_prefix(task_pool) + f" start --task-id {task_id} --owner {actor}",
+        "next_command": port_prefix(task_pool) + f" start --task-id {_port_token(task_id)} --owner {_port_token(actor)}",
         "runtime_mutation": True,
     }
 
@@ -750,8 +811,8 @@ def render_task_capsule(
     lines: List[str] = []
     lines.append(f"[ACE_TASK_CAPSULE version={CAPSULE_VERSION}]")
     lines.append(
-        "你是被 ACE 外部结构托住的一次性执行节点：可以死，任务不能死；"
-        "只依据本胶囊内已持久化的字段工作。"
+        "ACE 承载任务连续性，执行节点可替换；"
+        "仅按胶囊的持久化字段工作。"
     )
 
     lines.append("== IDENTITY ==")
@@ -781,7 +842,7 @@ def render_task_capsule(
     ng_lines, ng_omitted = _section_lines(list(clarification.get("non_goals") or []))
     omitted["non_goals"] = ng_omitted
     lines.append("== NON-GOALS ==")
-    lines.extend(ng_lines or ["- (none recorded)"])
+    lines.append("- See FORBIDDEN." if ng_lines else "- (none recorded)")
 
     lines.append("== BOUNDARY (allowed scope) ==")
     lines.append(f"- {_one_line(clarification.get('boundary') or '(no boundary recorded)')}")
@@ -811,6 +872,12 @@ def render_task_capsule(
     lines.append("== KNOWN FACTS (already admitted) ==")
     lines.extend(kf_lines or ["- (none admitted; treat the task as un-evidenced)"])
 
+    archived_refs, archived_omitted = _archive_reference_lines(task)
+    if archived_refs:
+        omitted["archive_references"] = archived_omitted
+        lines.append("== ARCHIVE REFERENCES (check context/conflicts and authorized access; not current facts) ==")
+        lines.extend(archived_refs)
+
     un_lines, un_omitted = _section_lines(list(clarification.get("unknowns") or []))
     omitted["unknowns"] = un_omitted
     lines.append("== UNKNOWNS (keep them unknown) ==")
@@ -823,7 +890,7 @@ def render_task_capsule(
 
     lines.append("== VERIFICATION ==")
     lines.append(f"- method: {_one_line(verification.get('method'))}")
-    lines.append("- read_back: 用 RETURN PROTOCOL 里「交回后自检」那条命令，能看到这条任务真的落在哪个状态")
+    lines.append("- read_back: RETURN PROTOCOL 的 show 读回实际任务状态")
     lines.append(f"- reviewer: {_one_line(verification.get('reviewer'))}")
     lines.append(f"- independent_reviewer: {_one_line(verification.get('independent_reviewer'))}")
     lines.append(f"- required: {bool(verification.get('required'))}")
@@ -852,11 +919,20 @@ def render_task_capsule(
 
     ledger_view = {key: list(values or []) for key, values in ledger.items() if isinstance(ledger, dict)}
     counts = {key: len(values) for key, values in ledger_view.items()}
-    pointers = {
-        key: [f"{_one_line(entry, 120)}" for entry in values[-3:]]
-        for key, values in ledger_view.items()
-        if values
-    }
+    # The clarification and ledger start with identical unknowns in the usual
+    # task. Keep counts and unique tail entries, rather than paying twice for
+    # the same persisted text. Omit only exact full strings already rendered
+    # in UNKNOWNS; truncated or differently typed ledger rows are not folded.
+    visible_unknowns = {line[2:] for line in un_lines if line.startswith("- ")}
+    pointers = {}
+    for key, values in ledger_view.items():
+        unique_tail = [
+            entry for entry in values[-3:]
+            if not (key == "unknown" and isinstance(entry, str)
+                    and entry in visible_unknowns)
+        ]
+        if unique_tail:
+            pointers[key] = [_one_line(entry, 120) for entry in unique_tail]
     lines.append("== EVIDENCE LEDGER (counts) ==")
     lines.append(f"- {json.dumps(counts, ensure_ascii=False, sort_keys=True)}")
     if pointers:
@@ -870,8 +946,8 @@ def render_task_capsule(
     protocol_start = len(lines)
 
     lines.append(
-        "== RETURN PROTOCOL (shell 端口，照抄即可，不必写 Python；"
-        "命令形状与解释器口径见队列 PROTOCOL 的 C-12 第 10 款，本胶囊只指向不复述) =="
+        "== RETURN PROTOCOL (shell，照抄；"
+        "解释器见队列 PROTOCOL C-12.10) =="
     )
     lines.extend(
         _return_protocol_lines(
@@ -890,7 +966,10 @@ def render_task_capsule(
     # the port face the tail is kept from its front, so the commands survive and
     # this prose is what goes.  These four lines also live in the task record.
     lines.append("== FORBIDDEN ==")
-    forbidden = list(ng_lines) + [f"- {row}" for row in _PORT_FORBIDDEN]
+    from .knowledge_reuse import task_archive_coverage
+    archive_coverage = task_archive_coverage(task)
+    coverage_line = "- ARCHIVE COVERAGE INCOMPLETE: verify current conditions directly; unresolved gaps stay unknown."
+    forbidden = ([coverage_line] if archive_coverage else []) + list(ng_lines) + [f"- {row}" for row in _PORT_FORBIDDEN]
     lines.extend(forbidden)
 
     lines.append("== STOP ==")
@@ -900,7 +979,7 @@ def render_task_capsule(
     total_lines = len(lines)
     head_lines, tail_lines = lines[:protocol_start], lines[protocol_start:]
     tail_text = "\n".join(tail_lines)
-    suffix = "\n[TRUNCATED_BY_BUDGET — 原文超出胶囊预算，未截断的信息仍完整保存在 task 记录里]"
+    suffix = "\n[TRUNCATED_BY_BUDGET — 完整信息见 task 记录]"
     body = "\n".join(lines)
     if len(body) > char_budget:
         if len(tail_text) + len(suffix) + 1 <= char_budget:
@@ -915,6 +994,49 @@ def render_task_capsule(
             omitted["port_face_pressure"] = omitted.get("port_face_pressure", 0) + 1
         omitted["body"] = omitted.get("body", 0) + 1
 
+    # An Observation's persona hint is advisory, not a capability grant.
+    # Resolve only its exact persisted revision AND matching task tags, after
+    # the existing lease/envelope gates. The optional unit must never squeeze
+    # out task constraints, evidence or the return protocol.
+    persona_activation = None
+    persona_hint = (getattr(task, "outputs", {}) or {}).get("persona_hint")
+    if persona_hint is not None:
+        from .persona_matrix_router import project_persona_unit
+        tags = getattr(task, "tags", []) or []
+        persona_tags = [tag for tag in tags if isinstance(tag, str) and tag.startswith("persona:")]
+        capability_tags = [tag for tag in tags if isinstance(tag, str) and tag.startswith("capability:")]
+        if (not isinstance(persona_hint, dict)
+            or persona_tags != ["persona:" + str(persona_hint.get("persona", ""))]
+            or capability_tags != ["capability:" + str(persona_hint.get("capability", ""))]):
+            persona_activation = {"status": "HOLD", "reason": "persona_task_tags_mismatch",
+                                  "execution_authorized": False, "runtime_mutation": False}
+        else:
+            persona_activation = project_persona_unit(
+                persona_hint, expected_capability=capability_tags[0].split(":", 1)[1],
+            )
+        if persona_activation["status"] == "RESOLVED_ADVISORY":
+            role = persona_activation["role"]
+            unit_text = (
+                "\n== PERSONA UNIT (advisory; no rights/identity change) ==\n"
+                + persona_activation["unit_address"] + "\n"
+                + "activation_revision=" + _digest({
+                    "unit": persona_activation["unit_sha256"],
+                    "route": persona_activation["route_sha256"],
+                    "projection": persona_activation["projection_sha256"],
+                }) + "\n"
+                + f"role={role['persona']} capability={role['capability']}\n"
+                + "\n".join("- " + duty for duty in role["duties"])
+            )
+            if len(body) + len(unit_text) <= char_budget:
+                body += unit_text
+                total_lines += unit_text.count("\n")
+            else:
+                persona_activation = {"status": "HOLD", "reason": "persona_capsule_budget",
+                                      "execution_authorized": False, "runtime_mutation": False}
+
+    if archive_coverage and coverage_line not in body:
+        return _refusal("capsule_archive_coverage_budget", task_id,
+                        "current coverage warning cannot fit; re-render with a usable budget")
     capsule_hash = _digest({"capsule_version": CAPSULE_VERSION, "task_id": task_id, "text": body})
     return {
         "status": "CAPSULE_READY",
@@ -937,6 +1059,8 @@ def render_task_capsule(
         "claim_id": authority["claim_id"],
         "fencing_token": authority["fencing_token"],
         "runtime_mutation": False,
+        **({"persona_activation": persona_activation} if persona_activation is not None else {}),
+        **({"archive_coverage": archive_coverage} if archive_coverage else {}),
     }
 
 
@@ -1041,7 +1165,19 @@ def submit_task_capsule_result(
     if task is None:
         return _refusal("task_not_found", task_id, "record vanished between gate and write; nothing was written")
     envelope = _envelope_of(task)
+    pinned_hint = (getattr(task, "outputs", {}) or {}).get("persona_hint")
+    if isinstance(pinned_hint, dict) and any(key in pinned_hint for key in (
+        "unit_address", "unit_sha256", "unit_version", "route_sha256"
+    )):
+        if seen_capsule_hash != gate.get("capsule_hash"):
+            return _refusal(
+                "capsule_persona_revision_receipt_mismatch", task_id,
+                "re-render the current task capsule and submit its exact hash; nothing was written",
+            )
 
+    if gate.get("archive_coverage") and seen_capsule_hash != gate.get("capsule_hash"):
+        return _refusal("capsule_archive_coverage_receipt_mismatch", task_id,
+                        "re-render incomplete archive coverage and submit current hash; nothing was written")
     for row in evidence_rows:
         task.add_evidence(row["content"], row["source"])
         add_evidence_ledger_entry(task, "result", f"{row['source']}::{row['content'][:80]}")

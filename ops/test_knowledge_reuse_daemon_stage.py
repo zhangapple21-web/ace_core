@@ -15,12 +15,15 @@ from ace_daemon import AceDaemon  # noqa: E402
 from core.task import TaskPool  # noqa: E402
 
 
-def _index(root: Path, task_ids) -> None:
+def _index(root: Path, task_ids, pool) -> None:
+    from core.knowledge_reuse import POSTINGS_PROTOCOL, compile_identity_postings
     path = root / "09_KNOWLEDGE" / "join_index.v1.json"
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps({
         "protocol": "ace.knowledge.join.v1",
         "built_at": datetime.now().isoformat(),
+        "identity_postings_protocol": POSTINGS_PROTOCOL,
+        "identity_postings": compile_identity_postings(pool.load_task(tid) for tid in task_ids),
         "endpoints": {"archived": len(task_ids)},
         "by_task": {t: {"patterns": [f"pattern/EXP-{t}.json"], "cards": []}
                     for t in task_ids},
@@ -106,7 +109,7 @@ def _seeded_daemon(root: Path, settings):
         data_class="CAPABILITY",
     )
     assert _archive(pool, old.task_id)
-    _index(root, [old.task_id])
+    _index(root, [old.task_id], pool)
 
     subject = _add_subject(pool, material, "subject-1")
     daemon = AceDaemon(root, {"runtime": {"knowledge_reuse": settings}})
@@ -239,6 +242,7 @@ def test_verified_delivery_records_the_reuse_contribution():
         )
         contribution = daemon._knowledge_reuse_contributions[0]
         assert contribution["source"] == source
+        assert contribution["task"] == subject.task_id
         assert contribution["artifact"] == "docs/DELIVERED.md"
 
         path = daemon._write_knowledge_reuse_report(result)
@@ -246,6 +250,8 @@ def test_verified_delivery_records_the_reuse_contribution():
         assert report["changed"]["artifact_contributions"] == [
             daemon._knowledge_reuse_contributions[0]]
         assert report["verdict"] == "BENEFIT_PROVEN"
+        assert daemon.knowledge_reuse.settings["canary_success_receipt"]["task_id"] == subject.task_id
+        assert daemon.knowledge_reuse.mode == "canary"
         assert daemon.state["cycle_progress"]["knowledge_reuse"][
             "artifact_contributions"] == 1
 

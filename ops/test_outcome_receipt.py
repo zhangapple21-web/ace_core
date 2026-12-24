@@ -42,3 +42,33 @@ def test_verified_receipt_requires_independent_refs_and_groups():
     assert task.outputs["verified_outcome_receipt"] == receipt
 
 
+
+
+def test_duplicate_evidence_and_blank_verifier_cannot_mint_proof():
+    import pytest
+    task = _task()
+    recorder = OutcomeReceiptRecorder()
+    args = dict(result_ref="fixture://result", verification_ref="fixture://verification",
+                evidence_refs=["fixture://source-a", "fixture://source-b"],
+                independent_evidence_groups=2, verifier="fixture-reviewer")
+    for invalid in (
+        {"evidence_refs": ["fixture://source-a", " fixture://source-a "]},
+        {"independent_evidence_groups": 2.5},
+        {"independent_evidence_groups": 3},
+        {"verifier": " "},
+    ):
+        with pytest.raises(ValueError):
+            recorder.verify(task, **{**args, **invalid})
+        assert "verified_outcome_receipt" not in task.outputs
+
+
+def test_restage_changed_result_keeps_old_receipt_but_reports_pending():
+    task = _task()
+    recorder = OutcomeReceiptRecorder()
+    proof = recorder.verify(task, result_ref="fixture://result",
+        verification_ref="fixture://verification", evidence_refs=["fixture://a", "fixture://b"],
+        independent_evidence_groups=2, verifier="fixture-reviewer")
+    task.result = {"finding": "new and unverified"}
+    assert recorder.stage(task)["status"] == recorder.PENDING
+    assert task.outputs["verified_outcome_receipt"] == proof
+    assert task.outputs["outcome_receipt"]["result_sha256"] == recorder._hash(task.result)

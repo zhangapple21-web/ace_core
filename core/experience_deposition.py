@@ -25,10 +25,12 @@ import hashlib
 import json
 import os
 import re
+import tempfile
 from pathlib import Path
 from datetime import datetime
 from typing import Dict, List, Any, Optional
 from .mirror_constitution import DATA_CLASSES, validate_data_boundary
+from .outcome_receipt import OutcomeReceiptRecorder
 
 # 经验类型 -> 认知等级。等级不可凭“证据条数”跳级。
 EPISTEMIC_STATUS = {
@@ -67,6 +69,7 @@ class Experience:
         verification: Optional[Dict] = None,
         downgrade_reason: str = "",
         depositing_lane: Optional[str] = None,
+        conclusion_origin: str = "LEGACY_UNKNOWN",
     ):
         # Defaulted, not required: records written before this field existed
         # load clean, and a default of "unattributed" says so rather than
@@ -76,6 +79,7 @@ class Experience:
         self.source_task_id = source_task_id
         self.experience_type = experience_type if experience_type in self.EXPERIENCE_TYPES else "observation"
         self.conclusion = conclusion
+        self.conclusion_origin = conclusion_origin
         self.evidence = evidence
         self.constraints_updated = constraints_updated
         self.related_concepts = related_concepts
@@ -102,6 +106,7 @@ class Experience:
             "experience_type": self.experience_type,
             "epistemic_status": self.epistemic_status,
             "conclusion": self.conclusion,
+            "conclusion_origin": self.conclusion_origin,
             "evidence": self.evidence,
             "constraints_updated": self.constraints_updated,
             "related_concepts": self.related_concepts,
@@ -174,8 +179,22 @@ class ExperienceDeposition:
         return {}
 
     def _save_index(self, index: Dict):
-        with open(self.index_path, "w", encoding="utf-8") as f:
-            json.dump(index, f, ensure_ascii=False, indent=2)
+        # The record and the index have separate commit points. An interrupted
+        # index write must leave the previous complete catalog available, not
+        # truncate all previously indexed experience.
+        temporary = None
+        try:
+            descriptor, name = tempfile.mkstemp(prefix="index.json.", suffix=".tmp",
+                                                dir=self.knowledge_dir)
+            temporary = Path(name)
+            with os.fdopen(descriptor, "w", encoding="utf-8") as handle:
+                json.dump(index, handle, ensure_ascii=False, indent=2)
+                handle.flush()
+                os.fsync(handle.fileno())
+            os.replace(temporary, self.index_path)
+        finally:
+            if temporary is not None:
+                temporary.unlink(missing_ok=True)
 
     @staticmethod
     def _experience_id(source_task_id: str, experience_type: str) -> str:
@@ -223,6 +242,10 @@ class ExperienceDeposition:
                 and experience.source_task_id == source_task_id
                 and experience.experience_type == experience_type
             ):
+                # A previous commit may have persisted the immutable record
+                # but failed to register it. Replaying must finish the index
+                # commit, without replacing the original conclusion.
+                self._index_experience(experience, path)
                 return experience
         return None
 
@@ -235,8 +258,13 @@ class ExperienceDeposition:
         receipt = outputs.get("verified_outcome_receipt")
         if not isinstance(receipt, dict) or receipt.get("status") != "VERIFIED":
             return {"status": "UNVERIFIED", "reason": "no_verified_outcome_receipt"}
-        groups = int(receipt.get("independent_evidence_groups", 0) or 0)
-        refs = [str(ref).strip() for ref in receipt.get("evidence_refs", []) if str(ref).strip()]
+        try:
+            groups = int(receipt.get("independent_evidence_groups", 0) or 0)
+        except (ValueError, TypeError, OverflowError):
+            groups = 0
+        raw_refs = receipt.get("evidence_refs")
+        refs = list(dict.fromkeys(ref.strip() for ref in raw_refs
+                    if isinstance(ref, str) and ref.strip())) if isinstance(raw_refs, list) else []
         if groups < 2 or len(refs) < 2:
             return {
                 "status": "UNVERIFIED",
@@ -253,6 +281,46 @@ class ExperienceDeposition:
             "evidence_refs": refs,
         }
 
+    @staticmethod
+    def _automatic_conclusion(task, verification: Dict[str, Any]):
+        """Project a textual result, never promote the starting hypothesis.
+
+        Existing explicitly supplied conclusions retain their old path. Automatic
+        archive deposits must have a receipt tied to the current task and result
+        to claim a verified result. Missing/legacy/mismatched receipts remain
+        non-promotional; old records are not silently rewritten.
+        """
+        result = getattr(task, "result", None)
+        text = result.strip() if isinstance(result, str) else ""
+        if isinstance(result, dict):
+            values = {result[key].strip() for key in ("summary", "conclusion", "finding")
+                      if isinstance(result.get(key), str) and result[key].strip()}
+            if len(values) == 1:
+                text = next(iter(values))
+        outputs = getattr(task, "outputs", {})
+        receipt = outputs.get("verified_outcome_receipt", {}) if isinstance(outputs, dict) else {}
+        digest = OutcomeReceiptRecorder._hash(result)
+        refs = receipt.get("evidence_refs", []) if isinstance(receipt, dict) else []
+        bound = (
+            bool(text) and isinstance(receipt, dict)
+            and OutcomeReceiptRecorder.current_verified_receipt(task) is not None
+            and verification.get("status") == "VERIFIED"
+            and receipt.get("task_id") == task.task_id
+            and receipt.get("result_sha256") == digest
+            and all(str(receipt.get(key) or "").strip() for key in (
+                "verifier", "verified_at", "result_ref", "verification_ref"))
+            and isinstance(refs, list)
+            and len({ref.strip() for ref in refs if isinstance(ref, str) and ref.strip()}) >= 2
+        )
+        if bound:
+            return text, "VERIFIED_TASK_RESULT", {**verification, "result_sha256": digest}
+        if verification.get("status") == "VERIFIED":
+            verification = {"status": "UNVERIFIED", "reason": "automatic_result_not_bound"}
+        if text:
+            return text, "UNVERIFIED_TASK_RESULT", verification
+        # Historical hypothesis remains a reference, not an established fact.
+        return task.hypothesis or task.title, "TASK_HYPOTHESIS", verification
+
     def _persist_experience(self, experience: Experience, path: Path) -> None:
         """Persist one experience record atomically, then refresh the index."""
         temporary = path.with_suffix(".json.tmp")
@@ -265,56 +333,71 @@ class ExperienceDeposition:
 
     def _index_experience(self, experience: Experience, path: Path) -> None:
         index = self._load_index()
-        index[experience.experience_id] = {
+        entry = {
             "path": str(path),
             "type": experience.experience_type,
             "epistemic_status": experience.epistemic_status,
             "conclusion": experience.conclusion[:100],
             "source_task": experience.source_task_id,
         }
-        self._save_index(index)
+        existing = index.get(experience.experience_id)
+        if experience.experience_id in index and (
+            not isinstance(existing, dict)
+            or existing.get("source_task") not in (None, "", experience.source_task_id)
+            or existing.get("type") not in (None, "", experience.experience_type)
+        ):
+            raise RuntimeError(f"experience_index_identity_collision:{experience.experience_id}")
+        if existing != entry:
+            index[experience.experience_id] = entry
+            self._save_index(index)
+
+    def _local_version_record(self, experience: "Experience"):
+        """Resolve only this exact experience version inside its local store."""
+        index = self._load_index()
+        record = index.get(experience.experience_id)
+        subdir = self.EXPERIENCE_DIRS.get(experience.experience_type, "observation")
+        fallback = self.knowledge_dir / subdir / f"{experience.experience_id}.json"
+        candidates = [fallback]
+        if (isinstance(record, dict) and record.get("source_task") == experience.source_task_id
+                and record.get("type") == experience.experience_type and record.get("path")):
+            candidates.insert(0, Path(record["path"]))
+        root = self.knowledge_dir.resolve()
+        for path in candidates:
+            try:
+                path = path.resolve()
+                path.relative_to(root)
+                data = json.loads(path.read_text(encoding="utf-8"))
+            except (OSError, ValueError, TypeError, RuntimeError):
+                continue
+            if (isinstance(data, dict) and data.get("experience_id") == experience.experience_id
+                    and data.get("source_task_id") == experience.source_task_id
+                    and data.get("experience_type") == experience.experience_type):
+                return path, data
+        return None, None
+
+    @staticmethod
+    def _write_reference_metadata(path: Path, data: Dict[str, Any]) -> None:
+        """Update read metadata without rewriting/indexing another version."""
+        temporary = None
+        try:
+            descriptor, name = tempfile.mkstemp(prefix=path.name + ".", suffix=".tmp", dir=path.parent)
+            temporary = Path(name)
+            with os.fdopen(descriptor, "w", encoding="utf-8") as handle:
+                json.dump(data, handle, ensure_ascii=False, indent=2)
+                handle.flush()
+                os.fsync(handle.fileno())
+            os.replace(temporary, path)
+        finally:
+            if temporary is not None:
+                temporary.unlink(missing_ok=True)
 
     def _persist_lane_only(self, experience: "Experience") -> None:
-        """Attach a depositing lane to a record already on disk, nothing else.
-
-        Deliberately narrow: it rewrites the lane field and leaves the rest of
-        the record byte-identical, so re-attribution can never quietly change a
-        stored conclusion. Refuses when the record is not on disk rather than
-        writing a new file.
-        """
-        index = self._load_index()
-        record = None
-        for entry in index.values():
-            if isinstance(entry, dict) and str(entry.get("source_task")) == experience.source_task_id:
-                if str(entry.get("type")) == experience.experience_type:
-                    record = entry
-                    break
-        if record is None:
-            subdir = self.EXPERIENCE_DIRS.get(experience.experience_type, "observation")
-            candidate = self.knowledge_dir / subdir / f"{experience.experience_id}.json"
-            if not candidate.is_file():
-                return
-            record = {"path": str(candidate), "source_task": experience.source_task_id,
-                      "type": experience.experience_type}
-        path_text = str(record.get("path", ""))
-        if not path_text:
-            return
-        path = Path(path_text)
-        if not path.is_file():
-            return
-        try:
-            data = json.loads(path.read_text(encoding="utf-8"))
-        except (OSError, ValueError):
-            return
-        if data.get("depositing_lane") == experience.depositing_lane:
+        """Attach donating-lane metadata to the exact persisted version."""
+        path, data = self._local_version_record(experience)
+        if path is None or data.get("depositing_lane") == experience.depositing_lane:
             return
         data["depositing_lane"] = experience.depositing_lane
-        temporary = path.with_suffix(".json.tmp")
-        with open(temporary, "w", encoding="utf-8") as handle:
-            json.dump(data, handle, ensure_ascii=False, indent=2)
-            handle.flush()
-            os.fsync(handle.fileno())
-        os.replace(temporary, path)
+        self._write_reference_metadata(path, data)
 
     def deposit(
         self,
@@ -347,10 +430,54 @@ class ExperienceDeposition:
         if experience_type not in Experience.EXPERIENCE_TYPES:
             experience_type = "observation"
 
-        resolved_conclusion = conclusion or task.hypothesis or task.title
+        verification = self._verification_state(task)
+        actual, origin, current_verification = self._automatic_conclusion(task, verification)
+        if isinstance(conclusion, str) and conclusion.strip():
+            # A supplied summary cannot borrow a receipt for different text.
+            if origin == "VERIFIED_TASK_RESULT" and conclusion.strip() == actual:
+                resolved_conclusion, conclusion_origin, verification = actual, origin, current_verification
+            else:
+                resolved_conclusion, conclusion_origin = conclusion, "EXPLICIT_CONCLUSION"
+                if verification.get("status") == "VERIFIED":
+                    verification = {"status": "UNVERIFIED", "reason": "explicit_conclusion_not_bound"}
+        else:
+            resolved_conclusion, conclusion_origin, verification = actual, origin, current_verification
+
+        downgrade_reason = ""
+        if experience_type in LONG_TERM_TYPES and verification["status"] != "VERIFIED":
+            downgrade_reason = "downgraded_from_{}:{}".format(
+                experience_type, verification.get("reason", "unverified")
+            )
+            experience_type = MAX_UNVERIFIED_TYPE
+
+        # An independently verified result is a different immutable observation
+        # from an earlier unverified deposit of the same task and kind. Bind its
+        # address to the proof rather than overwriting the earlier history.
+        verified_revision = conclusion_origin == "VERIFIED_TASK_RESULT"
+        exp_id = self._experience_id(task.task_id, experience_type)
+        if verified_revision:
+            revision = OutcomeReceiptRecorder._hash({
+                "verification": verification,
+                "data_class": getattr(task, "data_class", "PRIVATE"),
+            })
+            exp_id = f"{exp_id}-v{revision[:24]}"
+            path = self.knowledge_dir / self.EXPERIENCE_DIRS[experience_type] / f"{exp_id}.json"
+            if path.exists():
+                current = self._load_experience(path)
+                if (not current or current.source_task_id != task.task_id
+                        or current.experience_type != experience_type
+                        or current.conclusion_origin != conclusion_origin
+                        or current.conclusion != resolved_conclusion or current.verification != verification
+                        or current.data_class != getattr(task, "data_class", "PRIVATE")):
+                    raise RuntimeError(f"experience_identity_collision:{exp_id}")
+                self._index_experience(current, path)
+                return current
 
         existing = self._find_existing(task.task_id, experience_type)
-        if existing is not None:
+        if existing is not None and (
+            (not verified_revision and existing.verification.get("status") != "VERIFIED") or (
+                existing.conclusion_origin == conclusion_origin and existing.conclusion == resolved_conclusion
+                and existing.verification == verification and existing.data_class == getattr(task, "data_class", "PRIVATE"))):
             # A re-deposit of something already on file must still carry its
             # provenance. Before this the early return handed back the stored
             # record untouched, so a depositing lane passed on the second and
@@ -363,15 +490,8 @@ class ExperienceDeposition:
                 self._persist_lane_only(existing)
             return existing
 
-        verification = self._verification_state(task)
-        downgrade_reason = ""
-        if experience_type in LONG_TERM_TYPES and verification["status"] != "VERIFIED":
-            downgrade_reason = "downgraded_from_{}:{}".format(
-                experience_type, verification.get("reason", "unverified")
-            )
-            experience_type = MAX_UNVERIFIED_TYPE
-
-        exp_id = self._experience_id(task.task_id, experience_type)
+        if not verified_revision:
+            exp_id = self._experience_id(task.task_id, experience_type)
 
         evidence = []
         for ev in (task.evidence or [])[:10]:
@@ -394,6 +514,7 @@ class ExperienceDeposition:
             verification=verification,
             downgrade_reason=downgrade_reason,
             depositing_lane=lane or "unattributed",
+            conclusion_origin=conclusion_origin,
         )
 
         boundary = validate_data_boundary({"data_class": exp.data_class}, target="INTERNAL")
@@ -408,8 +529,10 @@ class ExperienceDeposition:
                 not concurrent
                 or concurrent.source_task_id != task.task_id
                 or concurrent.experience_type != experience_type
+                or (verification.get("status") != "VERIFIED" and concurrent.verification.get("status") == "VERIFIED")
             ):
                 raise RuntimeError(f"experience_identity_collision:{exp_id}")
+            self._index_experience(concurrent, exp_path)
             return concurrent
 
         try:
@@ -420,8 +543,10 @@ class ExperienceDeposition:
                 not concurrent
                 or concurrent.source_task_id != task.task_id
                 or concurrent.experience_type != experience_type
+                or (verification.get("status") != "VERIFIED" and concurrent.verification.get("status") == "VERIFIED")
             ):
                 raise RuntimeError(f"experience_identity_collision:{exp_id}")
+            self._index_experience(concurrent, exp_path)
             return concurrent
 
         return exp
@@ -464,8 +589,9 @@ class ExperienceDeposition:
         constraints = []
         if exp_type == "constraint":
             constraints.append(f"来自任务: {task.task_id}")
-            if task.hypothesis:
-                constraints.append(task.hypothesis)
+            actual, origin, _ = self._automatic_conclusion(task, self._verification_state(task))
+            if origin == "VERIFIED_TASK_RESULT":
+                constraints.append(actual)
 
         return self.deposit(
             task=task,
@@ -473,6 +599,16 @@ class ExperienceDeposition:
             constraints_updated=constraints,
             related_concepts=related,
             lane=lane,
+        )
+
+    @classmethod
+    def verified_archive_ready(cls, task) -> bool:
+        """The existing independent outcome and Guardian gates must both pass."""
+        return (
+            getattr(task, "status", None) == "archived"
+            and getattr(task, "guardian_decision", None) in {"experience", "constraint", "axiom"}
+            and getattr(task, "data_class", None) in {"PUBLIC", "CAPABILITY", "STRUCTURE"}
+            and cls._automatic_conclusion(task, cls._verification_state(task))[1] == "VERIFIED_TASK_RESULT"
         )
 
     def get_all(self, experience_type: Optional[str] = None, limit: int = 50) -> List[Experience]:
@@ -550,32 +686,26 @@ class ExperienceDeposition:
             # and not a wall
             selected = wanted + others
         selected = selected[:limit]
-        # Reuse is the only thing that turns a stored record into knowledge ACE
-        # actually kept.  Persist the reference so a later audit can prove the
-        # loop closed instead of inferring it from a file count.
+        # Persist the exact version's retrieval metadata. This counts a read,
+        # not a verified changed decision or a closed learning loop.
         for exp in selected:
             self._record_reuse(exp)
         return selected
 
     def _record_reuse(self, experience: Experience) -> None:
-        """Persist reference_count/last_used_at for a reused experience."""
-        index = self._load_index()
-        path_text = ""
-        for record in index.values():
-            if isinstance(record, dict) and record.get("source_task") == experience.source_task_id:
-                if record.get("type") == experience.experience_type:
-                    path_text = str(record.get("path", ""))
-                    break
-        if not path_text:
-            subdir = self.EXPERIENCE_DIRS.get(experience.experience_type, "observation")
-            candidate = self.knowledge_dir / subdir / f"{experience.experience_id}.json"
-            path_text = str(candidate) if candidate.is_file() else ""
-        if not path_text:
-            return
+        """Record retrieval metadata only; retrieval is not proof of benefit."""
         try:
-            self._persist_experience(experience, Path(path_text))
-        except OSError:
-            # A reuse counter must never break the research path that reused it.
+            path, current = self._local_version_record(experience)
+            if path is None:
+                return
+            current["reference_count"] = int(current.get("reference_count", 0) or 0) + 1
+            current["last_used_at"] = experience.last_used_at
+            current["last_used_by"] = experience.last_used_by
+            self._write_reference_metadata(path, current)
+            experience.reference_count = current["reference_count"]
+        except (OSError, ValueError, TypeError, OverflowError):
+            # Read bookkeeping cannot break a research path or claim a write
+            # succeeded on corrupt/missing history.
             return
 
     def get_stats(self) -> Dict[str, Any]:

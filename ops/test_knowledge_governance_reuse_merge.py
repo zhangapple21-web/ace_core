@@ -101,6 +101,7 @@ def _seeded_rule(daemon: AceDaemon):
 
     prior = pool.load_task(prior.task_id)
     prior.outputs = dict(prior.outputs or {})
+    prior.result = {"summary": "archived conclusion worth reusing"}
     prior.outputs["verified_outcome_receipt"] = OutcomeReceiptRecorder().verify(
         prior,
         result_ref="merge://prior/result.json",
@@ -117,15 +118,15 @@ def _seeded_rule(daemon: AceDaemon):
     )
     record = (daemon.base_dir / "09_KNOWLEDGE" / "constraint"
               / f"{graded.experience_id}.json")
-    record_payload = json.loads(record.read_text(encoding="utf-8"))
-    record_payload["verification"] = prior.outputs["verified_outcome_receipt"]
-    record_payload["experience_type"] = "constraint"
-    record.write_text(json.dumps(record_payload, ensure_ascii=False), encoding="utf-8")
-    _classify_experience_local(record)
+    assert graded.conclusion_origin == "VERIFIED_TASK_RESULT"
+    assert graded.verification["result_sha256"] == prior.outputs["verified_outcome_receipt"]["result_sha256"]
+    from core.knowledge_reuse import POSTINGS_PROTOCOL, compile_identity_postings
     (daemon.base_dir / "09_KNOWLEDGE" / "join_index.v1.json").write_text(
         json.dumps({
             "protocol": "ace.knowledge.join.v1",
             "built_at": datetime.now().isoformat(),
+            "identity_postings_protocol": POSTINGS_PROTOCOL,
+            "identity_postings": compile_identity_postings([pool.load_task(prior.task_id)]),
             "by_task": {prior.task_id: {"patterns": [str(record)], "cards": []}},
             "by_experience": {graded.experience_id: [str(record)]},
             "by_observation": {},
@@ -147,6 +148,8 @@ def test_governor_is_injected_before_the_reuse_gate_and_shares_one_pool(tmp_path
     # Researcher's experience_deposition stays None on purpose: archived-knowledge
     # reuse has exactly one owner, and a second reader would be a parallel path.
     assert daemon.researcher.experience_deposition is None
+    assert daemon.researcher.knowledge_reuse_gate is daemon.knowledge_reuse
+    assert daemon.knowledge_reuse.settings["public_research_context_enabled"] is False
 
 
 def test_intent_task_matches_the_graded_record_and_records_a_join(tmp_path):
@@ -182,7 +185,7 @@ def test_intent_task_matches_the_graded_record_and_records_a_join(tmp_path):
     assert entry["mode"] == "canary"
     assert entry["attached"] == 1
     assert entry["selected"][0]["source"].startswith("knowledge_join:")
-    assert entry["selected"][0]["artifact"] == _posix(record)
+    assert entry["selected"][0]["artifact"] == _posix(record.relative_to(root))
     assert entry["selected"][0]["archived_task"] == prior.task_id
 
     live = daemon.task_pool.load_task(subject.task_id)
@@ -198,7 +201,7 @@ def test_intent_task_matches_the_graded_record_and_records_a_join(tmp_path):
     contributions = artifact_contributions(live, "docs/REUSE_PROOF.md", root)
     assert len(contributions) == 1
     assert contributions[0]["archived_task"] == prior.task_id
-    assert contributions[0]["cited_artifact"] == _posix(record)
+    assert contributions[0]["cited_artifact"] == _posix(record.relative_to(root))
 
     daemon._knowledge_reuse_contributions.extend(contributions)
     report = json.loads(Path(daemon._write_knowledge_reuse_report({})).read_text(encoding="utf-8"))

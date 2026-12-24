@@ -483,6 +483,7 @@ class AceDaemon:
                 task_pool=self.task_pool,
                 settings=self.config.get("runtime", {}).get("knowledge_reuse", {}),
             )
+            self.researcher.knowledge_reuse_gate = self.knowledge_reuse
             self._knowledge_reuse_day = ""
             self._knowledge_reuse_entries: list = []
             self._knowledge_reuse_attached = 0
@@ -1581,6 +1582,7 @@ class AceDaemon:
             "scanned": 0,
             "new_files": 0,
             "new_indexed": 0,
+            "protected_memory_skips": 0,
             "new_concepts_added": 0,
             "details": [],
         }
@@ -1598,6 +1600,7 @@ class AceDaemon:
                 )
                 files_count = scan_result.get("files", 0)
                 indexed = scan_result.get("indexed_count", 0)
+                protected = scan_result.get("protected_memory_skips", 0)
 
                 last_scan[path] = {
                     "last_scanned_at": datetime.now().isoformat(),
@@ -1608,11 +1611,13 @@ class AceDaemon:
                 results["scanned"] += 1
                 results["new_files"] += scan_result.get("interesting_count", 0)
                 results["new_indexed"] += indexed
+                results["protected_memory_skips"] += protected
                 results["details"].append({
                     "path": path,
                     "files": files_count,
                     "interesting": scan_result.get("interesting_count", 0),
                     "indexed": indexed,
+                    "protected_memory_skips": protected,
                 })
             except Exception as e:
                 self._log_error("disk_scan", str(e), f"path={path}")
@@ -2288,20 +2293,56 @@ class AceDaemon:
             "high_priority_tasks": high_priority_tasks,
         }
 
-    def _project_verified_policy_cards(self) -> int:
-        if not self.task_pool or not self.policy_card_store:
+    def _project_verified_policy_cards(self, result: Optional[Dict[str, Any]] = None) -> int:
+        if not self.task_pool:
             return 0
+        policy = getattr(self, "policy_card_store", None)
         known_card_ids = {
             card.get("card_id")
-            for card in self.policy_card_store.list_cards()
+            for card in (policy.list_cards() if policy else [])
             if card.get("card_id")
         }
         projected = 0
+        ready = []
+        deposition = getattr(self, "experience_deposition", None)
         for task in self.task_pool.list_tasks(limit=10000):
-            card = self.policy_card_store.project(task)
-            if card and card.get("card_id") not in known_card_ids:
-                known_card_ids.add(card["card_id"])
-                projected += 1
+            if policy is not None:
+                try:
+                    card = policy.project(task)
+                except (OSError, ValueError, TypeError, RuntimeError) as exc:
+                    # A damaged optional ranking store cannot stop evidence
+                    # returning to the authoritative experience path.
+                    self._log_error("policy_feedback_projection", type(exc).__name__, task.task_id)
+                    policy = None
+                    card = None
+                if card and card.get("card_id") not in known_card_ids:
+                    known_card_ids.add(card["card_id"])
+                    projected += 1
+            if deposition and deposition.verified_archive_ready(task):
+                ready.append(task.task_id)
+        # Reuse this existing scan of independently verified outcomes. Archive
+        # deposition ran before a late receipt existed; reconcile at most eight
+        # current sources per cycle, without creating a new queue or verifier.
+        if ready:
+            from core.knowledge_reuse import knowledge_source_revision
+
+            ready.sort()
+            cursor = getattr(self, "_verified_archive_cursor", "")
+            order = [tid for tid in ready if tid > cursor] + [tid for tid in ready if tid <= cursor]
+            for task_id in order[:8]:
+                self._verified_archive_cursor = task_id
+                try:
+                    current = self.task_pool.load_task(task_id)
+                    if not deposition.verified_archive_ready(current):
+                        continue
+                    before = knowledge_source_revision(deposition.index_path)
+                    deposition.deposit_from_task(current, lexicon=getattr(self, "lexicon", None), lane=DEPOSITING_LANE)
+                    if result is not None and before != knowledge_source_revision(deposition.index_path):
+                        result["verified_experience_reconciled"] = result.get("verified_experience_reconciled", 0) + 1
+                except (OSError, ValueError, TypeError, RuntimeError) as exc:
+                    if result is not None:
+                        result["verified_experience_reconcile_failures"] = result.get("verified_experience_reconcile_failures", 0) + 1
+                    self._log_error("experience_verified_reconcile", type(exc).__name__, task_id)
         return projected
 
     def _refresh_governed_external_mining_receipts(self) -> int:
@@ -2538,8 +2579,9 @@ class AceDaemon:
             self._log_error("discovery_mode", str(e))
 
         try:
-            unblocked = self.task_pool.unblock_ready_dependencies()
+            unblocked = self.task_pool.unblock_ready_dependencies(delivery_workspace=self.base_dir)
             result["blocked_unblocked"] = len(unblocked)
+            result["delivery_recovered"] = sum(task.status == "review" for task in unblocked)
         except Exception as e:
             self._log_error("blocked_check", str(e))
 
@@ -2562,12 +2604,16 @@ class AceDaemon:
                     self.researcher.research_task(task)
                     result["researched"] += 1
                 except Exception as e:
-                    self.task_pool.fail_task(
+                    failed = self.task_pool.fail_task(
                         task.task_id,
                         str(e),
                         actor="researcher",
                         failure_type="retryable",
+                        claim_id=task.claim_id,
+                        fencing_token=task.fencing_token,
                     )
+                    if failed is None:
+                        result["stale_failure_refused"] = result.get("stale_failure_refused", 0) + 1
                     self._log_error("researcher_task", str(e), task.task_id)
         except Exception as e:
             self._log_error("researcher", str(e))
@@ -2612,7 +2658,7 @@ class AceDaemon:
             self._log_error("guardian", str(e))
 
         try:
-            result["policy_cards_projected"] = self._project_verified_policy_cards()
+            result["policy_cards_projected"] = self._project_verified_policy_cards(result)
         except Exception as e:
             self._log_error("policy_feedback_projection", str(e))
 
@@ -3226,8 +3272,14 @@ class AceDaemon:
                 else:
                     summary["blocked"] += 1
             except Exception as error:
-                self.task_pool.fail_task(task.task_id, str(error), actor="ace-local-evidence", failure_type="external_condition")
-                summary["blocked"] += 1
+                failed = self.task_pool.fail_task(
+                    task.task_id, str(error), actor="ace-local-evidence", failure_type="external_condition",
+                    claim_id=task.claim_id, fencing_token=task.fencing_token,
+                )
+                if failed is not None:
+                    summary["blocked"] += 1
+                else:
+                    summary["stale_failure_refused"] = summary.get("stale_failure_refused", 0) + 1
         return summary
 
     def _execute_task_with_worker(self, task) -> Dict[str, Any]:
@@ -3875,6 +3927,13 @@ class AceDaemon:
                     self._save_state()
                     tasks_done = result.get("auto_result", {}).get("tasks_executed", 0)
                     total_tasks_executed += tasks_done
+                    if tasks_done == 0:
+                        # No second scheduler or writer; run after the existing
+                        # work cycle, only with an explicitly opted-in gate.
+                        cold_compile = self._refresh_knowledge_index_if_idle(dry_run=dry_run)
+                        self.state.setdefault("cycle_progress", {})["knowledge_idle_compile"] = cold_compile
+                        if cold_compile.get("status") in {"COMPILED", "COMPILED_WITH_UNRESOLVED_FANOUT", "COLD_COMPILE_FAILED"}:
+                            self._save_state()
                     print(f"本轮执行任务: {tasks_done} | 累计: {total_tasks_executed}")
                     if self._backup_due():
                         stage_started = self._start_cycle_stage("backup")
@@ -4054,16 +4113,36 @@ class AceDaemon:
         writes elsewhere leaves nothing behind and cannot influence the next
         attempt.
         """
+        import posixpath
         import shutil
         import tempfile
 
-        from core.delivery_execution import resolve_delivery_path
+        from pathlib import PureWindowsPath
+
+        from core.delivery_execution import resolve_delivery_path, worker_verdict
 
         repo = Path(self.base_dir)
-        required_path = str(kwargs.get("required_path", "") or "")
+        required_path = str(kwargs.get("required_path", "") or "").replace("\\", "/")
         target = resolve_delivery_path(repo, required_path) if required_path else None
-        if target is None:
-            return {"success": False, "error": "delivery_path_escapes_workspace"}
+        relative = posixpath.normpath(required_path)
+        reserved = {"agents.md", "opencode.json"}
+
+        def refused(reason, report=None, **placement):
+            # The record belongs to the real placement caller, not to the
+            # model. Refusals must never be turned into deliveries by the
+            # presence of a staged file.
+            return {**(report or {}), "success": False, "error": reason,
+                    "delivery_staging": {"artifact_placed": False,
+                        "required_path": required_path, "reason": reason, **placement}}
+
+        if target is None or Path(required_path).is_absolute() or PureWindowsPath(required_path).drive:
+            return refused("delivery_path_escapes_workspace")
+        if relative.casefold() in reserved or target.relative_to(repo.resolve()).as_posix().casefold() in reserved:
+            return refused("delivery_target_reserved_for_staging")
+        # Reject aliases to another existing target, rather than granting a
+        # worker a larger scope via a symlink inside the repository.
+        if target != repo.resolve() / relative:
+            return refused("delivery_artifact_scope_denied")
 
         staging = Path(tempfile.mkdtemp(prefix="ace_delivery_stage_"))
         try:
@@ -4108,15 +4187,24 @@ class AceDaemon:
                 expected_result=required_path,
                 verification_method="file_exists_nonempty",
             )
+            # A refused/failed attempt may still have left a file (or merely
+            # encountered a host-created input). It has no copy-back authority.
+            if not worker_verdict(receipt)["ok"]:
+                return refused(receipt.get("error") or "delivery_worker_not_accepted", receipt,
+                               staged_workspace=str(staging))
             produced = resolve_delivery_path(staging, required_path)
-            if produced is None or not produced.is_file():
-                receipt["delivery_staging"] = {
-                    "staged_workspace": str(staging),
-                    "artifact_placed": False,
-                    "required_path": required_path,
-                }
-                return receipt
+            if produced is None or produced != staging.resolve() / relative:
+                return refused("delivery_artifact_scope_denied", receipt, staged_workspace=str(staging))
+            if not produced.is_file():
+                return refused("delivery_staged_artifact_missing", receipt, staged_workspace=str(staging))
+            # A long-running worker cannot enlarge the destination scope by
+            # changing a path during the call. This is a boundary recheck,
+            # not a claim of OS-level isolation or a full concurrency lock.
+            if resolve_delivery_path(repo, required_path) != target:
+                return refused("delivery_target_changed_during_execution", receipt, staged_workspace=str(staging))
             target.parent.mkdir(parents=True, exist_ok=True)
+            if resolve_delivery_path(repo, required_path) != target:
+                return refused("delivery_target_changed_during_execution", receipt, staged_workspace=str(staging))
             shutil.copy2(produced, target)
             receipt["delivery_staging"] = {
                 "staged_workspace": str(staging),
@@ -4229,6 +4317,53 @@ class AceDaemon:
         for item in contributions:
             if item not in self._knowledge_reuse_contributions:
                 self._knowledge_reuse_contributions.append(item)
+    def _refresh_knowledge_index_if_idle(self, *, dry_run: bool) -> Dict[str, Any]:
+        """Optional cold work within the existing daemon cycle and write lock."""
+        gate = getattr(self, "knowledge_reuse", None)
+        if dry_run or gate is None or not gate.enabled or gate.settings.get("idle_compile_enabled") is not True:
+            return {"status": "DISABLED"}
+        lock = self.workspace_write_lock
+        if not lock.token or lock._read_owner().get("token") != lock.token:
+            return {"status": "WRITE_LOCK_REQUIRED"}
+        if self.shutdown_event.is_set() or self.task_pool is None:
+            return {"status": "NOT_IDLE"}
+        expected = (self.base_dir / "09_KNOWLEDGE" / "join_index.v1.json").resolve()
+        if gate.index_path().resolve() != expected:
+            return {"status": "CUSTOM_INDEX_REQUIRES_OPERATOR"}
+        from core.knowledge_reuse import knowledge_source_revision
+        revision = knowledge_source_revision(expected.parent / "index.json")
+        if revision is None:
+            return {"status": "SOURCE_INDEX_MISSING"}
+        now = time.monotonic()
+        previous = getattr(self, "_knowledge_compile_attempt", None)
+        # One attempt per changed source may occur early, but only in the
+        # existing idle stage. Same-revision failures respect the cooldown;
+        # no new task, timer, or polling loop is introduced.
+        changed = revision != getattr(self, "_knowledge_compile_source_revision", None)
+        if previous is not None and now - previous < 1800 and not changed:
+            return {"status": "COOLDOWN"}
+        stats = self.task_pool.get_stats()
+        if any(type(stats.get(key)) is not int or stats[key] != 0
+               for key in ("executable", "in_flight")):
+            return {"status": "NOT_IDLE"}
+        self._knowledge_compile_attempt = now
+        self._knowledge_compile_source_revision = revision
+        try:
+            from ops.build_knowledge_join_index import rebuild_workspace
+            payload = rebuild_workspace(self.base_dir)
+            _, status = gate.load_index()  # warm the changed signature outside task work
+            from core.knowledge_reuse import HOT_CANDIDATE_LIMIT
+            overflow = sum(len(ids) > HOT_CANDIDATE_LIMIT for ids in payload["identity_postings"].values())
+            compiled_status = "COMPILED_WITH_UNRESOLVED_FANOUT" if overflow else "COMPILED"
+            return {"status": compiled_status if status == "OK" else status,
+                    "postings": len(payload["identity_postings"]),
+                    "source_revision_changed": changed,
+                    "overflow_buckets": overflow,
+                    "compacted_memberships": sum(payload["identity_compacted_counts"].values())}
+        except (OSError, ValueError, TypeError) as exc:
+            self._log_error("knowledge_idle_compile", str(exc))
+            return {"status": "COLD_COMPILE_FAILED", "reason": type(exc).__name__}
+
     def _run_knowledge_reuse_stage(self, task: Task, result: Dict[str, Any]) -> Dict[str, Any]:
         """Tell an in-flight task what the archive already knows — or find out
         that we cannot, without touching the task.
@@ -4250,13 +4385,20 @@ class AceDaemon:
             self._log_error("knowledge_reuse_plan", str(e), task_id)
             return {"status": "PLAN_FAILED", "task": task_id, "error": str(e)}
 
+        from core.knowledge_reuse import incomplete_archive_coverage
         attach: Dict[str, Any] = {"attached": 0, "reason": "DRY_RUN"}
         budget = int(gate.settings.get("budget_evidence_per_day") or 20)
-        if plan.get("selected") and self._knowledge_reuse_attached >= budget:
-            attach = {"attached": 0, "reason": "DAILY_BUDGET_EXHAUSTED"}
-        elif plan.get("selected") and gate.may_write(task_id):
+        remaining = max(0, budget - self._knowledge_reuse_attached)
+        effective_plan = plan
+        if len(plan.get("selected", [])) > remaining:
+            effective_plan = {**plan, "selected": plan["selected"][:remaining],
+                              "reason": "DAILY_EVIDENCE_BUDGET"}
+        coverage = incomplete_archive_coverage(effective_plan)
+        if (effective_plan.get("selected") or coverage) and gate.may_write(task_id):
             try:
-                attach = gate.attach(task, plan)
+                attach = gate.attach(task, effective_plan)
+                if effective_plan is not plan and not effective_plan["selected"] and not attach.get("reason"):
+                    attach["reason"] = "DAILY_BUDGET_EXHAUSTED"
             except Exception as e:
                 self._log_error("knowledge_reuse_attach", str(e), task_id)
                 attach = {"attached": 0, "reason": f"ATTACH_FAILED:{type(e).__name__}"}
@@ -4268,6 +4410,16 @@ class AceDaemon:
             "mode": plan.get("mode"),
             "enabled": plan.get("enabled"),
             "reason": plan.get("reason"),
+            "index_status": plan.get("index_status"),
+            "selection_mode": plan.get("selection_mode"),
+            "indexed_candidates": plan.get("indexed_candidates"),
+            "cold_compacted_memberships": plan.get("cold_compacted_memberships"),
+            "pointer_bytes": plan.get("pointer_bytes"),
+            "pointer_budget_bytes": plan.get("pointer_budget_bytes"),
+            "fusion_groups": plan.get("fusion_groups", []),
+            "archive_coverage": coverage,
+            "archive_coverage_persisted": bool(attach.get("archive_coverage")),
+            "elapsed_s": plan.get("elapsed_s"),
             "identity_keys": plan.get("identity_keys", {}),
             "selected": plan.get("selected", []),
             "expected_writes": plan.get("expected_writes", {}),
@@ -4332,21 +4484,41 @@ class AceDaemon:
         if not self.task_pool:
             return
         try:
-            from core.delivery_execution import DeliveryExecutor, declares_delivery
+            from core.delivery_execution import DeliveryExecutor, declares_delivery, verify_delivery
 
             executor = DeliveryExecutor(self.base_dir, worker_runner=self._delivery_worker_runner())
             # Only a worker-invoking check costs model time. Without a worker the
             # stage is a pure disk read, so there is nothing worth deferring.
-            budget = 1 if executor.has_worker else len(self.task_pool.list_tasks(status="review", limit=5))
+            budget = 1
+            worker_attempts = 0
             for task in self.task_pool.list_tasks(status="review", limit=5):
                 summary["review_seen"] += 1
                 if not declares_delivery(task):
                     continue
-                if summary["checked"] >= budget:
-                    summary["deferred"] += 1
-                    continue
-                outcome = executor.execute(task)
-                verification = outcome.get("verification") or {}
+                last_transition = next((row for row in reversed(task.audit_log)
+                                        if isinstance(row, dict) and row.get("event") == "transition"), {})
+                recovering = (last_transition.get("actor") == "delivery_recovery"
+                              and last_transition.get("to") == "review")
+                if recovering:
+                    # This has no worker cost and must not be deferred because
+                    # an ordinary delivery already used the worker budget.
+                    try:
+                        verification = verify_delivery(task, self.base_dir, max_bytes=256 * 1024)
+                    except (OSError, RuntimeError, ValueError):
+                        verification = {"satisfied": False, "reason": "delivery_recheck_unavailable"}
+                    outcome = {"status": "ALREADY_DELIVERED" if verification.get("satisfied") is True
+                               else "NO_WORKER_AVAILABLE", "verification": verification}
+                else:
+                    # Even after spending the one actual worker attempt, a
+                    # read-only verification can finish or refuse a task. Only
+                    # missing artifacts needing a worker are deferred.
+                    remaining = max(0, budget - worker_attempts) if executor.has_worker else 1
+                    outcome = executor.execute(task, max_attempts=remaining)
+                    if outcome["status"] == "ATTEMPT_BUDGET_EXHAUSTED":
+                        summary["deferred"] += 1
+                        continue
+                    worker_attempts += len(outcome.get("attempts", []))
+                    verification = outcome.get("verification") or {}
                 delivery = dict(task.outputs.get("delivery") or {})
                 delivery["execution"] = outcome
                 delivery["verification"] = verification
@@ -4362,8 +4534,9 @@ class AceDaemon:
                 # abort update_task and lose a verified delivery off the record.
                 try:
                     task.add_research_note(
-                        f"交付已验证: {verification.get('required_path')} "
-                        f"({verification.get('size_bytes')} bytes)",
+                        (f"交付已验证: {verification.get('required_path')} ({verification.get('size_bytes')} bytes)"
+                         if verification.get("satisfied") is True
+                         else f"交付未验证: {verification.get('reason')}; {outcome.get('status')}"),
                         researcher="delivery_executor",
                     )
                 except Exception as exc:

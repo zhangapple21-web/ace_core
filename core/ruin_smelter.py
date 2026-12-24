@@ -133,12 +133,13 @@ def memory_envelope_compat(old_entry: Dict[str, Any]) -> Dict[str, Any]:
     out.setdefault("unknown", "UNKNOWN")
     out.setdefault("authority", "observation")
     out.setdefault("scope", "task-local")
-    out.setdefault("retention_days", 30)
+    # No TTL was recorded: absence is not permission to invent an expiry.
+    out.setdefault("retention_days", None)
     out.setdefault("counterevidence", "")
     # 治理/失败复盘/权限证据永不过期删除，只可标记过期不再参与常规检索
     tags = [str(t).lower() for t in (out.get("tags", []) or [])]
     is_audit = any(k in " ".join(tags) for k in ("govern", "guardian", "lesson", "audit", "权限", "复盘"))
-    out["audit_preserve"] = bool(is_audit)
+    out["audit_preserve"] = bool(out.get("audit_preserve") is True or is_audit)
     return out
 
 
@@ -146,8 +147,10 @@ def should_retrieve(entry: Dict[str, Any], now_iso: str = "") -> bool:
     """短保留临时错误到期不再参与常规检索；审计证据保留可查."""
     try:
         created = str(entry.get("created_at", "") or entry.get("at", ""))
-        ret = int(entry.get("retention_days", 30))
-        if not created:
+        ret = entry.get("retention_days")
+        # Unspecified or malformed lifetime is not a temporary rule.
+        # This is retrieval only, never history deletion or rule demotion.
+        if type(ret) is not int or ret < 0 or not created:
             return True
         from datetime import datetime as _dt
         c = _dt.fromisoformat(created.replace("Z", "+00:00"))

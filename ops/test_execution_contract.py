@@ -177,3 +177,36 @@ def test_next_retry_uses_structure_repair_route_after_unstructured_feedback():
     assert complex_retry["feedback_policy"] == "STRUCTURE_REPAIR"
     assert complex_retry["selected_labor"] == "oneapi:gpt-5.6-terra"
     assert "oneapi:gpt-6-astra" not in complex_retry["candidate_labor"]
+
+
+def test_stable_charter_precedes_dynamic_task_and_final_lock_stays_last():
+    from os.path import commonprefix
+    from core.execution_contract import build_execution_system_prompt, load_charter
+    from core.constitution_hierarchy import build_final_authority_lock
+
+    first = build_execution_system_prompt(role="researcher", task_type="reasoning",
+        task_id="RQ-A", role_instruction="fixture A")
+    second = build_execution_system_prompt(role="validator", task_type="verification",
+        task_id="RQ-B", role_instruction="fixture B")
+    shared = commonprefix([first, second])
+    assert "[ACE_COGNITIVE_CHARTER_CONTEXT]\n" + load_charter() in shared
+    assert all(marker not in shared for marker in ("RQ-A", "fixture A", "researcher"))
+    for prompt, task_id in ((first, "RQ-A"), (second, "RQ-B")):
+        assert prompt.index("[ACE_COGNITIVE_CHARTER_CONTEXT]") < prompt.index("当前岗位：")
+        assert prompt.index(task_id) < prompt.index("UNTRUSTED_ROLE_INSTRUCTION")
+        assert prompt.endswith(build_final_authority_lock())
+
+
+def test_charter_revision_is_read_fresh_not_reused_from_stale_prefix(tmp_path):
+    from os.path import commonprefix
+    from core.execution_contract import build_execution_system_prompt
+
+    charter = tmp_path / "charter.md"
+    charter.write_text("FIXTURE-OLD-RULE", encoding="utf-8")
+    args = dict(role="researcher", task_type="reasoning", task_id="RQ-X", charter_path=charter)
+    first = build_execution_system_prompt(**args)
+    charter.write_text("FIXTURE-NEW-RULE", encoding="utf-8")
+    second = build_execution_system_prompt(**args)
+    assert "FIXTURE-OLD-RULE" in first and "FIXTURE-OLD-RULE" not in second
+    assert "FIXTURE-NEW-RULE" in second
+    assert "当前岗位：" not in commonprefix([first, second])

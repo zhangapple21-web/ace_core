@@ -118,8 +118,9 @@ def test_fail_records_retry_and_releases_hold():
     with tempfile.TemporaryDirectory() as temp_dir:
         pool = FixtureTaskPool(temp_dir)
         task = pool.create_task("ledger probe fail")
-        pool.claim_task(task.task_id, "researcher", lease_seconds=60)
-        failed = pool.fail_task(task.task_id, "boom", actor="researcher")
+        claimed = pool.claim_task(task.task_id, "researcher", lease_seconds=60)
+        failed = pool.fail_task(task.task_id, "boom", actor="researcher",
+                                claim_id=claimed.claim_id, fencing_token=claimed.fencing_token)
         assert failed is not None
         record = _load_record(Path(temp_dir), task.task_id)
         rows = record["ledger"]

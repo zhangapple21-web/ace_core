@@ -62,7 +62,7 @@ def test_autonomy_binds_a_contextual_packet_and_persists_its_missing_learning_ne
     assert distillation["contextual_state"]["learning_needs"] == packet["learning_needs"]
 
 
-def test_later_free_zone_turn_compares_its_identity_against_prior_context_with_source_lineage(tmp_path):
+def test_later_unrelated_free_zone_turn_attests_invariants_without_comparing_scenes(tmp_path):
     root = tmp_path / "sandbox"
     _constitution(root)
     autonomy = FreeZoneAutonomy(root, selection_seed_factory=iter([101, 202]).__next__)
@@ -72,7 +72,10 @@ def test_later_free_zone_turn_compares_its_identity_against_prior_context_with_s
     record = json.loads((root / "experiments" / f"{second['execution']['experiment_id']}.json").read_text(encoding="utf-8"))
 
     drift = record["metadata"]["identity_drift"]
-    assert drift["status"] == "ALLOWED_VARIANT"
+    assert drift["status"] == "INITIAL_IDENTITY_ATTESTED"
+    assert drift["comparison_status"] == "NO_COMPARABLE_BASELINE"
+    assert drift["baseline_experiment_id"] is None
+    assert drift["invariant_violations"] == []
     assert drift["identity_id"] == "ACE_FREE_ZONE_CONTEXTUAL_RESEARCH"
     assert drift["evidence_refs"]
 

@@ -29,6 +29,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 import time
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
@@ -38,6 +39,14 @@ from core.delivery_execution import verify_delivery
 from core.delivery_execution import PROTOCOL as DELIVERY_PROTOCOL
 
 INDEX_PROTOCOL = "ace.knowledge.join.v1"
+POSTINGS_PROTOCOL = "ace.knowledge.identity-postings.v1"
+HOT_CANDIDATE_LIMIT = 8
+HOT_RECORDS_PER_TASK = 8
+HOT_RECORD_BYTES = 65536
+HOT_DELIVERY_BYTES = 262144
+HOT_POINTER_BYTES = 800
+PUBLIC_RESEARCH_CONTEXT_BYTES = 800
+_ARCHIVED_TASK_ID = re.compile(r"RQ-[A-Za-z0-9_.-]{1,96}\Z")
 JOIN_SOURCE_PREFIX = "knowledge_join:"
 
 MODE_ORDER = ("dry-run", "canary", "full")
@@ -49,6 +58,9 @@ DEFAULTS: Dict[str, Any] = {
     "budget_evidence_per_day": 20,
     "stage_timeout_s": 120,
     "index_max_age_days": 7,
+    "allow_legacy_archive_scan": False,
+    "idle_compile_enabled": False,
+    "public_research_context_enabled": False,
     "canary_task": None,
     "canary_success_receipt": None,
     "index_path": "09_KNOWLEDGE/join_index.v1.json",
@@ -60,6 +72,18 @@ IDENTITY_KEY_LABELS = ("file", "obs", "intent", "adm", "exp")
 
 def _text(value: Any) -> str:
     return "" if value is None else str(value)
+
+
+def knowledge_source_revision(path: Path) -> Optional[List[int]]:
+    """Cheap portable discovery revision; not evidence integrity or authority."""
+    from stat import S_ISREG
+    try:
+        info = path.stat()
+    except OSError:
+        return None
+    if not S_ISREG(info.st_mode):
+        return None
+    return [info.st_size, info.st_mtime_ns]
 
 
 def identity_keys(task: Any) -> Dict[str, str]:
@@ -118,6 +142,133 @@ def join_key(matched: List[str], keys: Dict[str, str]) -> str:
     return f"{label}:{digest}"
 
 
+def identity_posting_key(label: str, value: str) -> str:
+    """Local exact address, not a semantic match or public anonymization."""
+    return hashlib.sha256(json.dumps([label, value], ensure_ascii=False,
+                                     separators=(",", ":")).encode("utf-8")).hexdigest()
+
+
+def compile_identity_postings(archived: Any, *, lesson_digests: Optional[Dict[str, str]] = None,
+                              compacted: Optional[Dict[str, int]] = None,
+                              representatives: Optional[Dict[str, str]] = None) -> Dict[str, List[str]]:
+    """Cold derivation; collapse only exact independently verified lesson digests.
+
+    All archived records remain authoritative and untouched. Representatives
+    of collapsed groups must be revalidated on the hot path; a changed
+    representative requests a new cold build rather than hiding the group.
+    """
+    postings: Dict[str, set] = {}
+    lessons = lesson_digests or {}
+    seen: Dict[Tuple[str, str], str] = {}
+    # Deterministic newest representative, preserving former exact-dedup rule.
+    ordered = sorted(archived, key=lambda task: (_text(getattr(task, "created_at", "")),
+                     _text(getattr(task, "task_id", ""))), reverse=True)
+    for task in ordered:
+        tid = getattr(task, "task_id", None)
+        if (not isinstance(tid, str) or not _ARCHIVED_TASK_ID.fullmatch(tid)
+                or getattr(task, "status", None) != "archived"
+                or _text(getattr(task, "data_class", "PRIVATE")).strip().upper()
+                not in {"PUBLIC", "CAPABILITY", "STRUCTURE"}):
+            continue
+        keys = set(identity_keys(task).items())
+        for tag in getattr(task, "tags", None) or []:
+            tag = _text(tag)
+            for label, prefix in (("obs", "from_obs:"), ("intent", "intent:")):
+                if tag.startswith(prefix) and tag[len(prefix):]:
+                    keys.add((label, tag[len(prefix):]))
+        for label, value in keys:
+            key = identity_posting_key(label, value)
+            digest = lessons.get(tid)
+            if digest and (key, digest) in seen:
+                if compacted is not None:
+                    compacted[key] = compacted.get(key, 0) + 1
+                if representatives is not None:
+                    representatives[seen[(key, digest)]] = digest
+                continue
+            if digest:
+                seen[(key, digest)] = tid
+            postings.setdefault(key, set()).add(tid)
+    return {key: sorted(ids) for key, ids in postings.items()}
+
+
+def compile_verified_lesson_digests(archived: Any, index: Dict[str, Any],
+                                    workspace: Path) -> Dict[str, str]:
+    """Cold-only qualification of modern compact records, with original lineage."""
+    found = {}
+    for task in archived:
+        tid = _text(getattr(task, "task_id", ""))
+        keys = identity_keys(task)
+        outputs = getattr(task, "outputs", None) or {}
+        if (not keys or tid not in (index.get("by_task") or {})
+                or (isinstance(outputs, dict) and outputs.get("terminal_non_convergent"))
+                or KnowledgeReuseGate.group_of(task)):
+            continue
+        entry = candidate_evidence(task, list(keys), keys, index, workspace)
+        if entry and entry.get("lesson_sha256"):
+            found[tid] = entry["lesson_sha256"]
+    return found
+
+
+def lookup_identity_postings(index: Dict[str, Any], keys: Dict[str, str]) -> Tuple[List[str], str]:
+    """Warm, bounded exact lookup. Check size before iterating any hot bucket.
+
+    Oversized topics require cold distillation, not silent truncation: a
+    missing opposing lesson cannot be treated as a resolved conflict.
+    """
+    if index.get("identity_postings_protocol") != POSTINGS_PROTOCOL:
+        return [], "COMPILED_INDEX_REQUIRED"
+    postings = index.get("identity_postings")
+    if not isinstance(postings, dict):
+        return [], "COMPILED_INDEX_INVALID"
+    ids: set[str] = set()
+    for label, value in keys.items():
+        bucket = postings.get(identity_posting_key(label, value), [])
+        if not isinstance(bucket, list):
+            return [], "COMPILED_INDEX_INVALID"
+        if len(bucket) > HOT_CANDIDATE_LIMIT:
+            return [], "COLD_FUSION_REQUIRED"
+        if any(not isinstance(tid, str) or not _ARCHIVED_TASK_ID.fullmatch(tid) for tid in bucket):
+            return [], "COMPILED_INDEX_INVALID"
+        if len(set(bucket)) != len(bucket):
+            return [], "COMPILED_INDEX_INVALID"
+        ids.update(bucket)
+        if len(ids) > HOT_CANDIDATE_LIMIT:
+            return [], "COLD_FUSION_REQUIRED"
+    return sorted(ids), "OK"
+
+
+ARCHIVE_COVERAGE_SCHEMA = "ace.knowledge.archive-coverage.v1"
+_ARCHIVE_INCOMPLETE_REASONS = {
+    "OVER_EVIDENCE_BUDGET", "DAILY_EVIDENCE_BUDGET", "COLD_FUSION_REQUIRED",
+    "COLD_REBUILD_REQUIRED", "COMPILED_INDEX_REQUIRED", "COMPILED_INDEX_INVALID",
+    "STAGE_TIMEOUT",
+}
+
+
+def incomplete_archive_coverage(plan: Dict[str, Any]) -> Optional[Dict[str, str]]:
+    """Record a known gap, never assert archive completeness or authorize action."""
+    reason = plan.get("reason")
+    if not isinstance(reason, str) or reason not in _ARCHIVE_INCOMPLETE_REASONS:
+        reason = "OVER_EVIDENCE_BUDGET" if any(
+            row.get("reason") == "OVER_EVIDENCE_BUDGET"
+            for row in plan.get("skipped", []) if isinstance(row, dict)
+        ) else None
+    if reason is None:
+        return None
+    return {"schema": ARCHIVE_COVERAGE_SCHEMA, "status": "INCOMPLETE", "reason": reason}
+
+
+def task_archive_coverage(task: Any) -> Optional[Dict[str, str]]:
+    outputs = getattr(task, "outputs", None)
+    marker = outputs.get("knowledge_reuse_coverage") if isinstance(outputs, dict) else None
+    if (isinstance(marker, dict) and marker.get("schema") == ARCHIVE_COVERAGE_SCHEMA
+            and marker.get("status") == "INCOMPLETE"
+            and isinstance(marker.get("reason"), str)
+            and marker["reason"] in _ARCHIVE_INCOMPLETE_REASONS):
+        return {"schema": ARCHIVE_COVERAGE_SCHEMA, "status": "INCOMPLETE", "reason": marker["reason"]}
+    return None
+
+
 class KnowledgeReuseGate:
     """Decides whether a task may be told about archived knowledge.
 
@@ -153,6 +304,16 @@ class KnowledgeReuseGate:
         if not nominated or task_id != nominated or self.mode != "canary":
             return False
         if not isinstance(report, dict) or report.get("verdict") != "BENEFIT_PROVEN":
+            return False
+        # Citation receipts cannot promote a canary whose archive coverage
+        # is explicitly incomplete. Check the current authoritative task too.
+        if nominated in (report.get("archive_coverage_incomplete_tasks") or []):
+            return False
+        try:
+            current = self.task_pool.load_task(nominated)
+        except (OSError, ValueError, TypeError):
+            return False
+        if current is None or task_archive_coverage(current):
             return False
         changed = report.get("changed")
         contributions = changed.get("artifact_contributions") if isinstance(changed, dict) else None
@@ -208,19 +369,20 @@ class KnowledgeReuseGate:
         if (self._index_cache is not None
                 and self._index_cache.get("_path") == str(path)
                 and self._index_cache_signature == signature):
-            return self._index_cache, "OK"
-        try:
-            index = json.loads(path.read_text(encoding="utf-8"))
-        except (OSError, ValueError) as exc:
-            return None, f"INDEX_UNREADABLE:{type(exc).__name__}"
-        if index.get("protocol") != INDEX_PROTOCOL:
+            index = self._index_cache
+        else:
+            try:
+                index = json.loads(path.read_text(encoding="utf-8"))
+            except (OSError, ValueError) as exc:
+                return None, f"INDEX_UNREADABLE:{type(exc).__name__}"
+        if not isinstance(index, dict) or index.get("protocol") != INDEX_PROTOCOL:
             return None, "INDEX_PROTOCOL_MISMATCH"
         max_age_days = float(self.settings.get("index_max_age_days") or 7)
         try:
             from datetime import datetime
 
             built = datetime.fromisoformat(_text(index.get("built_at")))
-            age_days = (datetime.now() - built).total_seconds() / 86400.0
+            age_days = (datetime.now(built.tzinfo) - built).total_seconds() / 86400.0
         except (TypeError, ValueError):
             return None, "INDEX_BUILT_AT_INVALID"
         if age_days > max_age_days:
@@ -232,12 +394,9 @@ class KnowledgeReuseGate:
 
     # ── archive view ──────────────────────────────────────
     def archived(self) -> List[Any]:
-        tasks = self.task_pool.list_tasks(status="archived", limit=10000)
-        signature = (len(tasks), time.time())
-        if self._archive_cache is not None and self._archive_cache[0][0] == signature[0]:
-            return self._archive_cache[1]
-        self._archive_cache = (signature, tasks)
-        return tasks
+        # Legacy offline comparison only. Equal row count is NOT a revision:
+        # after a task replacement or edit, return current records.
+        return self.task_pool.list_tasks(status="archived", limit=10000)
 
     @staticmethod
     def group_of(task: Any) -> Optional[str]:
@@ -257,13 +416,13 @@ class KnowledgeReuseGate:
     def plan(self, task: Any, evidence_budget: Optional[int] = None) -> Dict[str, Any]:
         """Compute what would be attached. Pure: never writes."""
         started = time.perf_counter()
-        index, status = self.load_index()
         report: Dict[str, Any] = {
             "task": getattr(task, "task_id", None),
             "mode": self.mode,
             "enabled": self.enabled,
             "would_write": False,
-            "index_status": status,
+            "write_action": None,  # plan itself is read-only; attach is separate
+            "index_status": "NOT_READ",
             "selected": [],
             "skipped": [],
             "expected_writes": {"evidence": 0, "reference_counts": 0},
@@ -279,9 +438,27 @@ class KnowledgeReuseGate:
             report["reason"] = "EXPERIENCE_DATA_BOUNDARY_REFUSED"
             report["skipped_status"] = "EXPERIENCE_DATA_BOUNDARY_REFUSED"
             return report
+        index, status = self.load_index()
+        report["index_status"] = status
         if index is None:
             report["reason"] = status
             return report
+
+        # A newly deposited lesson can be absent from otherwise valid warm
+        # postings. Do not infer completeness from a stale discovery snapshot.
+        # The foreground performs exactly one stat, not a source/index walk.
+        if ("source_knowledge_revision" in index
+                or index.get("source") == "ops/build_knowledge_join_index.py"):
+            expected_revision = index.get("source_knowledge_revision")
+            actual_revision = knowledge_source_revision(self.base_dir / "09_KNOWLEDGE" / "index.json")
+            if ("source_knowledge_revision" not in index or expected_revision != actual_revision
+                    or (expected_revision is not None and
+                        (not isinstance(expected_revision, list) or len(expected_revision) != 2
+                         or any(type(value) is not int for value in expected_revision)))):
+                report["reason"] = "COLD_REBUILD_REQUIRED"
+                report["skipped"].append({"reason": "SOURCE_KNOWLEDGE_REVISION_CHANGED"})
+                report["archive_coverage"] = incomplete_archive_coverage(report)
+                return report
 
         limit = int(evidence_budget if evidence_budget is not None
                     else self.settings.get("budget_evidence_per_task") or 3)
@@ -292,7 +469,47 @@ class KnowledgeReuseGate:
             report["skipped_status"] = "NO_IDENTITY_KEY"
             return report
 
-        archive = self.archived()
+        ids, posting_status = lookup_identity_postings(index, subject_keys)
+        cold_rebuild = False
+        representatives = index.get("identity_compacted_representatives", {})
+        compaction = index.get("identity_compacted_counts", {})
+        if not isinstance(representatives, dict) or not isinstance(compaction, dict):
+            report["reason"] = "COMPILED_INDEX_INVALID"
+            return report
+        if posting_status == "OK":
+            report["selection_mode"] = "COMPILED_POSTINGS"
+            report["indexed_candidates"] = len(ids)
+            report["cold_compacted_memberships"] = sum(
+                value for label, key in subject_keys.items()
+                if type(value := compaction.get(identity_posting_key(label, key), 0)) is int
+                and value > 0)
+            archive = []
+            # No list_tasks call, no whole-archive scan and no model call.
+            # Re-read only the bounded candidates; the cold postings are
+            # discovery hints, not current identity/permission evidence.
+            for tid in ids:
+                try:
+                    candidate = self.task_pool.load_task(tid)
+                except (OSError, ValueError, TypeError):
+                    candidate = None
+                if (candidate is None or getattr(candidate, "task_id", None) != tid
+                        or getattr(candidate, "status", None) != "archived"
+                        or not match_keys(subject_keys, candidate)):
+                    report["skipped"].append({"task": tid, "reason": "POSTING_NO_LONGER_MATCHES"})
+                    cold_rebuild = cold_rebuild or tid in representatives
+                    continue
+                archive.append(candidate)
+        elif (posting_status == "COMPILED_INDEX_REQUIRED"
+                and "identity_postings_protocol" not in index
+                and "identity_postings" not in index
+                and self.settings.get("allow_legacy_archive_scan") is True
+                and self.mode == "dry-run"):
+            report["selection_mode"] = "LEGACY_OFFLINE_SCAN"
+            archive = self.archived()
+        else:
+            report["reason"] = posting_status
+            report["archive_coverage"] = incomplete_archive_coverage(report)
+            return report
         by_id = {t.task_id: t for t in archive}
         referenced = set(getattr(task, "references", None) or [])
         existing_sources = {
@@ -300,6 +517,21 @@ class KnowledgeReuseGate:
             if isinstance(e, dict)
         }
 
+        # Older attachments used one source token per identity. Do not
+        # attach a second reference for that same archived artifact merely
+        # because a modern result-bound lesson has a more precise token.
+        existing_archive_sources = {
+            _text(e.get("source")) for e in (getattr(task, "evidence", None) or [])
+            if isinstance(e, dict) and e.get("kind") == "archived_knowledge"
+            and _text(e.get("source")).startswith(JOIN_SOURCE_PREFIX)
+        }
+        remaining_evidence = max(0, limit - len(existing_archive_sources))
+        report["remaining_evidence_budget"] = remaining_evidence
+        existing_artifacts = {
+            (_text(e.get("archived_task")), _text(e.get("artifact")))
+            for e in (getattr(task, "evidence", None) or [])
+            if isinstance(e, dict) and e.get("kind") == "archived_knowledge"
+        }
         candidates: Dict[str, List[str]] = {}
         for candidate in archive:
             matched = match_keys(subject_keys, candidate)
@@ -314,6 +546,7 @@ class KnowledgeReuseGate:
             candidate = by_id[tid]
             if getattr(candidate, "references", None) and self.group_of(candidate):
                 collapsed += 1
+                cold_rebuild = cold_rebuild or tid in representatives
                 continue
             kept[tid] = matched
         if collapsed:
@@ -327,12 +560,14 @@ class KnowledgeReuseGate:
 
         selected: List[Dict[str, Any]] = []
         chosen_sources: set = set()
+        fusion_groups: Dict[str, set] = {}
         for tid in sorted(kept, key=newest_first, reverse=True):
             candidate = by_id[tid]
             matched = kept[tid]
             entry = candidate_evidence(candidate, matched, subject_keys, index,
                                        workspace=self.base_dir)
             if entry is None:
+                cold_rebuild = cold_rebuild or tid in representatives
                 report["skipped"].append({
                     "task": tid, "via": matched,
                     "reason": _candidate_failure_reason(
@@ -340,18 +575,27 @@ class KnowledgeReuseGate:
                     ),
                 })
                 continue
+            if tid in representatives and entry.get("lesson_sha256") != representatives[tid]:
+                cold_rebuild = True
+                report["skipped"].append({"task": tid, "reason": "COMPACTED_LESSON_CHANGED"})
+                continue
+            candidate_outputs = getattr(candidate, "outputs", None) or {}
+            if (entry.get("lesson_sha256") and isinstance(candidate_outputs, dict)
+                    and not candidate_outputs.get("terminal_non_convergent")):
+                fusion_groups.setdefault(entry["identity_key"], set()).add(entry["source"])
             if tid in referenced:
                 report["skipped"].append({"task": tid, "via": matched,
                                           "reason": "ALREADY_REFERENCED"})
                 continue
-            if entry["source"] in existing_sources:
+            if (entry["source"] in existing_sources
+                    or (entry["archived_task"], entry["artifact"]) in existing_artifacts):
                 report["skipped"].append({"task": tid, "via": matched,
                                           "reason": "ALREADY_ATTACHED"})
                 continue
             if entry["source"] in chosen_sources:
-                # Two archived tasks can answer to one identity key. They are
-                # one piece of prior art, not two, and the report must not
-                # inflate its citation count with the echo.
+                # Legacy identity-only candidates still collapse. Modern
+                # result-bound lessons collapse only on exact content digest,
+                # not on the shared intent alone.
                 report["skipped"].append({"task": tid, "via": matched,
                                           "reason": "SAME_IDENTITY_AS_SELECTED"})
                 continue
@@ -360,7 +604,7 @@ class KnowledgeReuseGate:
                 report["skipped"].append({"task": tid, "via": matched,
                                           "reason": "TERMINAL_NON_CONVERGENT"})
                 continue
-            if len(selected) < limit:
+            if len(selected) < remaining_evidence:
                 selected.append(entry)
                 chosen_sources.add(entry["source"])
             else:
@@ -368,11 +612,35 @@ class KnowledgeReuseGate:
                                           "reason": "OVER_EVIDENCE_BUDGET"})
 
         report["selected"] = selected
+        report["fusion_groups"] = [
+            {"identity_key": identity, "distinct_lessons": len(sources),
+             "selected_sources": sorted(sources & chosen_sources),
+             "decision": "REVIEW_IN_CURRENT_CONTEXT"}
+            for identity, sources in sorted(fusion_groups.items()) if len(sources) > 1
+        ]
         report["expected_writes"] = {
             "evidence": len(selected),
             "reference_counts": len({e["archived_task"] for e in selected}),
         }
         report["would_write"] = self.may_write(_text(getattr(task, "task_id", "")))
+        # Bound the optional portable pointer payload in UTF-8 bytes. It is
+        # not the full WorkerCapsule and not a model-specific token count.
+        pointer_payload = [{key: entry[key] for key in ("source", "archived_task", "artifact")}
+                           for entry in selected]
+        report["pointer_bytes"] = len(json.dumps(pointer_payload, ensure_ascii=False,
+                                                    separators=(",", ":")).encode("utf-8"))
+        report["pointer_budget_bytes"] = HOT_POINTER_BYTES
+        if report["pointer_bytes"] > HOT_POINTER_BYTES:
+            report["skipped"].append({"reason": "COLD_POINTER_BUDGET"})
+        if cold_rebuild or any(row.get("reason") in {"COLD_RECORD_FANOUT", "COLD_RECORD_TOO_LARGE",
+                                     "COLD_DELIVERY_TOO_LARGE", "COLD_POINTER_BUDGET", "COMPILED_INDEX_INVALID"}
+               for row in report["skipped"]):
+            report["reason"] = "COLD_REBUILD_REQUIRED" if cold_rebuild else "COLD_FUSION_REQUIRED"
+            report["selected"] = []
+            report["expected_writes"] = {"evidence": 0, "reference_counts": 0}
+            report["would_write"] = False
+            for group in report["fusion_groups"]:
+                group["selected_sources"] = []
         elapsed = time.perf_counter() - started
         report["elapsed_s"] = round(elapsed, 3)
         timeout = float(self.settings.get("stage_timeout_s") or 120)
@@ -381,9 +649,86 @@ class KnowledgeReuseGate:
         if elapsed > timeout:
             report["reason"] = "STAGE_TIMEOUT"
             report["selected"] = []
+            for group in report.get("fusion_groups", []):
+                group["selected_sources"] = []
             report["expected_writes"] = {"evidence": 0, "reference_counts": 0}
             report["would_write"] = False
+        report["archive_coverage"] = incomplete_archive_coverage(report)
         return report
+
+    def public_research_context(self, task: Any) -> Dict[str, Any]:
+        """Project a bounded current PUBLIC lesson into the existing model turn.
+
+        This is not a new retrieval owner, evidence grade, external authorization
+        or write. The separately opted-in canary may use only the already held,
+        currently valid, explicitly public result-bound references.
+        """
+        from core.mirror_constitution import validate_data_boundary
+
+        def refuse(reason: str):
+            return {"status": "HOLD", "reason": reason, "guidance": [], "sources": [], "write_action": None}
+
+        if (self.settings.get("public_research_context_enabled") is not True
+                or not self.may_write(_text(getattr(task, "task_id", "")))):
+            return {"status": "DISABLED", "guidance": [], "sources": [], "write_action": None}
+
+        def public_declared(record):
+            outputs = getattr(record, "outputs", None)
+            provenance = outputs.get("data_class_provenance") if isinstance(outputs, dict) else None
+            return getattr(record, "data_class", None) == "PUBLIC" and provenance == {
+                "data_class": "PUBLIC", "source": "declared"}
+
+        if not public_declared(task):
+            return refuse("MODEL_CONTEXT_NOT_EXPLICIT_PUBLIC")
+        pointers = [row for row in (getattr(task, "evidence", None) or [])
+                    if isinstance(row, dict) and row.get("kind") == "archived_knowledge"]
+        if not pointers:
+            return {"status": "NO_HELD_REFERENCE", "guidance": [], "sources": [], "write_action": None}
+        if len(pointers) > 3 or task_archive_coverage(task):
+            return refuse("ARCHIVE_COVERAGE_INCOMPLETE")
+        index, status = self.load_index()
+        revision = knowledge_source_revision(self.base_dir / "09_KNOWLEDGE" / "index.json")
+        if index is None or revision is None or index.get("source_knowledge_revision") != revision:
+            return refuse("COLD_REBUILD_REQUIRED")
+        keys = identity_keys(task)
+        ids, posting_status = lookup_identity_postings(index, keys)
+        if posting_status != "OK":
+            return refuse("COLD_REBUILD_REQUIRED")
+        guidance = []
+        for pointer in pointers:
+            tid = pointer.get("archived_task")
+            if (not isinstance(tid, str) or not _ARCHIVED_TASK_ID.fullmatch(tid)
+                    or tid not in ids or pointer.get("read_only") is not True
+                    or not isinstance(pointer.get("lesson_sha256"), str)):
+                return refuse("HELD_REFERENCE_NOT_CURRENT")
+            try:
+                source = self.task_pool.load_task(tid)
+                if (not public_declared(source) or getattr(source, "status", None) != "archived"
+                        or getattr(source, "task_id", None) != tid
+                        or source.outputs.get("terminal_non_convergent")):
+                    return refuse("SOURCE_NOT_CURRENT_PUBLIC")
+                matched = match_keys(keys, source)
+                if not matched:
+                    return refuse("HELD_REFERENCE_NOT_CURRENT")
+                current = candidate_evidence(source, matched, keys, index, workspace=self.base_dir)
+                fields = ("source", "archived_task", "artifact", "identity_key", "lesson_sha256")
+                if not current or any(current.get(key) != pointer.get(key) for key in fields):
+                    return refuse("HELD_REFERENCE_NOT_CURRENT")
+                payload, reason = _read_experience(source, current["artifact"], self.base_dir)
+                if reason is not None or _bound_lesson_digest(payload) != current["lesson_sha256"]:
+                    return refuse("HELD_REFERENCE_NOT_CURRENT")
+                row = {"source": current["source"], "prior_verified_guidance": payload["conclusion"]}
+                if not validate_data_boundary({"data_class": "PUBLIC"}, target="MODEL_CONTEXT", payload=row)["valid"]:
+                    return refuse("MODEL_CONTEXT_BOUNDARY_REFUSED")
+                guidance.append(row)
+            except (OSError, ValueError, TypeError, KeyError, RuntimeError):
+                return refuse("HELD_REFERENCE_UNREADABLE")
+        encoded = json.dumps(guidance, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+        if len(encoded) > PUBLIC_RESEARCH_CONTEXT_BYTES or len({row["source"] for row in guidance}) != len(guidance):
+            return refuse("RESEARCH_CONTEXT_BUDGET_OR_DUPLICATE")
+        return {"status": "PREPARED_ADVISORY", "guidance": guidance, "write_action": None,
+                "sources": [row["source"] for row in guidance], "bytes": len(encoded),
+                "context_sha256": hashlib.sha256(encoded).hexdigest()}
 
     # ── the only write, gated ─────────────────────────────
     def attach(self, task: Any, plan: Dict[str, Any]) -> Dict[str, Any]:
@@ -392,12 +737,20 @@ class KnowledgeReuseGate:
         if not self.may_write(task_id):
             return {"attached": 0, "reason": "WRITE_NOT_PERMITTED", "mode": self.mode}
         entries = plan.get("selected") or []
-        if not entries:
+        coverage = incomplete_archive_coverage(plan)
+        if not entries and coverage is None:
             return {"attached": 0, "reason": "NOTHING_SELECTED", "mode": self.mode}
-        evidence = getattr(task, "evidence", None)
-        if evidence is None:
-            evidence = []
-            task.evidence = evidence
+        old_evidence = getattr(task, "evidence", None)
+        old_outputs = getattr(task, "outputs", None)
+        evidence = list(old_evidence or [])
+        task.evidence = evidence
+        outputs = dict(old_outputs or {})
+        # A known gap stays a gap for the lifetime of this task. A later
+        # bounded scan alone cannot certify the entire archive was covered.
+        changed_coverage = coverage is not None and task_archive_coverage(task) != coverage
+        if changed_coverage:
+            outputs["knowledge_reuse_coverage"] = coverage
+            task.outputs = outputs
         attached = 0
         for entry in entries:
             if entry["source"] in {_text(e.get("source")) for e in evidence if isinstance(e, dict)}:
@@ -410,28 +763,56 @@ class KnowledgeReuseGate:
                 "artifact": entry["artifact"],
                 "identity_key": entry["identity_key"],
                 "matched_via": entry["matched_via"],
+                **({"lesson_sha256": entry["lesson_sha256"]} if entry.get("lesson_sha256") else {}),
                 "read_only": True,
                 "at": None,
             })
             attached += 1
-        if attached:
-            self.task_pool.update_task(task)
-        return {"attached": attached, "reason": None, "mode": self.mode}
+        if attached or changed_coverage:
+            try:
+                persisted = self.task_pool.update_task(task)
+            except Exception:
+                task.evidence = old_evidence
+                task.outputs = old_outputs
+                raise
+            if persisted is False:
+                task.evidence = old_evidence
+                task.outputs = old_outputs
+                return {"attached": 0, "reason": "TASK_UPDATE_REFUSED", "mode": self.mode}
+        if coverage and task_id == self.settings.get("canary_task"):
+            self._canary_success_verified = False
+            self.settings.pop("canary_success_receipt", None)
+        return {"attached": attached, "reason": None, "mode": self.mode,
+                **({"archive_coverage": task_archive_coverage(task)} if coverage else {})}
+
+
+def _read_experience(candidate: Any, record_path: str,
+                     workspace: Optional[Path]) -> Tuple[Optional[Dict[str, Any]], Optional[str]]:
+    """Read at most one compact record; validate the same bytes used for identity."""
+    if workspace is None:
+        return None, "EXPERIENCE_RECORD_UNAVAILABLE"
+    resolved = resolve_delivery_path(workspace, _text(record_path))
+    if resolved is None or not resolved.is_file():
+        return None, "EXPERIENCE_RECORD_UNAVAILABLE"
+    try:
+        with resolved.open("rb") as stream:
+            raw = stream.read(HOT_RECORD_BYTES + 1)
+        if len(raw) > HOT_RECORD_BYTES:
+            return None, "COLD_RECORD_TOO_LARGE"
+        payload = json.loads(raw)
+    except (OSError, ValueError, UnicodeDecodeError):
+        return None, "EXPERIENCE_RECORD_UNREADABLE"
+    reason = _experience_payload_reason(candidate, payload)
+    return (payload, None) if reason is None else (None, reason)
 
 
 def _experience_record_reason(candidate: Any, record_path: str,
                                workspace: Optional[Path]) -> Optional[str]:
-    """Check one indexed experience against its owning archived task and receipt."""
+    return _read_experience(candidate, record_path, workspace)[1]
+
+
+def _experience_payload_reason(candidate: Any, payload: Any) -> Optional[str]:
     task_id = _text(getattr(candidate, "task_id", ""))
-    if workspace is None:
-        return "EXPERIENCE_RECORD_UNAVAILABLE"
-    resolved = resolve_delivery_path(workspace, _text(record_path))
-    if resolved is None or not resolved.is_file():
-        return "EXPERIENCE_RECORD_UNAVAILABLE"
-    try:
-        payload = json.loads(resolved.read_text(encoding="utf-8"))
-    except (OSError, ValueError, UnicodeDecodeError):
-        return "EXPERIENCE_RECORD_UNREADABLE"
     if not isinstance(payload, dict) or _text(payload.get("source_task_id")) != task_id:
         return "EXPERIENCE_OWNER_MISMATCH"
     candidate_class = _text(getattr(candidate, "data_class", "PRIVATE")).strip().upper()
@@ -461,6 +842,21 @@ def _experience_record_reason(candidate: Any, record_path: str,
     verification = payload.get("verification")
     if not _verified_experience_verification(verification):
         return "EXPERIENCE_RECORD_UNVERIFIED"
+    origin = payload.get("conclusion_origin")
+    if origin is not None and not isinstance(origin, str):
+        return "EXPERIENCE_RECORD_UNVERIFIED"
+    if origin in {"UNVERIFIED_TASK_RESULT", "TASK_HYPOTHESIS", "EXPLICIT_CONCLUSION"}:
+        return "EXPERIENCE_RECORD_UNVERIFIED"
+    if origin == "VERIFIED_TASK_RESULT":
+        # New automatic deposits claim a verified *result*, not a verified
+        # starting hypothesis. Refuse a modified task/result/record even if
+        # its original receipt and filenames still exist.
+        from core.experience_deposition import ExperienceDeposition
+        conclusion, current_origin, current_verification = ExperienceDeposition._automatic_conclusion(
+            candidate, ExperienceDeposition._verification_state(candidate))
+        if (current_origin != origin or payload.get("conclusion") != conclusion
+                or any(verification.get(key) != value for key, value in current_verification.items())):
+            return "EXPERIENCE_RESULT_BINDING_MISMATCH"
     return None
 
 
@@ -492,14 +888,30 @@ def _experience_paths(record_paths: List[str]) -> List[str]:
     return result
 
 
+def _bounded_record_paths(index: Optional[Dict[str, Any]], task_id: str) -> Tuple[List[str], Optional[str]]:
+    by_task = (index or {}).get("by_task") or {}
+    if not isinstance(by_task, dict):
+        return [], "COMPILED_INDEX_INVALID"
+    record = by_task.get(task_id) or {}
+    if not isinstance(record, dict):
+        return [], "COMPILED_INDEX_INVALID"
+    patterns, cards = record.get("patterns") or [], record.get("cards") or []
+    if not isinstance(patterns, list) or not isinstance(cards, list):
+        return [], "COMPILED_INDEX_INVALID"
+    if len(patterns) + len(cards) > HOT_RECORDS_PER_TASK:
+        return [], "COLD_RECORD_FANOUT"
+    return patterns + cards, None
+
+
 def _candidate_failure_reason(candidate: Any, index: Optional[Dict[str, Any]],
                               workspace: Optional[Path]) -> str:
     eligibility = _candidate_eligibility_reason(candidate)
     if eligibility:
         return eligibility
     task_id = _text(getattr(candidate, "task_id", ""))
-    record = ((index or {}).get("by_task") or {}).get(task_id) or {}
-    paths = list(record.get("patterns") or []) + list(record.get("cards") or [])
+    paths, path_reason = _bounded_record_paths(index, task_id)
+    if path_reason:
+        return path_reason
     exp_paths = _experience_paths(paths)
     if exp_paths:
         for path in exp_paths:
@@ -508,45 +920,31 @@ def _candidate_failure_reason(candidate: Any, index: Optional[Dict[str, Any]],
                 continue
             if reason != "EXPERIENCE_RECORD_UNAVAILABLE":
                 return reason
+    if not paths and workspace is not None:
+        outputs = getattr(candidate, "outputs", None) or {}
+        delivery = outputs.get("delivery") if isinstance(outputs, dict) else None
+        required = delivery.get("required_path") if isinstance(delivery, dict) else None
+        if isinstance(required, str) and required:
+            try:
+                resolved = resolve_delivery_path(workspace, required)
+                if resolved is not None and resolved.is_file() and resolved.stat().st_size > HOT_DELIVERY_BYTES:
+                    return "COLD_DELIVERY_TOO_LARGE"
+            except OSError:
+                pass
     return "NO_TRACEABLE_ARTIFACT"
 
 
 def _verified_experience_verification(verification: Any) -> bool:
     """Validate the evidence projection stored in Experience.verification."""
-    if not isinstance(verification, dict) or verification.get("status") != "VERIFIED":
-        return False
-    if not _text(verification.get("verifier")) or not _text(verification.get("verified_at")):
-        return False
-    if not _text(verification.get("result_ref")) or not _text(verification.get("verification_ref")):
-        return False
-    try:
-        groups = int(verification.get("independent_evidence_groups", 0) or 0)
-    except (TypeError, ValueError):
-        return False
-    refs = verification.get("evidence_refs")
-    return groups >= 2 and isinstance(refs, list) and len({
-        _text(ref).strip() for ref in refs if _text(ref).strip()
-    }) >= 2
+    from core.outcome_receipt import OutcomeReceiptRecorder
+    return (OutcomeReceiptRecorder._valid_proof_fields(verification)
+            and verification.get("status") == "VERIFIED")
 
 
 def _verified_receipt(receipt: Any, task_id: str) -> bool:
     """Validate the existing receipt's minimum independent-evidence fields."""
-    if not isinstance(receipt, dict) or receipt.get("status") != "VERIFIED":
-        return False
-    if _text(receipt.get("task_id")) != task_id:
-        return False
-    if not _text(receipt.get("verifier")) or not _text(receipt.get("verified_at")):
-        return False
-    if not _text(receipt.get("result_ref")) or not _text(receipt.get("verification_ref")):
-        return False
-    try:
-        groups = int(receipt.get("independent_evidence_groups", 0) or 0)
-    except (TypeError, ValueError):
-        return False
-    refs = receipt.get("evidence_refs")
-    return groups >= 2 and isinstance(refs, list) and len({
-        _text(ref).strip() for ref in refs if _text(ref).strip()
-    }) >= 2
+    return (_verified_experience_verification(receipt)
+            and receipt.get("task_id") == task_id)
 
 
 def _qualified_experience(candidate: Any, workspace: Optional[Path],
@@ -563,6 +961,18 @@ def _qualified_experience(candidate: Any, workspace: Optional[Path],
     )
 
 
+def _bound_lesson_digest(payload: Optional[Dict[str, Any]]) -> Optional[str]:
+    """Exact fingerprint of the already validated record, not semantic proof."""
+    if not payload or payload.get("conclusion_origin") != "VERIFIED_TASK_RESULT":
+        return None
+    conclusion = payload.get("conclusion")
+    if not isinstance(conclusion, str) or not conclusion.strip():
+        return None
+    value = [conclusion, payload.get("experience_type"), payload.get("data_class")]
+    return hashlib.sha256(json.dumps(value, ensure_ascii=False,
+                                     separators=(",", ":")).encode("utf-8")).hexdigest()
+
+
 def candidate_evidence(candidate: Any, matched: List[str], subject_keys: Dict[str, str],
                        index: Optional[Dict[str, Any]],
                        workspace: Optional[Path] = None) -> Optional[Dict[str, Any]]:
@@ -577,32 +987,23 @@ def candidate_evidence(candidate: Any, matched: List[str], subject_keys: Dict[st
     if not isinstance(outputs, dict):
         outputs = {}
     artifact = None
-    by_task = (index or {}).get("by_task") or {}
-    record = by_task.get(task_id) or {}
-    paths = list(record.get("patterns") or []) + list(record.get("cards") or [])
-    if _candidate_eligibility_reason(candidate):
+    paths, path_reason = _bounded_record_paths(index, task_id)
+    if path_reason or _candidate_eligibility_reason(candidate):
         return None
     exp_paths = _experience_paths(paths)
-    if exp_paths:
-        record_reasons = [
-            _experience_record_reason(candidate, exp_path, workspace)
-            for exp_path in exp_paths
-        ]
-        if not any(reason is None for reason in record_reasons):
-            return None
-    elif paths:
-        # An indexed card or other artifact is not an Experience record and is
-        # not covered by this narrow reuse gate.
+    lesson_payload = None
+    if paths and not exp_paths:
         return None
     if workspace is not None:
-        for candidate_path in paths:
-            normalized_path = _text(candidate_path).replace("\\", "/")
-            if normalized_path in exp_paths and _experience_record_reason(
-                    candidate, normalized_path, workspace) is not None:
+        # One bounded read per checked record, not repeated parsing/validation.
+        for normalized_path in exp_paths:
+            payload, reason = _read_experience(candidate, normalized_path, workspace)
+            if reason is not None:
                 continue
             resolved = resolve_delivery_path(workspace, normalized_path)
-            if resolved is not None and resolved.is_file():
-                artifact = normalized_path
+            if resolved is not None:
+                artifact = resolved.relative_to(Path(workspace).resolve()).as_posix()
+                lesson_payload = payload
                 break
         if artifact is None and not exp_paths and not paths:
             # A delivery-only candidate may be cited only when the archived
@@ -617,17 +1018,25 @@ def candidate_evidence(candidate: Any, matched: List[str], subject_keys: Dict[st
                     and _text(verification.get("required_path")).replace("\\", "/") == required):
                 resolved = resolve_delivery_path(workspace, required)
                 expected_sha256 = _text(verification.get("content_sha256")).strip().lower()
-                if (resolved is not None and resolved.is_file() and expected_sha256
-                        and hashlib.sha256(resolved.read_bytes()).hexdigest() == expected_sha256):
-                    fresh_verification = verify_delivery(candidate, workspace)
+                if resolved is not None and resolved.is_file() and expected_sha256:
+                    fresh_verification = verify_delivery(candidate, workspace, max_bytes=HOT_DELIVERY_BYTES)
                     if (fresh_verification.get("protocol") == DELIVERY_PROTOCOL
                             and fresh_verification.get("satisfied") is True
+                            and fresh_verification.get("content_sha256") == expected_sha256
                             and fresh_verification.get("required_path", "").replace("\\", "/") == required
                             and fresh_verification.get("success_metric") == verification.get("success_metric")):
-                        artifact = required
+                        artifact = resolved.relative_to(Path(workspace).resolve()).as_posix()
     if artifact is None:
         return None
     key = join_key(matched, subject_keys)
+    lesson = _bound_lesson_digest(lesson_payload)
+    if lesson:
+        # Same verified lesson under the same exact intent gets the same
+        # citation; distinct evidence-backed lessons get independent tokens.
+        label = matched[0]
+        key = label + ":" + hashlib.sha256(json.dumps(
+            [label, subject_keys[label], lesson], ensure_ascii=False,
+            separators=(",", ":")).encode("utf-8")).hexdigest()[:12]
     if not artifact:
         # A task with no knowledge artifact can still be cited, but only by its
         # own identity; without an artifact path the triple is incomplete.
@@ -639,6 +1048,7 @@ def candidate_evidence(candidate: Any, matched: List[str], subject_keys: Dict[st
         "identity_key": f"{matched[0]}={subject_keys.get(matched[0], '')}",
         "matched_via": list(matched),
         "created": _text(getattr(candidate, "created_at", ""))[:10],
+        **({"lesson_sha256": lesson} if lesson else {}),
         "note": f"archived {task_id} produced {artifact}; matched by "
                 f"{'+'.join(matched)} identity key",
     }
@@ -646,32 +1056,48 @@ def candidate_evidence(candidate: Any, matched: List[str], subject_keys: Dict[st
 
 def artifact_contributions(task: Any, artifact_path: str, workspace: Path,
                            max_bytes: int = 2_000_000) -> List[Dict[str, Any]]:
-    """Did the delivered artifact actually use the knowledge it was handed?
+    """Record traceable references in the delivered artifact, not causality.
 
-    Only a ``knowledge_join:`` id that this task really carries counts, and only
-    when that literal id appears in the artifact text. A citation the artifact
-    did not write, or an id the task never held, is ignored — a report must not
-    quote the intent to reuse as proof of reuse.
+    Bind the receipt to the current task and a held, qualified citation ID.
+    Read only the byte budget plus one lookahead byte; exact token matching
+    prevents truncated, prefixed or extended IDs from earning credit. This
+    signal is evidence of a citation, not an independent proof of improvement.
     """
+    task_id = _text(getattr(task, "task_id", "")).strip()
+    if (not task_id or not isinstance(max_bytes, int)
+            or isinstance(max_bytes, bool) or max_bytes <= 0):
+        return []
     target = resolve_delivery_path(Path(workspace), _text(artifact_path).replace("\\", "/"))
     if target is None or not target.is_file():
         return []
     try:
-        text = target.read_text(encoding="utf-8", errors="ignore")[:max_bytes]
-    except OSError:
+        with target.open("rb") as stream:
+            data = stream.read(max_bytes + 1)
+    except (OSError, OverflowError):
         return []
     held: Dict[str, Dict[str, Any]] = {}
     for entry in (getattr(task, "evidence", None) or []):
         if not isinstance(entry, dict):
             continue
         source = _text(entry.get("source"))
-        if source.startswith(JOIN_SOURCE_PREFIX):
+        if (source.startswith(JOIN_SOURCE_PREFIX) and len(source) > len(JOIN_SOURCE_PREFIX)
+                and all(_text(entry.get(field)).strip()
+                        for field in ("archived_task", "artifact", "identity_key"))):
             held[source] = entry
     contributions: List[Dict[str, Any]] = []
     for source, entry in held.items():
-        if source not in text:
+        try:
+            token = source.encode("utf-8")
+        except UnicodeEncodeError:
+            continue
+        # Source IDs are ASCII identifiers; UTF-8 natural-language text can
+        # surround them directly. The one-byte lookahead verifies the end of
+        # a token even when it lies exactly at the scan budget.
+        pattern = rb"(?<![A-Za-z0-9_:-])" + re.escape(token) + rb"(?![A-Za-z0-9_:-])"
+        if not any(match.end() <= max_bytes for match in re.finditer(pattern, data)):
             continue
         contributions.append({
+            "task": task_id,
             "artifact": _text(artifact_path).replace("\\", "/"),
             "source": source,
             "archived_task": entry.get("archived_task"),
@@ -728,6 +1154,9 @@ def build_daily_report(date: str, mode: str, entries: List[Dict[str, Any]],
             "items": cited_evidence,
         },
         "changed": changed,
+        "archive_coverage_incomplete_tasks": sorted({
+            str(e["task"]) for e in entries if e.get("task") and e.get("archive_coverage")
+        }),
         "skipped": {"reasons": sorted(set(skipped_reasons)) or [skip_reason] if (skipped_reasons or skip_reason) else [None]},
         "verdict": verdict,
     }

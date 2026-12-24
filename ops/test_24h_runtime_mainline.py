@@ -1927,6 +1927,7 @@ def test_daemon_state_load_rejects_unrecoverable_corruption():
             AceDaemon(Path(temp_dir), {})
 
 
+@pytest.mark.skipif(os.name != "nt", reason="requires Windows Task Scheduler and Windows PowerShell")
 def test_scheduled_task_check_mode_parses():
     result = subprocess.run(
         [

@@ -63,7 +63,7 @@ if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
 from core.ace_start import ace_start  # noqa: E402
-from core.task import TaskPool  # noqa: E402
+from core.task import FAILURE_TYPES, TaskPool  # noqa: E402
 from core.worker_capsule import (  # noqa: E402
     check_capsule_authority,
     describe_task_for_worker,
@@ -93,14 +93,8 @@ EXIT_LEASE_EXPIRED = EXIT_REFUSED
 EXIT_USAGE = 5
 EXIT_INTERNAL_ERROR = 6
 
-# ``TaskPool.fail_task`` (core/task.py:860) has no vocabulary check: any string
-# falls through to the *retryable* branch.  Measured on a scratch pool at
-# 2026-09-28T17:42:38 -- declared "permnnent", "typos_are_silent" and "" all
-# stored status=pending with a retry_after set, and the bogus word still went
-# into the evidence ledger as ``failure:permnnent``.  A weak worker is exactly
-# the writer that typos a type, so this port refuses before it saves.  Widening
-# the pool's own gate is A's call, not a worker's (queue card F01/F03).
-FAILURE_TYPES = ("retryable", "permanent", "manual_gate", "external_condition")
+# Failure vocabulary comes from TaskPool, which rejects unknown values at the
+# actual mutation boundary. The shell still returns a friendly recovery hint.
 
 # The only two pool faces a shell worker may point this port at: the production
 # pool of this runtime, and a scratch pool under the machine's temp root.  Any
@@ -294,7 +288,7 @@ def main(argv=None) -> int:
         task = pool.load_task(args.task_id)
         if task is None:
             return _emit({"status": "REFUSED", "reason": "task_not_found", "task_id": args.task_id, "runtime_mutation": False})
-        renewed = pool.renew_lease(args.task_id, args.owner, args.claim, lease_seconds=args.lease)
+        renewed = pool.renew_lease(args.task_id, args.owner, args.claim, lease_seconds=args.lease, fencing_token=args.token)
         if renewed is None:
             return _emit(
                 {
@@ -398,16 +392,13 @@ def main(argv=None) -> int:
                 "runtime_mutation": False,
             }
         )
-    # ``fail_task`` is a write port the pool does not fence: an old claim could
-    # move a task another worker is holding.  Run the same authority ruler the
-    # read side uses before saving, so one rule keeps one enforcement point.
+    # Preflight supplies precise diagnostics; the pool repeats the authority
+    # check under its write lock to close the check-to-write race.
     gate = check_capsule_authority(pool, args.task_id, **_credentials(args))
     if gate.get("status") != "AUTHORIZED":
         return _emit({**gate, "runtime_mutation": False})
-    task = pool.load_task(args.task_id)
-    if task is None:
-        return _emit({"status": "REFUSED", "reason": "task_not_found", "task_id": args.task_id, "runtime_mutation": False})
-    moved = pool.fail_task(args.task_id, args.reason, actor=args.actor, failure_type=args.failure_type)
+    moved = pool.fail_task(args.task_id, args.reason, actor=args.actor,
+                           failure_type=args.failure_type, **_credentials(args))
     if moved is None:
         return _emit(
             {

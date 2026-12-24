@@ -217,7 +217,7 @@ def test_a_workspace_escaping_path_is_refused(tmp_path):
     assert receipt["error"] == "delivery_path_escapes_workspace"
 
 
-def test_the_executor_still_verifies_against_the_repository(tmp_path):
+def test_the_executor_still_verifies_against_the_repository(tmp_path, monkeypatch):
     """Placing the artifact is not delivery; verification must still find it."""
     repo, reduced = _reduction_repo(tmp_path)
     daemon = _daemon(tmp_path, repo)
@@ -229,6 +229,12 @@ def test_the_executor_still_verifies_against_the_repository(tmp_path):
         return {"success": True, "raw_output": "{}", "instruction_context_sha256": "x" * 64}
 
     daemon.worker_router = SimpleNamespace(run=fake_router_run)
+    # This test uses a fake router and never starts a CLI; make the executable
+    # existence check host-independent without weakening the instruction gate.
+    from core.opencode_worker import OpenCodeWorker
+    executable = tmp_path / "fixture-opencode"
+    executable.touch()
+    monkeypatch.setattr(OpenCodeWorker, "__init__", lambda self: setattr(self, "executable", str(executable)))
     runner = daemon._delivery_worker_runner()
     assert callable(runner)
 
@@ -238,3 +244,104 @@ def test_the_executor_still_verifies_against_the_repository(tmp_path):
 
     assert outcome["status"] == "DELIVERED"
     assert outcome["verification"]["satisfied"] is True
+
+@pytest.mark.parametrize("gate", ["BLOCKED", "ALLOWED"])
+def test_failed_worker_cannot_publish_even_if_artifact_exists(tmp_path, gate):
+    repo, reduced = _reduction_repo(tmp_path)
+    daemon = _daemon(tmp_path, repo)
+
+    def fake_router_run(capability, worker, **kwargs):
+        staging = Path(kwargs["workspace"])
+        (staging / "docs").mkdir()
+        (staging / "docs/NOTE.md").write_text("unaccepted candidate", encoding="utf-8")
+        return {"success": False, "instruction_gate": gate, "error": "fixture_failure"}
+
+    daemon.worker_router = SimpleNamespace(run=fake_router_run)
+    outcome = DeliveryExecutor(repo, worker_runner=lambda **kwargs:
+        daemon._deliver_with_reduced_instructions(StubWorker(), reduced, **kwargs)).execute(
+            _task("docs/NOTE.md"))
+    assert outcome["status"] == "WORKER_FAILED"
+    assert not (repo / "docs/NOTE.md").exists()
+    attempt = outcome["attempts"][0]
+    assert attempt["ok"] is False
+    assert attempt["instruction_gate"] == gate
+
+
+@pytest.mark.parametrize("path", ["AGENTS.md", "opencode.json", "./AGENTS.md"])
+def test_host_staging_inputs_are_not_worker_deliverables(tmp_path, path):
+    repo, reduced = _reduction_repo(tmp_path)
+    daemon = _daemon(tmp_path, repo)
+    calls = []
+    daemon.worker_router = SimpleNamespace(run=lambda *args, **kwargs:
+        calls.append(kwargs) or {"success": True, "raw_output": "{}"})
+    receipt = daemon._deliver_with_reduced_instructions(
+        StubWorker(), reduced, required_path=path, title="t", hypothesis="h", task_id="probe")
+    assert receipt["success"] is False
+    assert receipt["error"] == "delivery_target_reserved_for_staging"
+    assert not calls
+    assert not (repo / path).exists()
+
+
+def test_destination_is_rechecked_after_worker_returns(tmp_path):
+    repo, reduced = _reduction_repo(tmp_path)
+    (repo / "docs").mkdir()
+    alternative = tmp_path / "alternative"
+    alternative.mkdir()
+    (alternative / "NOTE.md").write_text("protected fixture", encoding="utf-8")
+    daemon = _daemon(tmp_path, repo)
+
+    def fake_router_run(capability, worker, **kwargs):
+        stage = Path(kwargs["workspace"])
+        (stage / "docs").mkdir()
+        (stage / "docs/NOTE.md").write_text("late candidate", encoding="utf-8")
+        (repo / "docs").rmdir()
+        (repo / "docs").symlink_to(alternative, target_is_directory=True)
+        return {"success": True, "raw_output": "{}"}
+
+    daemon.worker_router = SimpleNamespace(run=fake_router_run)
+    receipt = daemon._deliver_with_reduced_instructions(
+        StubWorker(), reduced, required_path="docs/NOTE.md", title="t", hypothesis="h", task_id="probe")
+    assert receipt["success"] is False
+    assert receipt["error"] == "delivery_target_changed_during_execution"
+    assert (alternative / "NOTE.md").read_text() == "protected fixture"
+
+
+def test_staged_alias_cannot_publish_host_input(tmp_path):
+    repo, reduced = _reduction_repo(tmp_path)
+    daemon = _daemon(tmp_path, repo)
+    def fake_router_run(capability, worker, **kwargs):
+        stage = Path(kwargs["workspace"])
+        (stage / "docs").mkdir()
+        (stage / "docs/NOTE.md").symlink_to(stage / "AGENTS.md")
+        return {"success": True, "raw_output": "{}"}
+    daemon.worker_router = SimpleNamespace(run=fake_router_run)
+    receipt = daemon._deliver_with_reduced_instructions(
+        StubWorker(), reduced, required_path="docs/NOTE.md", title="t", hypothesis="h", task_id="probe")
+    assert receipt["success"] is False
+    assert receipt["error"] == "delivery_artifact_scope_denied"
+    assert not (repo / "docs/NOTE.md").exists()
+
+
+def test_changed_target_cannot_be_reported_delivered_from_another_existing_file(tmp_path):
+    repo, reduced = _reduction_repo(tmp_path)
+    daemon = _daemon(tmp_path, repo)
+    (repo / "docs").mkdir()
+    (repo / "other").mkdir()
+    (repo / "other/NOTE.md").write_text("protected", encoding="utf-8")
+    def fake_router_run(capability, worker, **kwargs):
+        stage = Path(kwargs["workspace"])
+        (stage / "docs").mkdir()
+        (stage / "docs/NOTE.md").write_text("late candidate", encoding="utf-8")
+        (repo / "docs").rmdir()
+        (repo / "docs").symlink_to(repo / "other", target_is_directory=True)
+        return {"success": True, "raw_output": "{}"}
+    daemon.worker_router = SimpleNamespace(run=fake_router_run)
+    result = DeliveryExecutor(repo, worker_runner=lambda **kwargs:
+        daemon._deliver_with_reduced_instructions(StubWorker(), reduced, **kwargs)).execute(
+            _task("docs/NOTE.md"), max_attempts=2)
+    assert result["status"] == "SCOPE_DENIED"
+    assert len(result["attempts"]) == 1
+    assert result["verification"]["satisfied"] is False
+    assert result["verification"]["observed_artifact"]["satisfied"] is True
+    assert result["attempts"][0]["delivery_staging"]["artifact_placed"] is False
+    assert (repo / "other/NOTE.md").read_text() == "protected"

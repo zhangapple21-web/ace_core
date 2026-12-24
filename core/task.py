@@ -69,6 +69,7 @@ STATUS_DIRS = {
 }
 
 PRIORITY_ORDER = {"critical": 0, "high": 1, "medium": 2, "low": 3}
+FAILURE_TYPES = ("retryable", "permanent", "manual_gate", "external_condition")
 
 ALLOWED_TRANSITIONS = {
     "pending": {"active", "blocked", "rejected", "graveyard"},
@@ -1087,14 +1088,27 @@ class TaskPool:
             )
             return self._transition(task, "active", owner, "lease_claimed")
 
-    def renew_lease(self, task_id: str, owner: str, claim_id: str, lease_seconds: int = 300) -> Optional[Task]:
+    def renew_lease(self, task_id: str, owner: str, claim_id: str, lease_seconds: int = 300, *,
+                    fencing_token: Optional[int] = None) -> Optional[Task]:
+        """Extend only a live claim; an expired claim must be recovered and reissued."""
         with self._locked():
-            if not isinstance(owner, str) or not owner.strip() or not isinstance(claim_id, str) or not claim_id.strip() or not isinstance(lease_seconds, int) or lease_seconds <= 0:
+            if not isinstance(owner, str) or not owner.strip() or not isinstance(claim_id, str) or not claim_id.strip() or type(lease_seconds) is not int or lease_seconds <= 0:
                 return None
             task = self.load_task(task_id)
             if not task or task.status != "active" or task.lease_owner != owner or task.claim_id != claim_id:
                 return None
-            task.lease_expires_at = (datetime.now() + timedelta(seconds=lease_seconds)).isoformat()
+            # Compatibility for existing in-process callers; the worker port
+            # always supplies its fencing token. Check it under the pool lock.
+            if fencing_token is not None and (type(fencing_token) is not int or fencing_token != task.fencing_token):
+                return None
+            now = datetime.now()
+            try:
+                if datetime.fromisoformat(task.lease_expires_at) <= now:
+                    return None
+                new_expiry = now + timedelta(seconds=lease_seconds)
+            except (TypeError, ValueError, OverflowError):
+                return None
+            task.lease_expires_at = new_expiry.isoformat()
             task.audit_log.append({
                 "event": "lease_renewed",
                 "actor": owner,
@@ -1190,19 +1204,133 @@ class TaskPool:
             task.touch()
             return self._transition(task, "pending", actor, reason.strip())
 
-    def unblock_ready_dependencies(self) -> List[Task]:
+    @staticmethod
+    def _waiting_for_local_delivery(task: Task) -> bool:
+        from core.delivery_execution import (SELF_VERIFIABLE_METRICS, REASON_MISSING,
+            REASON_EMPTY, REASON_BAD_JSON, delivery_contract)
+
+        if (task.status != "blocked" or task.block_type != "external_condition_blocked"
+                or task.claim_id or task.outputs.get("terminal_non_convergent") or task.guardian_decision):
+            return False
+        delivery = task.outputs.get("delivery")
+        if not isinstance(delivery, dict):
+            return False
+        prior = delivery.get("verification")
+        attempt = delivery.get("execution")
+        contract = delivery_contract(task)
+        if (not isinstance(prior, dict) or not isinstance(attempt, dict)
+                or prior.get("satisfied") is not False
+                or prior.get("reason") not in {REASON_MISSING, REASON_EMPTY, REASON_BAD_JSON}
+                or attempt.get("status") not in {"NO_WORKER_AVAILABLE", "WORKER_FAILED"}
+                or attempt.get("verification") != prior
+                or not contract["valid"]
+                or contract["success_metric"] not in SELF_VERIFIABLE_METRICS
+                or prior.get("required_path") != contract["required_path"]
+                or prior.get("success_metric") != contract["success_metric"]
+                or task.blocked_reason != f"delivery_not_produced:{contract['required_path']}"):
+            return False
+        # A policy/authorization refusal is not a missing-file condition.
+        attempts = attempt.get("attempts", [])
+        if not isinstance(attempts, list) or any(
+                not isinstance(row, dict) or row.get("instruction_gate_blocked") or row.get("instruction_gate")
+                for row in attempts):
+            return False
+        last_block = next((row for row in reversed(task.audit_log)
+                           if isinstance(row, dict) and row.get("event") == "transition"), {})
+        return (last_block.get("from") == "review" and last_block.get("to") == "blocked"
+                and last_block.get("actor") == "delivery_executor"
+                and last_block.get("reason") == task.blocked_reason)
+
+    def _recover_waiting_delivery(self, task_id: str, workspace: Path) -> Optional[Task]:
+        """Resume *review*, not execution, when an originally missing local artifact now exists."""
+        from core.delivery_execution import verify_delivery
+
+        with self._locked():
+            task = self.load_task(task_id)
+            if not task or not self._waiting_for_local_delivery(task) or not self.check_depends_satisfied(task):
+                return None
+            ready, _ = execution_gate(task, allow_backfill=False)
+            if not ready:
+                return None
+            try:
+                receipt = verify_delivery(task, workspace, max_bytes=256 * 1024)
+            except (OSError, RuntimeError, ValueError):
+                return None
+            if receipt.get("satisfied") is not True or not receipt.get("content_sha256"):
+                return None
+            delivery = task.outputs["delivery"]
+            # Preserve the actual failed attempt; this recheck is not a worker run.
+            delivery["recovery"] = {
+                "status": "LOCAL_ARTIFACT_RECHECKED",
+                "previous_verification": delivery["verification"],
+                "previous_execution": delivery["execution"],
+                "previous_blocked_reason": task.blocked_reason,
+                "verification": receipt,
+            }
+            task.audit_log.append({"event": "delivery_rechecked", "actor": "delivery_recovery",
+                                   "at": datetime.now().isoformat(), "previous_blocked_reason": task.blocked_reason,
+                                   "previous_execution_status": delivery["execution"].get("status"),
+                                   "previous_verification_reason": delivery["verification"].get("reason"),
+                                   "content_sha256": receipt["content_sha256"]})
+            delivery["verification"] = receipt
+            entry = {"source": "delivery_verification",
+                     "content": f"verified_artifact:{receipt['required_path']}:{receipt['content_sha256']}"}
+            if entry not in task.evidence:
+                task.evidence = list(task.evidence) + [entry]
+            task.blocked_reason = ""
+            task.block_type = ""
+            # Only this narrow verified recovery can return to the review it
+            # originally left. Generic blocked -> review remains disallowed.
+            return self._transition(task, "review", "delivery_recovery", "local_artifact_rechecked")
+
+    def unblock_ready_dependencies(self, *, delivery_workspace: Optional[Path] = None) -> List[Task]:
         unblocked = []
+        waiting = []
         for task in self.get_blocked():
             if task.block_type == "dependency_blocked" and self.check_depends_satisfied(task):
                 recovered = self.unblock_task(task.task_id, actor="dependency_recovery")
                 if recovered:
                     unblocked.append(recovered)
+            elif delivery_workspace is not None and self._waiting_for_local_delivery(task):
+                waiting.append(task.task_id)
+        # Piggyback on the existing blocked scan. Rotate five bounded local
+        # probes so an older missing artifact cannot starve later candidates.
+        waiting.sort()
+        cursor = getattr(self, "_delivery_recovery_cursor", "")
+        order = [tid for tid in waiting if tid > cursor] + [tid for tid in waiting if tid <= cursor]
+        for task_id in order[:5]:
+            self._delivery_recovery_cursor = task_id
+            recovered = self._recover_waiting_delivery(task_id, delivery_workspace)
+            if recovered:
+                unblocked.append(recovered)
         return unblocked
 
-    def fail_task(self, task_id: str, reason: str, actor: str = "", failure_type: str = "retryable") -> Optional[Task]:
+    def fail_task(self, task_id: str, reason: str, actor: str = "", failure_type: str = "retryable", *,
+                  claim_id: Optional[str] = None, fencing_token: Optional[int] = None) -> Optional[Task]:
+        """Record failure against the current attempt, never a successor or delivered result."""
+        if failure_type not in FAILURE_TYPES:
+            return None
         with self._locked():
             task = self.load_task(task_id)
             if not task:
+                return None
+            if task.status == "active":
+                # The CLI preflight is for useful diagnostics, not atomic
+                # authorization: check again at the actual write boundary.
+                if (not actor or actor != task.lease_owner
+                        or not isinstance(claim_id, str) or not claim_id or claim_id != task.claim_id
+                        or type(fencing_token) is not int or fencing_token <= 0 or fencing_token != task.fencing_token):
+                    return None
+                try:
+                    if datetime.fromisoformat(task.lease_expires_at) <= datetime.now():
+                        return None
+                except (TypeError, ValueError):
+                    return None
+            elif (task.status != "pending" or task.claim_id or task.fencing_token != 0
+                  or claim_id is not None or fencing_token is not None):
+                # Retain the existing pre-first-claim scheduler backoff path.
+                # Do not let a late worker exception reopen review/approved,
+                # blocked or terminal work, or a requeued attempt.
                 return None
             self._ledger_open(task)
             task.failure_reason = reason

@@ -324,26 +324,62 @@ class FreeZoneAutonomy:
     def _contextual_learning_candidates(self, claimed: Mapping[str, Any]) -> list[dict[str, Any]]:
         """Re-observe one recorded missing fact without creating a self-loop.
 
-        Only a full packet from its original experiment is reused.  The new
-        record keeps that same packet rather than generating a new missing
-        fact, and its fingerprint is claimed after one turn.  Thus a gap stays
-        visible but cannot manufacture endlessly nested research work.
+        Only the latest fully distilled, hash-linked original snapshot of
+        the same declared scene is eligible. A re-observation carries its
+        parent unchanged and cannot supersede a later original observation.
+        Its exact fingerprint is claimed after one turn; history is retained.
         """
         candidates: list[dict[str, Any]] = []
+        # A packet is an explicit local scene identity, not a bag of atoms.
+        # Compare revisions only within the same declared scene and entities;
+        # missing/retired relations in one scene do not erase another scene.
+        current: dict[str, tuple[datetime, dict[str, Any], str]] = {}
+        ambiguous: set[str] = set()
         for distillation in self._records(self.sandbox.distillations):
             context = distillation.get("contextual_state")
             if not isinstance(context, Mapping):
                 continue
             experiment_id = str(distillation.get("experiment_id", "")).strip()
             packet_hash = str(context.get("packet_hash", "")).strip()
-            if not experiment_id or not packet_hash:
+            if not experiment_id or Path(experiment_id).name != experiment_id or not packet_hash:
                 continue
             experiment = self._read_json(self.sandbox.experiments / f"{experiment_id}.json")
             metadata = experiment.get("metadata") if isinstance(experiment, Mapping) else None
             packet = metadata.get("contextual_state_packet") if isinstance(metadata, Mapping) else None
-            if not isinstance(packet, Mapping) or packet.get("packet_hash") != packet_hash:
+            # A re-observation merely carries the parent packet: its later
+            # timestamp cannot revive an older state as a new observation.
+            if (not isinstance(packet, Mapping)
+                    or metadata.get("source_kind") == "contextual_learning_need"
+                    or not self.sandbox._valid_contextual_state_packet(packet)
+                    or packet.get("packet_hash") != packet_hash
+                    or context.get("packet_id") != packet.get("packet_id")
+                    or context.get("scope") != packet.get("scope")
+                    or context.get("learning_needs") != packet.get("learning_needs")
+                    or experiment.get("experiment_id") != experiment_id
+                    or experiment.get("pollution_flags") != []
+                    or experiment.get("record_hash") != distillation.get("source_record_hash")
+                    or experiment.get("record_hash") != _digest({k: v for k, v in experiment.items() if k != "record_hash"})
+                    or distillation.get("distillation_hash") != _digest({k: v for k, v in distillation.items() if k != "distillation_hash"})):
                 continue
-            needs = context.get("learning_needs")
+            try:
+                stamp = datetime.fromisoformat(experiment["recorded_at"])
+                if stamp.tzinfo is None:
+                    continue
+            except (TypeError, ValueError, KeyError):
+                continue
+            lineage = self.sandbox._contextual_lineage(packet)
+            previous = current.get(lineage)
+            if previous is None or stamp > previous[0]:
+                current[lineage] = (stamp, dict(packet), experiment_id)
+                ambiguous.discard(lineage)
+            elif stamp == previous[0] and packet_hash != previous[1].get("packet_hash"):
+                ambiguous.add(lineage)
+        for lineage, snapshot in current.items():
+            if lineage in ambiguous:
+                continue
+            _, packet, experiment_id = snapshot
+            packet_hash = packet["packet_hash"]
+            needs = packet.get("learning_needs")
             if not isinstance(needs, list):
                 continue
             for need in needs:
