@@ -17,12 +17,13 @@
 | 跨进程死亡恢复演练 | **主线可用** | `ops/worker_capsule_death_drill.py` | `py -3.11 -m ops.worker_capsule_death_drill first` | 演练和生产只读探针已留证；它证明恢复面，不等于所有 worker 都已迁移 |
 | 证据准入与重复候选判定 | **主线可用** | `core/evidence_admission.py`、`core/evidence_admission_compat.py`、`core/task_admission.py`、`core/beneficiary_check.py` | `py -3.11 -m pytest ops/test_evidence_admission.py ops/test_evidence_admission_compat.py ops/test_beneficiary_check.py -q` | 已把 registry 的显式 validator arm、阈值对象和 fail-closed 语义并入原文件；旧 `evaluate_candidate()` 入口保持兼容 |
 | 因子回放与 walk-forward 校验 | **主线可用** | `core/factor_replay.py` | `py -3.11 -m pytest ops/test_research_adapters_and_replay.py -q` | 已把 registry 的可声明时间格式、拒绝原因和自定义字段键并入原文件；仍然是 research-only，不产生生产建议 |
+| 生产记忆统一入口 | **主线已有** | `MemoryGateway → MemoryIndex`（`core/memory_gateway.py`、`core/memory_index.py`、`ace_daemon.py`） | `python -m pytest ops/test_memory_gateway.py -q` | 当前源码和注入回归验证唯一 facade，MemoryIndex 为后端；不证明真实在线进程或 MemoryKernel 切换 |
 
 ## 有价值但暂不切换的能力
 
 | 能力 | 状态 | 现在的唯一正本 | 为什么不直接启用 |
 |---|---|---|---|
-| Memory Kernel / Hindsight 风格检索 | **候选未切换** | `core/memory_index.py` 仍是 daemon/worker 的实际读写面；`core/memory_kernel.py`、`core/memory_gateway.py` 是迁移候选 | 主线 AGENTS 已明确 caller unification 未达成；切换前必须完成一次性迁移闸、回滚闸和自然 daemon 验证，不能因为文件存在就称为生产记忆 |
+| Memory Kernel / Hindsight 风格检索 | **候选未切换** | `core/memory_kernel.py`、Hindsight 排序候选 | MemoryKernel 不是当前生产后端；切换前须完成迁移闸、回滚闸和独立运行验证，不能因文件存在就认定启用 |
 | `ace_capability_registry` 的登记尺和大量窗口审计件 | **证据/候选** | `C:\轻量项目\ace_capability_registry` | 可复用的行为已经合并到主线原有文件；registry 的独立 `capabilities/` 包不再复制，避免形成第二套入口 |
 
 ## 明确不纳入主线的内容
@@ -42,3 +43,5 @@
 4. 任何状态升级都必须带主线提交号、可重跑命令和 focused regression；没有这三项，状态保持不变。
 
 最后复核：2026-09-29（Asia/Shanghai）。
+
+2026-12-24 源码口径校正候选：依据主线 05b4de4 的 AceDaemon 初始化、MemoryGateway facade 和本地回归修正错误的候选标记；不据此升级其他能力或声称已完成线上验证。

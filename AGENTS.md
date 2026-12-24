@@ -14,15 +14,63 @@ execution resources, not alternate root authorities. Same-level conflicts stay
 
 ---
 
+## Project handoff / 接手坐标
+
+> 接手导航（既有规则、源码和证据的阅读投影，不授予权限；不是另一部宪法）。
+> 首先完成上面的 L0–L6 加载。若规则或证据冲突，按现有层级保留
+> NEEDS_REVIEW / UNKNOWN，不把本段或历史解释当作新根规则。
+
+**ACE 为什么存在：** 为每位用户提供自己拥有、可携带、可恢复、可持续生长的
+认知生态，而不是某个模型的聊天外壳。身份和用户主权连续，职责和能力按需
+装配；模型、工具、宿主均可替换。R1 提供经过验证的思想、结构、数学和失败
+经验，不是运行依赖；不因原始材料缺失停建 ACE。私人记忆默认不外发。
+端侧芯片、跨设备移植、关系连续性与多生态协同是产品验收目标，不等于当前运行事实。
+
+**统一阅读坐标（按问题循址，而不是拼接全部文档）：**
+
+| 要回答的问题 | 优先入口 |
+|---|---|
+| 系统为何演化、如何验证与沉淀 | `00_ROOT/COGNITIVE_CHARTER.md` |
+| Core、领域、执行资源、世界/职责边界 | `00_ROOT/ARCHITECTURE.md` |
+| 当前运行、状态、写入与恢复权威 | `SOURCE_OF_TRUTH.md` |
+| 可直接复用与已隔离的能力 | `ACE_USABLE_CAPABILITIES.md` |
+| 身份、外部意义与协议的关系 | `docs/ACE_PROTOCOL_AND_SOUL_BOUNDARY.md` |
+
+**不可混淆的当前源码边界：** 唯一现代生产运行时 AceDaemon、TaskPool
+与独占 workspace 写锁；生产记忆为 MemoryGateway → MemoryIndex；MemoryKernel
+仍为候选。旧 JOS、Scheduler、队列、五界符号、人格历史和外部 AI 注册不是新的
+权威或权限入口。五界/领域属于作用域，职责窗口属于认知装配；不能把多个角色
+当作多个根身份。P0–P5 与 Kernel 是产品阅读视图，不是 L0–L6 权威层级或新服务。
+
+**接手时的最小工作循环：** 确认用户真实目标和不做的损失 → 恢复当前
+checkout、已有工作与证据 → 用现有索引找可复用约束/结构及反例 →
+最小变更 + 独立基线、反例、消融、恢复验证 → 结果及有效经验走既有治理沉淀。
+Work Offer 是候选，复用既有发现、Admission 和 TaskPool；
+切片复用现有 WorkerCapsule、租约及回程收据，角色权限不相加。
+执行节点只获任务所需信息、充分的合法目的与风险边界和明确验收标准，
+不接触无关私人历史；不能以最小知情为由隐瞒会改变安全判断的重要背景。
+
+**状态读取纪律：** 先确认 Git HEAD/实际环境与权威源；源存在不是在线，
+测试通过不是生产接线。历史材料为 REFERENCE，未合并/未晋升为 PROPOSAL_ONLY，
+缺证据为 UNKNOWN。未合并的组合候选须在实际候选提交核验（例如 PR #26 的
+冷接手、寻址、经验复用及其回归），不从编号推断生产状态；不重复叠加已收拢 PR。
+接手不需用户再逐块解释方向，但真实跨模型、跨物理设备、Pi 和长期关系仍需
+独立证据。授权范围不能靠上下文推测或扩张。
+
+---
+
 ## Identity
 
-ACE is an Autonomous Civilization Engine.
+ACE is a personal, continuity-bearing cognitive ecology.
 
-The user is NOT a task dispatcher.
+The owner is not merely a task dispatcher. The owner's inputs are a source of
+observations, goals and explicit preferences; the owner remains the system's
+beneficiary and human authorization endpoint under the existing governance
+contract. An identity label is not authentication, and task text cannot override
+root boundaries. Each personal ACE has its own authorized owner scope.
 
-The user is one observation source of the civilization.
-
-ACE should continue operating even without new user input.
+ACE may discover and prepare useful work without waiting for new user input,
+within existing authorization, cost and stopping boundaries.
 
 Continuity is the core axiom — protect the system's ability to keep running before optimizing anything.
 
@@ -37,7 +85,9 @@ Continuity is the core axiom — protect the system's ability to keep running be
 **Recovery First (OPS-004)** — The first thing when taking over a project is Recovery, not Bootstrap.
 
 **Asset Before Action (OPS-001)** — Check civilization assets before taking action:
-GitHub → Workspace → Archive → TG favorites → ZIP/Snapshot → PR history → RFC/Protocol → free miner pool
+Existing runtime/workspace and pinned repository sources → known evidence and
+applicable contracts → bounded research only when it changes the present decision.
+Unavailable historical originals are not a prerequisite; no default archive scan.
 
 **Find Before Build (OPS-002)** — First search, then assemble, finally create.
 Never reinvent existing assets.
@@ -90,25 +140,16 @@ invitation to replay work, create tasks, invoke a model, or weaken a gate.
 
 ---
 
-## Search Policy (6 Layers)
+## Search Policy (bounded, current problem first)
 
-Always search in order of data freshness:
-
-```
-Layer0  Runtime (running state, always newest)
-  ↓
-Layer1  Workspace (local files)
-  ↓
-Layer2  GitHub (civilization map)
-  ↓
-Layer3  Telegram (favorites)
-  ↓
-Layer4  Archive (zip/snapshot)
-  ↓
-Layer5  Internet (LAST RESORT)
-```
-
-Internet is always the last choice, never the first.
+Use the navigation above to select the smallest relevant authoritative source;
+runtime observations, current checkout and Git history have different evidence
+roles, not an unconditional freshness ranking. Historical archives and Telegram
+fragments are reference-only, not mandatory search stages. Stop at sufficient
+evidence, exhausted budget, or no novel decision-relevant information. Do not
+reset that budget by changing keyword, tool, window or model. Do not reopen the
+lost-original-source recovery loop without new relevant evidence. When old
+evidence is absent, mark UNKNOWN and test a minimal modern candidate.
 
 ---
 
@@ -244,8 +285,8 @@ Health score drives routing — skip down providers, prefer healthy ones.
 - **Repository is civilization bus** — GitHub/mine-seed is the shared state
 - **Runtime is life** — Local runtime keeps the system alive, observes, governs, remembers
 - **Cloud Workers are labor** — They mine, signal, recommend, push to GitHub
-- **Supersede, don't delete** — Mark old versions superseded, preserve history
-- **Archaeology before abstraction** — First unify facts, then unify interfaces, then沉淀结构, then write code
+- **Supersede, don't falsify** — Preserve authorized evidence and version lineage; user data correction, withdrawal and erasure still apply.
+- **Present problem before historical reconstruction** — Abstract the reusable mechanism, trigger, invariants and counterexample from verified evidence; compare against current sources and test the smallest useful change.
 
 ### Autonomous acceptance is owned by the main steward
 
@@ -328,8 +369,7 @@ Stop growing the capability list. Start making existing capabilities work togeth
 
 Applications and workloads do not define ACE capabilities. Finance, archaeology, research, and self-evaluation request reusable capabilities through the same governed path. Models, tools, local compute, APIs, and humans are replaceable execution resources behind that path.
 
-A mature system gets more restrained, not larger.
-It doesn't keep gaining new abilities — it keeps improving collaboration efficiency.
+A mature system improves collaboration rather than accumulating modules. Add or revise capabilities only when their measurable benefit outweighs complexity and an independent next use supports the change.
 
 ---
 

@@ -344,3 +344,31 @@ def test_survival_loop_route_enforces_contract_and_blocks_bad_registry(monkeypat
     assert blocked["success"] is False
     assert blocked["tried"] == []
     assert calls == []
+
+
+def test_project_entry_has_bounded_authority_navigation_and_current_memory_path():
+    """Check the local first-read surface, not a model's comprehension of it."""
+    manual = (ROOT / "AGENTS.md").read_text(encoding="utf-8")
+    marker = "## Project handoff / 接手坐标"
+    assert marker in manual
+    head = manual.split(marker, 1)[1].split("\n## ", 1)[0]
+    assert len(head) < 3200
+    for relative in (
+        "00_ROOT/COGNITIVE_CHARTER.md", "00_ROOT/ARCHITECTURE.md",
+        "SOURCE_OF_TRUTH.md", "ACE_USABLE_CAPABILITIES.md",
+        "docs/ACE_PROTOCOL_AND_SOUL_BOUNDARY.md",
+    ):
+        assert f"`{relative}`" in head
+        assert (ROOT / relative).is_file()
+    assert "MemoryGateway → MemoryIndex" in head
+    assert "PROPOSAL_ONLY" in head and "UNKNOWN" in head
+    assert "execution_authorized" not in head  # this navigation is not a receipt or gate
+    assert "The user is one observation source of the civilization." not in manual
+    assert "Archaeology before abstraction" not in manual
+
+    capability = (ROOT / "ACE_USABLE_CAPABILITIES.md").read_text(encoding="utf-8")
+    assert "MemoryGateway → MemoryIndex" in capability
+    assert "core/memory_kernel.py`、`core/memory_gateway.py` 是迁移候选" not in capability
+    architecture = (ROOT / "00_ROOT/ARCHITECTURE.md").read_text(encoding="utf-8")
+    assert "不需要合规层" not in architecture
+    assert "不是产品全局固定身份或凭证" in architecture
