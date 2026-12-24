@@ -68,6 +68,7 @@ class ContextualStatePacket:
         hypotheses = self._hypotheses(scene["hypotheses"], set(entities), facts, relations)
 
         fact_ids = {item["fact_id"] for item in facts}
+        relation_states = {item["relation_id"]: item["state"] for item in relations}
         active: list[dict[str, Any]] = []
         retracted: list[dict[str, Any]] = []
         for item in hypotheses:
@@ -81,7 +82,21 @@ class ContextualStatePacket:
                     }
                 )
             elif item["status"] == "ACTIVE":
-                active.append({**item, "epistemic_status": "HYPOTHESIS"})
+                mismatched = [
+                    relation_id for relation_id, required in item["required_relation_states"].items()
+                    if relation_states[relation_id] != required
+                ]
+                if mismatched:
+                    # Absence of an applicable relation is not proof of the
+                    # opposite hypothesis. Suspend the current interpretation
+                    # and preserve its original statement and requirements.
+                    retracted.append({
+                        **item, "epistemic_status": "HYPOTHESIS",
+                        "retraction_reason": "relation_condition_not_met",
+                        "relation_conditions_not_met": mismatched,
+                    })
+                else:
+                    active.append({**item, "epistemic_status": "HYPOTHESIS"})
 
         active.sort(key=lambda item: item["hypothesis_id"])
         retracted.sort(key=lambda item: item["hypothesis_id"])
@@ -103,6 +118,7 @@ class ContextualStatePacket:
             "competing_hypothesis_groups": groups,
             "learning_needs": self._learning_needs(active, fact_ids),
             "production_integration": False,
+            "write_action": None,
             "side_effects": {
                 "task_created": False,
                 "model_called": False,
@@ -242,12 +258,17 @@ class ContextualStatePacket:
     def _hypotheses(value: Any, entities: set[str], facts: list[dict[str, Any]], relations: list[dict[str, Any]]) -> list[dict[str, Any]]:
         if not isinstance(value, list) or not value:
             raise ValueError("hypotheses must be a non-empty list")
-        known = {item["fact_id"] for item in facts}.union(item["relation_id"] for item in relations)
         fact_ids = {item["fact_id"] for item in facts}
+        relation_ids = {item["relation_id"] for item in relations}
+        if fact_ids.intersection(relation_ids):
+            raise ValueError("fact and relation identities must be disjoint")
+        known = fact_ids | relation_ids
         rows: list[dict[str, Any]] = []
         seen: set[str] = set()
         for raw in value:
-            if not isinstance(raw, Mapping) or set(raw) != HYPOTHESIS_FIELDS:
+            if not isinstance(raw, Mapping) or not (
+                HYPOTHESIS_FIELDS <= set(raw) <= HYPOTHESIS_FIELDS | {"required_relation_states"}
+            ):
                 raise ValueError("hypothesis has missing or unknown fields")
             hypothesis_id = _text(raw["hypothesis_id"], "hypothesis_id")
             if hypothesis_id in seen:
@@ -267,6 +288,16 @@ class ContextualStatePacket:
                 raise ValueError("hypothesis entities must be declared in scene")
             if set(row["supported_by"]).difference(known):
                 raise ValueError("unknown support reference")
+            relation_support = relation_ids.intersection(row["supported_by"])
+            required = raw.get("required_relation_states", {})
+            if not isinstance(required, Mapping) or not set(required) <= relation_support:
+                raise ValueError("relation condition must name a declared supporting relation")
+            # Old references denoted an active relation. An inactive or other
+            # observed state can be relevant too, but must be named explicitly.
+            row["required_relation_states"] = {
+                relation_id: _text(required.get(relation_id, "ACTIVE"), "required relation state")
+                for relation_id in sorted(relation_support)
+            }
             # Falsifiers deliberately name future observable facts.  They may
             # be absent now (the normal case) and become active only when a
             # later packet contains the same FACT-* identity.  Keep the

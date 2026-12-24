@@ -342,7 +342,9 @@ class FreeResearchSandbox:
             "competing_hypothesis_groups", "learning_needs", "production_integration", "side_effects", "packet_hash",
             "identity_attestation",
         }
-        if set(value) != required:
+        if not (required <= set(value) <= required | {"write_action"}):
+            return False
+        if value.get("write_action") is not None:
             return False
         if value.get("contract_version") != "ace.contextual_state_packet.v1":
             return False

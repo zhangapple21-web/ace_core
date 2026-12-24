@@ -137,3 +137,137 @@ def test_research_candidate_adapter_uses_only_candidate_provenance_and_stays_res
     assert packet["side_effects"]["model_called"] is False
 
 
+
+
+def test_same_atoms_different_relation_state_changes_research_selection():
+    """No new facts or hypotheses: only the observed relation changes."""
+    builder = ContextualStatePacket()
+    scene = _scene()
+    scene["hypotheses"][0]["falsified_by"] = ["FACT-A-ACCOUNT"]
+    scene["hypotheses"][1]["falsified_by"] = ["FACT-A-INDEPENDENT"]
+    baseline = builder.build(scene)
+    scene["relations"][0]["state"] = "INACTIVE"
+    changed = builder.build(scene)
+    assert baseline["relevant_facts"] == changed["relevant_facts"]
+    assert [h["hypothesis_id"] for h in changed["active_hypotheses"]] == ["HYP-A-DECEPTION"]
+    assert changed["retracted_hypotheses"][0]["retraction_reason"] == "relation_condition_not_met"
+    assert changed["retracted_hypotheses"][0]["epistemic_status"] == "HYPOTHESIS"
+    assert {need["fact_id"] for need in changed["learning_needs"]} == {"FACT-A-INDEPENDENT"}
+
+
+def test_existing_sandbox_turn_changes_next_probe_using_relation_requirements(tmp_path):
+    """Same knowledge/constraints, different relation state; real next-turn selection."""
+    import json
+    from core.free_zone_autonomy import FreeZoneAutonomy
+
+    scene = _scene()
+    scene["hypotheses"][0].update(
+        required_relation_states={"REL-A-B": "ACTIVE"},
+        falsified_by=["FACT-A-ACCOUNT"])
+    scene["hypotheses"][1].update(
+        supported_by=["FACT-DOOR-CLOSED", "REL-A-B"],
+        required_relation_states={"REL-A-B": "INACTIVE"},
+        falsified_by=["FACT-A-INDEPENDENT"])
+    results = []
+    for state in ("ACTIVE", "INACTIVE"):
+        scene["relations"][0]["state"] = state
+        packet = ContextualStatePacket().build(scene)
+        root = tmp_path / state
+        autonomy = FreeZoneAutonomy(root, git_observer=lambda: {"status": "UNAVAILABLE"},
+                                    selection_seed_factory=lambda: 17)
+        # PASS is for the bounded snapshot experiment, not for any hypothesis.
+        autonomy.sandbox.record_experiment(
+            experiment_id="EXP-SNAPSHOT", hypothesis="Retain the observed relation snapshot",
+            method="record fixture", outcome="PASS", evidence={"snapshot": "recorded"},
+            metadata={"contextual_state_packet": packet})
+        autonomy.sandbox.distill("EXP-SNAPSHOT")
+        original = (root / "experiments" / "EXP-SNAPSHOT.json").read_bytes()
+        report = autonomy.run_turn()
+        assert report["claim"]["source_kind"] == "contextual_learning_need"
+        record = json.loads((root / "experiments" / f"{report['execution']['experiment_id']}.json").read_text())
+        assert record["outcome"] == "INCONCLUSIVE"
+        assert record["production_integration"] is False
+        assert record["metadata"]["contextual_state_packet"]["packet_hash"] == packet["packet_hash"]
+        assert packet["write_action"] is None
+        assert (root / "experiments" / "EXP-SNAPSHOT.json").read_bytes() == original
+        results.append(record["evidence"]["fact_id"])
+    assert results == ["FACT-A-ACCOUNT", "FACT-A-INDEPENDENT"]
+
+
+def test_relation_requirements_cannot_refer_to_unrelated_or_missing_support():
+    scene = _scene()
+    scene["hypotheses"][0]["required_relation_states"] = {"REL-NOT-IN-SCENE": "ACTIVE"}
+    with pytest.raises(ValueError, match="relation condition must name"):
+        ContextualStatePacket().build(scene)
+
+
+def test_context_revision_does_not_reopen_old_probe_after_relation_changes(tmp_path):
+    from core.free_zone_autonomy import FreeZoneAutonomy
+    from copy import deepcopy
+    import json
+
+    autonomy = FreeZoneAutonomy(tmp_path, git_observer=lambda: {"status": "UNAVAILABLE"},
+                                selection_seed_factory=lambda: 17)
+    scene = _scene()
+    scene["hypotheses"][0].update(required_relation_states={"REL-A-B": "ACTIVE"},
+                                  falsified_by=["FACT-A-ACCOUNT"])
+    scene["hypotheses"][1].update(supported_by=["FACT-DOOR-CLOSED", "REL-A-B"],
+                                  required_relation_states={"REL-A-B": "INACTIVE"},
+                                  falsified_by=["FACT-A-INDEPENDENT"])
+
+    def snapshot(scene, eid):
+        packet = ContextualStatePacket().build(scene)
+        autonomy.sandbox.record_experiment(experiment_id=eid, hypothesis="Observe a relation",
+            method="record snapshot", outcome="PASS", evidence={"snapshot": "recorded"},
+            metadata={"contextual_state_packet": packet})
+        autonomy.sandbox.distill(eid)
+        return packet
+
+    old = snapshot(scene, "EXP-OLD")
+    old_path = tmp_path / "experiments" / "EXP-OLD.json"
+    old_bytes = old_path.read_bytes()
+    # Same packet identity in a different scene is not the same lineage.
+    another = deepcopy(scene)
+    another["scope"] = "other-scene"
+    for row in another["facts"]:
+        row["scope"] = another["scope"]
+    snapshot(another, "EXP-OTHER")
+    scene["relations"][0]["state"] = "INACTIVE"
+    new = snapshot(scene, "EXP-NEW")
+    # A delayed historical probe cannot turn the previous state into a new one.
+    autonomy.sandbox.record_experiment(experiment_id="EXP-OLD-REPLAY",
+        hypothesis="Repeat old observation", method="record absence", outcome="INCONCLUSIVE",
+        evidence={"missing": "FACT-A-ACCOUNT"},
+        metadata={"contextual_state_packet": old, "source_kind": "contextual_learning_need"})
+    autonomy.sandbox.distill("EXP-OLD-REPLAY")
+    pending = autonomy._contextual_learning_candidates({})
+    assert {(p["parent_experiment_id"], p["learning_need"]["fact_id"]) for p in pending} == {
+        ("EXP-NEW", "FACT-A-INDEPENDENT"), ("EXP-OTHER", "FACT-A-ACCOUNT")}
+    report = autonomy.run_turn(max_experiments=2)
+    observed = []
+    for executed in report["executions"]:
+        row = json.loads((tmp_path / "experiments" / f"{executed['experiment_id']}.json").read_text())
+        observed.append(row["evidence"]["parent_packet_hash"])
+    assert old["packet_hash"] not in observed
+    assert new["packet_hash"] in observed
+    assert old_path.read_bytes() == old_bytes
+
+
+def test_distilled_need_cannot_be_substituted_for_packet_need(tmp_path):
+    import json
+    from core.free_zone_autonomy import FreeZoneAutonomy, _digest
+
+    autonomy = FreeZoneAutonomy(tmp_path)
+    packet = ContextualStatePacket().build(_scene())
+    autonomy.sandbox.record_experiment(experiment_id="EXP-SCENE", hypothesis="Snapshot",
+        method="record", outcome="PASS", evidence={"record": "present"},
+        metadata={"contextual_state_packet": packet})
+    autonomy.sandbox.distill("EXP-SCENE")
+    assert autonomy._contextual_learning_candidates({})
+    path = tmp_path / "distillations" / "EXP-SCENE.json"
+    row = json.loads(path.read_text())
+    row["contextual_state"]["learning_needs"][0]["fact_id"] = "FACT-DIFFERENT"
+    row.pop("distillation_hash")
+    row["distillation_hash"] = _digest(row)
+    path.write_text(json.dumps(row))
+    assert autonomy._contextual_learning_candidates({}) == []
