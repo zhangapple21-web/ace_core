@@ -421,6 +421,7 @@ class KnowledgeReuseGate:
             "mode": self.mode,
             "enabled": self.enabled,
             "would_write": False,
+            "write_action": None,  # plan itself is read-only; attach is separate
             "index_status": "NOT_READ",
             "selected": [],
             "skipped": [],
@@ -665,11 +666,11 @@ class KnowledgeReuseGate:
         from core.mirror_constitution import validate_data_boundary
 
         def refuse(reason: str):
-            return {"status": "HOLD", "reason": reason, "guidance": [], "sources": []}
+            return {"status": "HOLD", "reason": reason, "guidance": [], "sources": [], "write_action": None}
 
         if (self.settings.get("public_research_context_enabled") is not True
                 or not self.may_write(_text(getattr(task, "task_id", "")))):
-            return {"status": "DISABLED", "guidance": [], "sources": []}
+            return {"status": "DISABLED", "guidance": [], "sources": [], "write_action": None}
 
         def public_declared(record):
             outputs = getattr(record, "outputs", None)
@@ -682,7 +683,7 @@ class KnowledgeReuseGate:
         pointers = [row for row in (getattr(task, "evidence", None) or [])
                     if isinstance(row, dict) and row.get("kind") == "archived_knowledge"]
         if not pointers:
-            return {"status": "NO_HELD_REFERENCE", "guidance": [], "sources": []}
+            return {"status": "NO_HELD_REFERENCE", "guidance": [], "sources": [], "write_action": None}
         if len(pointers) > 3 or task_archive_coverage(task):
             return refuse("ARCHIVE_COVERAGE_INCOMPLETE")
         index, status = self.load_index()
@@ -725,7 +726,7 @@ class KnowledgeReuseGate:
         encoded = json.dumps(guidance, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
         if len(encoded) > PUBLIC_RESEARCH_CONTEXT_BYTES or len({row["source"] for row in guidance}) != len(guidance):
             return refuse("RESEARCH_CONTEXT_BUDGET_OR_DUPLICATE")
-        return {"status": "PREPARED_ADVISORY", "guidance": guidance,
+        return {"status": "PREPARED_ADVISORY", "guidance": guidance, "write_action": None,
                 "sources": [row["source"] for row in guidance], "bytes": len(encoded),
                 "context_sha256": hashlib.sha256(encoded).hexdigest()}
 
@@ -844,7 +845,7 @@ def _experience_payload_reason(candidate: Any, payload: Any) -> Optional[str]:
     origin = payload.get("conclusion_origin")
     if origin is not None and not isinstance(origin, str):
         return "EXPERIENCE_RECORD_UNVERIFIED"
-    if origin in {"UNVERIFIED_TASK_RESULT", "TASK_HYPOTHESIS"}:
+    if origin in {"UNVERIFIED_TASK_RESULT", "TASK_HYPOTHESIS", "EXPLICIT_CONCLUSION"}:
         return "EXPERIENCE_RECORD_UNVERIFIED"
     if origin == "VERIFIED_TASK_RESULT":
         # New automatic deposits claim a verified *result*, not a verified
@@ -935,40 +936,15 @@ def _candidate_failure_reason(candidate: Any, index: Optional[Dict[str, Any]],
 
 def _verified_experience_verification(verification: Any) -> bool:
     """Validate the evidence projection stored in Experience.verification."""
-    if not isinstance(verification, dict) or verification.get("status") != "VERIFIED":
-        return False
-    if not _text(verification.get("verifier")) or not _text(verification.get("verified_at")):
-        return False
-    if not _text(verification.get("result_ref")) or not _text(verification.get("verification_ref")):
-        return False
-    try:
-        groups = int(verification.get("independent_evidence_groups", 0) or 0)
-    except (TypeError, ValueError):
-        return False
-    refs = verification.get("evidence_refs")
-    return groups >= 2 and isinstance(refs, list) and len({
-        _text(ref).strip() for ref in refs if _text(ref).strip()
-    }) >= 2
+    from core.outcome_receipt import OutcomeReceiptRecorder
+    return (OutcomeReceiptRecorder._valid_proof_fields(verification)
+            and verification.get("status") == "VERIFIED")
 
 
 def _verified_receipt(receipt: Any, task_id: str) -> bool:
     """Validate the existing receipt's minimum independent-evidence fields."""
-    if not isinstance(receipt, dict) or receipt.get("status") != "VERIFIED":
-        return False
-    if _text(receipt.get("task_id")) != task_id:
-        return False
-    if not _text(receipt.get("verifier")) or not _text(receipt.get("verified_at")):
-        return False
-    if not _text(receipt.get("result_ref")) or not _text(receipt.get("verification_ref")):
-        return False
-    try:
-        groups = int(receipt.get("independent_evidence_groups", 0) or 0)
-    except (TypeError, ValueError):
-        return False
-    refs = receipt.get("evidence_refs")
-    return groups >= 2 and isinstance(refs, list) and len({
-        _text(ref).strip() for ref in refs if _text(ref).strip()
-    }) >= 2
+    return (_verified_experience_verification(receipt)
+            and receipt.get("task_id") == task_id)
 
 
 def _qualified_experience(candidate: Any, workspace: Optional[Path],

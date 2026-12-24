@@ -7,6 +7,8 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
+from core.outcome_receipt import OutcomeReceiptRecorder
+
 
 class DailyGrowthLedger:
     def __init__(
@@ -291,29 +293,10 @@ class DailyGrowthLedger:
         result reference, a verification reference, and two independent
         evidence groups, all bound to the task and calendar day.
         """
-        outputs = task.outputs if isinstance(task.outputs, dict) else {}
-        receipt = outputs.get("verified_outcome_receipt")
-        if not isinstance(receipt, dict):
+        receipt = OutcomeReceiptRecorder.current_verified_receipt(task)
+        if receipt is None or not receipt["verified_at"].startswith(day):
             return None
-        if receipt.get("status") != "VERIFIED":
-            return None
-        if receipt.get("task_id") != task.task_id:
-            return None
-        if not str(receipt.get("verified_at", "")).startswith(day):
-            return None
-        evidence_refs = receipt.get("evidence_refs")
-        if not isinstance(evidence_refs, list) or len([ref for ref in evidence_refs if isinstance(ref, str) and ref]) < 2:
-            return None
-        try:
-            independent_groups = int(receipt.get("independent_evidence_groups", 0))
-        except (TypeError, ValueError):
-            independent_groups = 0
-        if independent_groups < 2:
-            return None
-        if not isinstance(receipt.get("result_ref"), str) or not receipt["result_ref"]:
-            return None
-        if not isinstance(receipt.get("verification_ref"), str) or not receipt["verification_ref"]:
-            return None
+        evidence_refs = list(dict.fromkeys(ref.strip() for ref in receipt["evidence_refs"]))
         return {
             "task_id": task.task_id,
             "result_ref": receipt["result_ref"],
@@ -427,7 +410,8 @@ class DailyGrowthLedger:
                 verified_outcomes.append(verified_outcome)
             pending_receipt = outputs.get("outcome_receipt")
             if (
-                isinstance(pending_receipt, dict)
+                OutcomeReceiptRecorder.current_verified_receipt(task) is None
+                and isinstance(pending_receipt, dict)
                 and pending_receipt.get("status") == "PENDING_EXTERNAL_VERIFICATION"
                 and str(pending_receipt.get("staged_at", "")).startswith(date)
             ):

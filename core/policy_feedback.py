@@ -79,21 +79,11 @@ class PolicyCardStore:
 
     @classmethod
     def _eligible_receipt(cls, receipt: Any) -> Optional[Dict[str, Any]]:
-        if not isinstance(receipt, dict) or receipt.get("status") != "VERIFIED":
+        if not OutcomeReceiptRecorder._valid_proof_fields(receipt) or receipt.get("status") != "VERIFIED":
             return None
-        raw_refs = receipt.get("evidence_refs")
-        if not isinstance(raw_refs, list):
-            return None
-        refs = list(dict.fromkeys(ref.strip() for ref in raw_refs if isinstance(ref, str) and ref.strip()))
-        try:
-            groups = int(receipt.get("independent_evidence_groups", 0))
-        except (TypeError, ValueError, OverflowError):
-            groups = 0
-        if len(refs) < 2 or groups < 2:
-            return None
-        if not all(cls._text(receipt.get(key)) for key in ("result_ref", "verification_ref", "verified_at", "verifier")):
-            return None
-        return {**receipt, "evidence_refs": refs, "independent_evidence_groups": groups}
+        refs = list(dict.fromkeys(ref.strip() for ref in receipt["evidence_refs"]))
+        return {**receipt, "evidence_refs": refs}
+
 
     def _build_card(self, task: Any) -> Optional[Dict[str, Any]]:
         """Derive a local research hint from current, result-bound evidence."""

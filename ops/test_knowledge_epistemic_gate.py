@@ -91,11 +91,13 @@ def test_verified_work_may_still_reach_a_long_term_tier(tmp_path):
     deposition = ExperienceDeposition(str(tmp_path))
     conclusion = "independently verified boundary"
 
-    experience = deposition.deposit(
-        task("RQ-verified", conclusion=conclusion, receipt=verified_receipt()),
-        "constraint",
-        conclusion=conclusion,
-    )
+    verified_task = task("RQ-verified", conclusion=conclusion)
+    verified_task.result = {"summary": conclusion}
+    OutcomeReceiptRecorder().verify(
+        verified_task, result_ref="fixture://result", verification_ref="fixture://verify",
+        evidence_refs=["fixture://e0", "fixture://e1"], independent_evidence_groups=2,
+        verifier="fixture_verifier")
+    experience = deposition.deposit(verified_task, "constraint", conclusion=conclusion)
 
     assert experience.experience_type == "constraint"
     assert experience.epistemic_status == "RULE"

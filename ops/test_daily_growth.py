@@ -24,15 +24,12 @@ def test_daily_growth_counts_archives_and_production_but_not_health_probes():
             "response_sha256": "abc",
             "at": "2026-08-25T10:00:00",
         }]
-        task.outputs["verified_outcome_receipt"] = {
-            "status": "VERIFIED",
-            "task_id": task.task_id,
-            "verified_at": "2026-08-25T10:01:00",
-            "result_ref": "test://result",
-            "verification_ref": "test://verification",
-            "evidence_refs": ["test://source-a", "test://source-b"],
-            "independent_evidence_groups": 2,
-        }
+        from core.outcome_receipt import OutcomeReceiptRecorder
+        task.result = {"finding": "verified bounded result"}
+        OutcomeReceiptRecorder().verify(task, result_ref="test://result",
+            verification_ref="test://verification", evidence_refs=["test://source-a", "test://source-b"],
+            independent_evidence_groups=2, verifier="fixture-reviewer",
+            verified_at="2026-08-25T10:01:00")
         task.audit_log.append({
             "event": "transition",
             "from": "approved",
@@ -522,3 +519,31 @@ def test_eligible_pending_model_work_is_reported_as_unserved():
 
 
 
+
+
+def test_growth_counts_current_proof_not_stale_or_duplicate_evidence(tmp_path):
+    from core.outcome_receipt import OutcomeReceiptRecorder
+    pool = TaskPool(str(tmp_path / "tasks"))
+    task = pool.create_task("Verify artifact", creator="test")
+    task.result = {"finding": "verified outcome"}
+    task.outputs["model_task_admission"] = {"eligible": True, "classification": "reasoning"}
+    recorder = OutcomeReceiptRecorder()
+    recorder.stage(task)
+    proof = recorder.verify(task, result_ref="fixture://result",
+        verification_ref="fixture://verification", evidence_refs=["fixture://a", "fixture://b"],
+        independent_evidence_groups=2, verifier="fixture-reviewer",
+        verified_at="2026-12-24T20:00:00")
+    task.outputs["outcome_receipt"]["staged_at"] = "2026-12-24T19:00:00"
+    pool.update_task(task)
+    ledger = DailyGrowthLedger(pool, str(tmp_path / "report.json"))
+    good = ledger.build("2026-12-24")
+    assert good["verified_outcome_count"] == 1
+    assert good["pending_outcome_verification_count"] == 0
+    task.result = {"finding": "superseded without verification"}
+    pool.update_task(task)
+    bad = ledger.build("2026-12-24")
+    assert bad["verified_outcome_count"] == 0
+    task.result = {"finding": "verified outcome"}
+    proof["evidence_refs"] = ["fixture://a", "fixture://a"]
+    pool.update_task(task)
+    assert ledger.build("2026-12-24")["verified_outcome_count"] == 0

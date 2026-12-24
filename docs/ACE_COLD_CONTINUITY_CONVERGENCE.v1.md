@@ -648,3 +648,31 @@ Validator 对历史引用不计独立证据的规则不变。只存准备收据�
 本轮最终 Python 3.12.16 本地针对性回归：197 passed，包含经验沉淀/
 回流、政策卡、知识索引与 daemon、Researcher/Validator 合同、非收敛、
 执行合同、WorkerCapsule、人格寻址及 daemon 接线；未执行全量。
+
+### 2026-12-24：核验绑定 → 冷接手实际行为
+
+本轮不新增海马体、规则引擎或验证者。借鉴 Soar 程序性学习的
+适用条件/反例检验，审计现有的 `OutcomeReceiptRecorder.verify/stage`
+→ `ExperienceDeposition.deposit/deposit_from_task` →
+`KnowledgeReuseGate.plan/attach` → `render_task_capsule` 真实路径。
+
+- 原版实际失败：重复引用可以生成 VERIFIED；变更结果后 stage 仍声称 VERIFIED；
+  显式提供的结论、跨任务证明或变更结果可以借旧收据写成 constraint；
+  重新沉淀会返回旧已验证等级；DailyGrowthLedger 同时统计已经验证与待验证。
+  针对性的 7 个基线反例失败。新增真实 TaskPool→冷索引→新人简报反例在
+  原始 deposition 下实际选择了错误规则（不是仅格式问题）。
+- 复用原收据组件，检查真实字符串/不同引用/整数证据组且组数不超不同引用数。
+  核对当前 task/result hash；显式结论必须等于当前已验证文本才能进入验证版本；
+  降级先于原有查找，避免重新返回已失效等级。旧显式结论保留为历史而不再
+  由新的复用闸门把它当规则。政策提示与归档读取共用证据形状检查；
+  历史无结果绑定的收据不计入当前每日已验证结果，不删除或改写历史。
+- 实际同意图第二任务：原版选择“Never inspect the artifact.”；修订后
+  未绑定候选不进入切片，原记录保留。沉淀真正绑定的结果、冷重编译后，
+  同一任务取得“Inspect original artifact before retrying.”的精确引用，
+  原 WorkerCapsule 接收该引用而非错误记录。收据 `write_action: null` 仅用于
+  只读 plan/公开指导投影；计划前后持久 task 字节语义未变，实际 attach
+  仍是原授权写入而非只读。前一轮单模型调用的合成 A/B 与撤回反例仍通过。
+- 234 项关联 pytest 通过（Python 3.12.16）；未跑全量。独立核验由受控 fixture
+  提供，结构校验不是独立证据来源真实性认证。未新增真实独立核验者、
+  未调真实模型、不推断主观意识或泛化结果、不改 main，旧数据无批量迁移。
+  回退只需 revert 本次候选提交；不重写已存在的历史资产。

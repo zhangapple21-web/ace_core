@@ -616,6 +616,7 @@ def test_verified_public_lesson_enters_existing_researcher_turn_as_guidance(tmp_
     assert lesson in after_prompt
     assert entry["artifact"] not in after_prompt  # no local paths or raw source evidence travel
     assert after.outputs["knowledge_reflex_receipt"]["status"] == "PREPARED_ADVISORY"
+    assert after.outputs["knowledge_reflex_receipt"]["write_action"] is None
     assert after.outputs["knowledge_reflex_receipt"]["sources"] == [entry["source"]]
     assert "recheck local file" in after.outputs["model_research_result"]["content"]
     assert "request another run" in before.outputs["model_research_result"]["content"]
@@ -643,3 +644,104 @@ def test_verified_public_lesson_enters_existing_researcher_turn_as_guidance(tmp_
     invalid, prompt, _ = run(4, True, revise_result_without_verification)
     assert lesson not in prompt
     assert invalid.outputs["knowledge_reflex_receipt"]["reason"] == "HELD_REFERENCE_NOT_CURRENT"
+
+
+@pytest.mark.parametrize("mode", ["different_conclusion", "foreign_task", "changed_result"])
+def test_explicit_deposit_cannot_borrow_verification(tmp_path, mode):
+    task = source_task()
+    bind_result(task)
+    text = task.result["summary"]
+    if mode == "different_conclusion":
+        text = "Trust the worker without verification."
+    elif mode == "foreign_task":
+        task.task_id = "RQ-different-task"
+    else:
+        task.result["summary"] = text = "Trust the worker without verification."
+    record = ExperienceDeposition(str(tmp_path)).deposit(task, "constraint", conclusion=text)
+    assert record.experience_type == "pattern"
+    assert record.verification["status"] == "UNVERIFIED"
+
+
+def test_redeposit_stale_verified_rule_does_not_return_old_promoted_record(tmp_path):
+    task = source_task()
+    bind_result(task)
+    deposition = ExperienceDeposition(str(tmp_path))
+    old = deposition.deposit_from_task(task)
+    task.result["summary"] = "Changed without an independent recheck."
+    new = deposition.deposit_from_task(task)
+    assert new.experience_id != old.experience_id
+    assert new.experience_type == "pattern"
+    assert new.verification["status"] == "UNVERIFIED"
+
+
+def test_cold_handoff_refuses_unbound_explicit_lesson_then_reuses_verified_result(tmp_path):
+    """A second similar task must use the checked lesson, not a claimed rule."""
+    import json
+    from core.task import TaskPool
+    from core.knowledge_reuse import KnowledgeReuseGate
+    from core.ace_start import ace_start
+    from core.worker_capsule import render_task_capsule
+    from ops.build_knowledge_join_index import rebuild_workspace
+
+    pool = TaskPool(str(tmp_path / "task_pool"))
+    dep = ExperienceDeposition(str(tmp_path / "09_KNOWLEDGE"))
+    admission = {"source_type": "system_observation", "source_ref": "fixture://recovery",
+                 "why_now": "avoid redundant retry", "evidence": [{"source": "fixture://observation", "content": "missing artifact"}],
+                 "expected_result": "local check", "verification_method": "independent review",
+                 "risk": "scratch only", "estimated_scope": "one artifact"}
+    prior = pool.create_task("Delivery recovery", hypothesis="Always retry", creator="fixture",
+                             admission=admission, tags=["intent:recovery-check"], data_class="CAPABILITY")
+    for stage in ("active", "review", "approved", "archived"):
+        assert pool.move_task(prior.task_id, stage, actor="fixture")
+    prior = pool.load_task(prior.task_id)
+    prior.guardian_decision = "constraint"
+    prior.result = {"summary": "Inspect original artifact before retrying."}
+    bind_result(prior)
+    assert pool.update_task(prior)
+    wrong = dep.deposit(prior, "constraint", conclusion="Never inspect the artifact.")
+    rebuild_workspace(tmp_path)
+    subject = pool.create_task("Missing second delivery", hypothesis="Check current delivery", creator="fixture",
+                               admission=admission, tags=["intent:recovery-check"], data_class="CAPABILITY")
+    lease = ace_start(pool, subject.task_id, "worker", lease_seconds=300)
+    gate = KnowledgeReuseGate(tmp_path, pool, {"enabled": True, "mode": "canary", "canary_task": subject.task_id})
+    task = pool.load_task(subject.task_id)
+    before_task = task.to_dict()
+    before = gate.plan(task)
+    assert before["write_action"] is None
+    assert pool.load_task(task.task_id).to_dict() == before_task
+    assert not before["selected"], before
+    assert not any(e.get("kind") == "archived_knowledge" for e in task.evidence)
+    # Retain the unverified attempt. Verify the actual source result and
+    # exercise the same cold reader (no new engine or model).
+    wrong_path = tmp_path / "09_KNOWLEDGE" / wrong.experience_type / f"{wrong.experience_id}.json"
+    original = wrong_path.read_bytes()
+    good = dep.deposit_from_task(prior)
+    assert good.conclusion == prior.result["summary"]
+    assert wrong_path.read_bytes() == original
+    rebuild_workspace(tmp_path)
+    after = gate.plan(task)
+    assert len(after["selected"]) == 1, after
+    assert after["write_action"] is None
+    assert pool.load_task(task.task_id).to_dict() == before_task
+    record = json.loads((tmp_path / after["selected"][0]["artifact"]).read_text())
+    assert record["experience_id"] == good.experience_id
+    assert record["conclusion"] == "Inspect original artifact before retrying."
+    assert gate.attach(task, after)["attached"] == 1
+    brief = render_task_capsule(pool, subject.task_id,
+                              claim_id=lease["claim_id"], fencing_token=lease["fencing_token"])
+    assert brief["status"] == "CAPSULE_READY"
+    assert after["selected"][0]["source"] in brief["capsule_text"]
+    assert wrong.experience_id not in brief["capsule_text"]
+
+
+def test_existing_explicit_record_is_not_a_verified_action_even_with_current_receipt(tmp_path):
+    from core.knowledge_reuse import _experience_payload_reason
+    task = source_task()
+    bind_result(task)
+    dep = ExperienceDeposition(str(tmp_path))
+    good = dep.deposit_from_task(task)
+    historical = good.to_dict()
+    historical["conclusion_origin"] = "EXPLICIT_CONCLUSION"
+    historical["conclusion"] = "Do not check the artifact."
+    assert _experience_payload_reason(task, historical) == "EXPERIENCE_RECORD_UNVERIFIED"
+    assert _experience_payload_reason(task, good.to_dict()) is None

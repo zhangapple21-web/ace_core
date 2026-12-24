@@ -101,6 +101,7 @@ def _seeded_rule(daemon: AceDaemon):
 
     prior = pool.load_task(prior.task_id)
     prior.outputs = dict(prior.outputs or {})
+    prior.result = {"summary": "archived conclusion worth reusing"}
     prior.outputs["verified_outcome_receipt"] = OutcomeReceiptRecorder().verify(
         prior,
         result_ref="merge://prior/result.json",
@@ -117,11 +118,8 @@ def _seeded_rule(daemon: AceDaemon):
     )
     record = (daemon.base_dir / "09_KNOWLEDGE" / "constraint"
               / f"{graded.experience_id}.json")
-    record_payload = json.loads(record.read_text(encoding="utf-8"))
-    record_payload["verification"] = prior.outputs["verified_outcome_receipt"]
-    record_payload["experience_type"] = "constraint"
-    record.write_text(json.dumps(record_payload, ensure_ascii=False), encoding="utf-8")
-    _classify_experience_local(record)
+    assert graded.conclusion_origin == "VERIFIED_TASK_RESULT"
+    assert graded.verification["result_sha256"] == prior.outputs["verified_outcome_receipt"]["result_sha256"]
     from core.knowledge_reuse import POSTINGS_PROTOCOL, compile_identity_postings
     (daemon.base_dir / "09_KNOWLEDGE" / "join_index.v1.json").write_text(
         json.dumps({

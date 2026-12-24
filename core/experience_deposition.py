@@ -303,6 +303,7 @@ class ExperienceDeposition:
         refs = receipt.get("evidence_refs", []) if isinstance(receipt, dict) else []
         bound = (
             bool(text) and isinstance(receipt, dict)
+            and OutcomeReceiptRecorder.current_verified_receipt(task) is not None
             and verification.get("status") == "VERIFIED"
             and receipt.get("task_id") == task.task_id
             and receipt.get("result_sha256") == digest
@@ -430,10 +431,24 @@ class ExperienceDeposition:
             experience_type = "observation"
 
         verification = self._verification_state(task)
+        actual, origin, current_verification = self._automatic_conclusion(task, verification)
         if isinstance(conclusion, str) and conclusion.strip():
-            resolved_conclusion, conclusion_origin = conclusion, "EXPLICIT_CONCLUSION"
+            # A supplied summary cannot borrow a receipt for different text.
+            if origin == "VERIFIED_TASK_RESULT" and conclusion.strip() == actual:
+                resolved_conclusion, conclusion_origin, verification = actual, origin, current_verification
+            else:
+                resolved_conclusion, conclusion_origin = conclusion, "EXPLICIT_CONCLUSION"
+                if verification.get("status") == "VERIFIED":
+                    verification = {"status": "UNVERIFIED", "reason": "explicit_conclusion_not_bound"}
         else:
-            resolved_conclusion, conclusion_origin, verification = self._automatic_conclusion(task, verification)
+            resolved_conclusion, conclusion_origin, verification = actual, origin, current_verification
+
+        downgrade_reason = ""
+        if experience_type in LONG_TERM_TYPES and verification["status"] != "VERIFIED":
+            downgrade_reason = "downgraded_from_{}:{}".format(
+                experience_type, verification.get("reason", "unverified")
+            )
+            experience_type = MAX_UNVERIFIED_TYPE
 
         # An independently verified result is a different immutable observation
         # from an earlier unverified deposit of the same task and kind. Bind its
@@ -459,7 +474,8 @@ class ExperienceDeposition:
                 return current
 
         existing = self._find_existing(task.task_id, experience_type)
-        if existing is not None and (not verified_revision or (
+        if existing is not None and (
+            (not verified_revision and existing.verification.get("status") != "VERIFIED") or (
                 existing.conclusion_origin == conclusion_origin and existing.conclusion == resolved_conclusion
                 and existing.verification == verification and existing.data_class == getattr(task, "data_class", "PRIVATE"))):
             # A re-deposit of something already on file must still carry its
@@ -473,13 +489,6 @@ class ExperienceDeposition:
                 existing.depositing_lane = lane
                 self._persist_lane_only(existing)
             return existing
-
-        downgrade_reason = ""
-        if experience_type in LONG_TERM_TYPES and verification["status"] != "VERIFIED":
-            downgrade_reason = "downgraded_from_{}:{}".format(
-                experience_type, verification.get("reason", "unverified")
-            )
-            experience_type = MAX_UNVERIFIED_TYPE
 
         if not verified_revision:
             exp_id = self._experience_id(task.task_id, experience_type)
@@ -520,6 +529,7 @@ class ExperienceDeposition:
                 not concurrent
                 or concurrent.source_task_id != task.task_id
                 or concurrent.experience_type != experience_type
+                or (verification.get("status") != "VERIFIED" and concurrent.verification.get("status") == "VERIFIED")
             ):
                 raise RuntimeError(f"experience_identity_collision:{exp_id}")
             self._index_experience(concurrent, exp_path)
@@ -533,6 +543,7 @@ class ExperienceDeposition:
                 not concurrent
                 or concurrent.source_task_id != task.task_id
                 or concurrent.experience_type != experience_type
+                or (verification.get("status") != "VERIFIED" and concurrent.verification.get("status") == "VERIFIED")
             ):
                 raise RuntimeError(f"experience_identity_collision:{exp_id}")
             self._index_experience(concurrent, exp_path)
