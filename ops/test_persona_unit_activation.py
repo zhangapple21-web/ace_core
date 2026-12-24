@@ -201,3 +201,45 @@ def test_compact_activation_digest_binds_valid_new_route_revision(monkeypatch, t
                                         payload={"summary": "synthetic"}, seen_capsule_hash=old["capsule_hash"])
     assert result["status"] == "REFUSED"
     assert pool._find_task_file(task_id).read_bytes() == before
+
+
+def test_ablate_role_version_binding_on_real_return_after_definition_change(tmp_path, monkeypatch):
+    """Both arms see the same role change; only pinned handoff detects stale work.
+
+    Legacy hint compatibility is intentional, not proof of a permission bypass.
+    Compare the actual return consumer, independently of any model's prose.
+    """
+    pinned = _hint()
+    legacy = {key: pinned[key] for key in ("persona", "capability", "method")}
+    old_pool, old_id, old_creds = _start(tmp_path / "legacy", legacy)
+    new_pool, new_id, new_creds = _start(tmp_path / "pinned", pinned)
+    old_brief = render_task_capsule(old_pool, old_id, **old_creds)
+    new_brief = render_task_capsule(new_pool, new_id, **new_creds)
+    assert old_brief["status"] == new_brief["status"] == "CAPSULE_READY"
+    assert old_brief["persona_activation"]["status"] == "UNPINNED_LEGACY"
+    assert new_brief["persona_activation"]["status"] == "RESOLVED_ADVISORY"
+    # Both retain the same return protocol and task rules. Only pinned carries
+    # the narrow duties and a version digest, not the full persona matrix.
+    for section in ("RETURN PROTOCOL", "FORBIDDEN", "STOP"):
+        assert "== " + section in old_brief["capsule_text"]
+        assert "== " + section in new_brief["capsule_text"]
+    assert new_brief["char_count"] <= new_brief["char_budget"]
+    assert new_brief["persona_activation"]["execution_authorized"] is False
+    monkeypatch.setitem(matrix.PERSONA_DEFS["scholar"], "duties", ["Revised fixture duties"])
+    new_before = new_pool._find_task_file(new_id).read_bytes()
+    payload = {"summary": "Synthetic handoff result"}
+    legacy_return = submit_task_capsule_result(old_pool, old_id, **old_creds,
+        actor="fixture-worker", payload=payload, seen_capsule_hash=old_brief["capsule_hash"])
+    pinned_return = submit_task_capsule_result(new_pool, new_id, **new_creds,
+        actor="fixture-worker", payload=payload, seen_capsule_hash=new_brief["capsule_hash"])
+    assert legacy_return["status"] == "SUBMITTED"
+    assert pinned_return["status"] == "REFUSED"
+    assert new_pool._find_task_file(new_id).read_bytes() == new_before
+    latest = render_task_capsule(new_pool, new_id, **new_creds)
+    assert latest["persona_activation"]["status"] == "HOLD"
+    # No role is guessed/reloaded on changed definitions; the task itself
+    # can still proceed with the current valid, role-free brief.
+    assert latest["status"] == "CAPSULE_READY"
+    resumed = submit_task_capsule_result(new_pool, new_id, **new_creds,
+        actor="fixture-worker", payload=payload, seen_capsule_hash=latest["capsule_hash"])
+    assert resumed["status"] == "SUBMITTED"

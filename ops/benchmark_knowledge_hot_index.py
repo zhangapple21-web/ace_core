@@ -15,7 +15,7 @@ from types import SimpleNamespace
 from core.experience_deposition import ExperienceDeposition
 from core.knowledge_reuse import HOT_CANDIDATE_LIMIT, KnowledgeReuseGate, identity_keys, lookup_identity_postings
 from core.outcome_receipt import OutcomeReceiptRecorder
-from core.task import TaskPool
+from core.task import Task, TaskPool
 from ops import build_knowledge_join_index as builder
 
 
@@ -30,7 +30,7 @@ def measure(fn, repetitions=100):
             "p95_ms": round(values[int(.95 * (len(values)-1))], 4)}
 
 
-def run(size, matching=1):
+def run(size, matching=1, *, compare_scan=False):
     with tempfile.TemporaryDirectory(prefix="ace-hot-bench-") as name:
         root = Path(name)
         pool = TaskPool(str(root / "task_pool"))
@@ -56,9 +56,9 @@ def run(size, matching=1):
         directory=root/"task_pool"/"archived"
         for i in range(size-matching):
             tid=f"RQ-BENCH-{i:06d}"
-            (directory/f"{tid}.json").write_text(json.dumps(
-                {"task_id":tid,"status":"archived","data_class":"CAPABILITY",
-                 "tags":[f"intent:unrelated-{i}"],"outputs":{}}),encoding="utf-8")
+            row = Task(task_id=tid, title="Unrelated synthetic task", status="archived",
+                       data_class="CAPABILITY", tags=[f"intent:unrelated-{i}"])
+            (directory/f"{tid}.json").write_text(json.dumps(row.to_dict()),encoding="utf-8")
         builder.ROOT=root
         builder.KNOWLEDGE=knowledge
         builder.KNOWLEDGE_INDEX=knowledge/"index.json"
@@ -76,6 +76,60 @@ def run(size, matching=1):
         target=SimpleNamespace(task_id="RQ-SUBJECT",status="active",data_class="CAPABILITY",
                                tags=["intent:bench"],outputs={},references=[],evidence=[])
         keys=identity_keys(target)
+        comparison = {}
+        if compare_scan:
+            # Remove only the derived accelerator. Keep the same archive,
+            # evidence, query, budgets and current verification logic.
+            # Explicit dry-run fallback is an existing diagnostic entry, not
+            # a production feature flag or an old-version emulation.
+            legacy_payload = {key: value for key, value in payload.items()
+                              if not key.startswith("identity_")}
+            legacy_path = knowledge / "join_index.ablation.json"
+            legacy_path.write_text(json.dumps(legacy_payload), encoding="utf-8")
+            legacy = KnowledgeReuseGate(root, pool, {"enabled": True, "mode": "dry-run",
+                "index_path": "09_KNOWLEDGE/join_index.ablation.json",
+                "allow_legacy_archive_scan": True})
+            original_read = pool._read_task
+            reads = [0]
+            def counted(path):
+                reads[0] += 1
+                return original_read(path)
+            pool._read_task = counted
+            def signature(result):
+                return sorted((entry["source"], entry["archived_task"], entry["artifact"])
+                              for entry in result["selected"])
+            hot = gate.plan(target)
+            hot_reads = reads[0]
+            reads[0] = 0
+            scanned = legacy.plan(target)
+            scan_reads = reads[0]
+            assert scanned["selection_mode"] == "LEGACY_OFFLINE_SCAN"
+            assert hot["selection_mode"] == "COMPILED_POSTINGS"
+            assert signature(hot) == signature(scanned)
+            assert hot["archive_coverage"] == scanned["archive_coverage"]
+            assert hot_reads == matching and scan_reads == size
+            pool._read_task = original_read
+            def scan():
+                result = legacy.plan(target)
+                assert signature(result) == signature(hot)
+                assert result["archive_coverage"] == hot["archive_coverage"]
+            comparison = {
+                "same_selected_evidence": True,
+                "hot_task_file_reads": hot_reads,
+                "scan_task_file_reads": scan_reads,
+                "offline_scan_plan": measure(scan, 15),
+            }
+            # Removing postings must not silently activate an archive scan
+            # in a write-capable mode or opt-in-free reader.
+            for mode in ("dry-run", "canary"):
+                blocked = KnowledgeReuseGate(root, pool, {"enabled": True, "mode": mode,
+                    "index_path": "09_KNOWLEDGE/join_index.ablation.json",
+                    "allow_legacy_archive_scan": mode == "canary",
+                    "canary_task": target.task_id})
+                result = blocked.plan(target)
+                assert result["reason"] == "COMPILED_INDEX_REQUIRED"
+                assert not result["selected"] and not result["would_write"]
+            comparison["missing_postings_blocked"] = True
         pool.list_tasks=lambda *a,**k: (_ for _ in ()).throw(AssertionError("archive scan in hot benchmark"))
         def plan():
             result=gate.plan(target)
@@ -88,10 +142,10 @@ def run(size, matching=1):
                 "cold_build_ms":round(cold,3),"cold_load_ms":round(prime,3),
                 "warm_lookup":measure(lambda: lookup_identity_postings(index,keys),1000),
                 "warm_plan_with_real_task_and_artifact_recheck":measure(plan,100),
-                "index_bytes":builder.INDEX_PATH.stat().st_size}
+                "index_bytes":builder.INDEX_PATH.stat().st_size, **comparison}
 
 
 if __name__=="__main__":
     print(json.dumps({"python":platform.python_version(),"machine":platform.machine(),
                       "synthetic":True,"model_calls":0,
-                      "cases":[run(n) for n in (100,1000,10000)] + [run(10000,3),run(10000,8),run(10000,16)]},indent=2))
+                      "cases":[run(n,3,compare_scan=True) for n in (100,1000,10000)] + [run(10000,8),run(10000,16)]},indent=2))
