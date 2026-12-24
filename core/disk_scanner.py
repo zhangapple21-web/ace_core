@@ -24,6 +24,7 @@ from collections import Counter
 from .identity import Identity
 from .lexicon import Lexicon
 from .memory_index import MemoryIndex
+from .personal_adapter import MEMORY_TYPE as PERSONAL_MEMORY_TYPE, CATEGORY as PERSONAL_CATEGORY
 
 
 class DiskScanner:
@@ -54,6 +55,48 @@ class DiskScanner:
         self.lexicon = lexicon
         self.memory_index = memory_index
 
+    def _is_memory_store_path(self, path: Path) -> bool:
+        """Do not make the authoritative memory file its own input."""
+        if path.name.casefold() == "memory_index.json":
+            return True
+        index_file = getattr(self.memory_index, "index_file", None)
+        if index_file is None:
+            return False
+        try:
+            return path.samefile(index_file)
+        except OSError:
+            return False
+
+    @staticmethod
+    def _is_memory_store_document(content: str) -> bool:
+        """Recognize native snapshots/records even after a user renames them.
+
+        This is a self-ingestion boundary for the existing memory format,
+        not a general classifier for arbitrary private files or authorization.
+        """
+        if not content.lstrip().startswith(("{", "[")):
+            return False
+        try:
+            value = json.loads(content)
+        except (ValueError, RecursionError):
+            # A damaged reserved preference record is not public material.
+            return PERSONAL_MEMORY_TYPE in content or "personal-owner:" in content
+        if isinstance(value, dict):
+            entries = value.get("entries")
+            if isinstance(entries, list) and {"version", "identity", "entry_count"} <= value.keys():
+                return True
+            rows = [value, *(entries if isinstance(entries, list) else [])]
+        elif isinstance(value, list):
+            rows = value
+        else:
+            return False
+        # A standalone expanded scoped record, or an older/partial export,
+        # is never generic material, even if its data_class has been edited.
+        return any(isinstance(row, dict) and (
+            row.get("type") == PERSONAL_MEMORY_TYPE
+            or row.get("category") == PERSONAL_CATEGORY
+        ) for row in rows)
+
     def scan_path(
         self,
         root_path: str,
@@ -79,6 +122,7 @@ class DiskScanner:
             "interesting_files": [],
             "skipped_dirs": 0,
             "indexed_count": 0,
+            "protected_memory_skips": 0,
         }
 
         file_count = 0
@@ -104,6 +148,10 @@ class DiskScanner:
                 results["by_extension"][ext] = results["by_extension"].get(ext, 0) + 1
 
                 if ext in self.INTERESTING_EXTENSIONS:
+                    if self._is_memory_store_path(fpath):
+                        results["protected_memory_skips"] += 1
+                        file_count += 1
+                        continue
                     try:
                         size = fpath.stat().st_size
                     except Exception:
@@ -121,6 +169,11 @@ class DiskScanner:
                     if auto_index and size < 500 * 1024:
                         try:
                             content = fpath.read_text(encoding="utf-8", errors="ignore")
+                            if self._is_memory_store_document(content):
+                                results["protected_memory_skips"] += 1
+                                results["interesting_files"].pop()
+                                file_count += 1
+                                continue
                             title = f"{fname} ({fpath.parent.name})"
                             classifications = self.lexicon.classify(content[:2000])
                             category = classifications[0]["category"] if classifications else "未分类"

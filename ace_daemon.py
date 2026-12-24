@@ -1581,6 +1581,7 @@ class AceDaemon:
             "scanned": 0,
             "new_files": 0,
             "new_indexed": 0,
+            "protected_memory_skips": 0,
             "new_concepts_added": 0,
             "details": [],
         }
@@ -1598,6 +1599,7 @@ class AceDaemon:
                 )
                 files_count = scan_result.get("files", 0)
                 indexed = scan_result.get("indexed_count", 0)
+                protected = scan_result.get("protected_memory_skips", 0)
 
                 last_scan[path] = {
                     "last_scanned_at": datetime.now().isoformat(),
@@ -1608,11 +1610,13 @@ class AceDaemon:
                 results["scanned"] += 1
                 results["new_files"] += scan_result.get("interesting_count", 0)
                 results["new_indexed"] += indexed
+                results["protected_memory_skips"] += protected
                 results["details"].append({
                     "path": path,
                     "files": files_count,
                     "interesting": scan_result.get("interesting_count", 0),
                     "indexed": indexed,
+                    "protected_memory_skips": protected,
                 })
             except Exception as e:
                 self._log_error("disk_scan", str(e), f"path={path}")
