@@ -47,6 +47,28 @@ assert any(
         .get("r2_revision_proposal", {}).get("required", [])
     for rule in _feedback_schema.get("allOf", [])
 ), "HOLD must be representable without pretending evidence gates passed"
+# Sovereign referral states must not be representable as non-referral records.
+_referral_gate = any(
+    rule.get("if", {}).get("properties", {}).get("r2_revision_proposal", {})
+        .get("properties", {}).get("status", {}).get("enum")
+        == ["R1_REFERRAL", "SOVEREIGN_DECIDED"]
+    and rule.get("then", {}).get("properties", {}).get("r2_revision_proposal", {})
+        .get("properties", {}).get("sovereign_review_required", {}).get("const") is True
+    and "sovereign_trigger_refs" in rule.get("then", {}).get("properties", {})
+        .get("r2_revision_proposal", {}).get("required", [])
+    for rule in _feedback_schema.get("allOf", [])
+)
+assert _referral_gate, "R1_REFERRAL and SOVEREIGN_DECIDED must require explicit sovereign referral"
+_decided_rule = next(
+    rule for rule in _feedback_schema.get("allOf", [])
+    if rule.get("if", {}).get("properties", {}).get("r2_revision_proposal", {})
+        .get("properties", {}).get("status", {}).get("const") == "SOVEREIGN_DECIDED"
+)
+assert _decided_rule.get("else", {}).get("properties", {}).get("sovereign_review", {}).get("type") == "null", (
+    "sovereign_review must remain null before SOVEREIGN_DECIDED"
+)
+print("   referral states require sovereign trigger; decision record is state-bound: PASSED")
+
 print("   three records, fixed categories, bounded R2 layers, HOLD gate: PASSED")
 
 # 1. 账本漂移修复：代码层面 _transition 内包裹 _ledger_open/_ledger_close
