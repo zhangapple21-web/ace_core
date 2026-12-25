@@ -345,3 +345,43 @@ The P1 authority-relation audit separately records capability cards under `09_KN
 
 **PR-C disposition:** no unified capability authorization surface is proven by this source pass. Keep PR-B integration blocked pending per-executor authorization mapping and the policy questions already listed in §10. No production code, permission model, capability registry or route was changed by this audit.
 
+
+
+### 9.12 Repository synchronization and publication side-effect audit
+
+This pass separated three sync implementations that must not be drawn as one curator-controlled path.
+
+| Lane | Observed wiring | Actual write/push boundary | Current source conclusion |
+|---|---|---|---|
+| `CoreSyncer` (ace-core motherplate) | `AceDaemon.run_once()` calls `self.core_syncer.sync()` when `runtime.allow_repository_sync` is true and the instance exists | Builds a fixed motherplate allowlist (`AGENTS.md`, `README.md`, `ace_daemon.py`, plus `.py` under `core/` and `ops/`, `.md` under `docs/` and `00_ROOT/`); rejects pre-existing staged files, checks data boundary and credential-like patterns, enforces file-count/debounce/head checks, then stages, commits and pushes | A real daemon-reachable automatic push lane exists behind an explicit runtime opt-in; it does not call RepositoryCurator for a per-pack decision |
+| `RepositoryCurator → SyncManager` | Curator `wakeup()` can generate a signed plan and call `execute_plan()`; daemon cycle calls only `observe_ecosystem()`, not `wakeup()` | SyncManager defaults `dry_run=True`, `push_enabled=False`; additionally requires `curator_secret` and a valid signed plan | The daemon constructs SyncManager without a secret or non-default flags, so this instance is fail-closed/non-pushing; the explicit curator execution route is not proven daemon-reachable |
+| Legacy `RepoSyncer` (mine-seed) | Constructed when `allow_repository_sync` is true and mine-seed is found | `RepoSyncer.sync(..., push=True)` defaults to add/commit/push without a curator signature or AuthorityContract check | The daemon's `export_artifacts_and_sync()` explicitly defers direct `syncer.sync()` and marks sync as `deferred_to_curator`; no active call to `self.syncer.sync()` was found in the inspected daemon source. The object is constructed but the sync method's daemon reachability is not established |
+
+#### 9.12.1 CoreSyncer details and limits
+
+- `AceDaemon.__init__` reads `runtime.allow_repository_sync`, defaulting to `false`; `ace_config.example.json` also sets it to false.
+- When enabled, `_init_export_sync()` constructs CoreSyncer for the ace-core checkout, targeting `origin/main`.
+- The daemon's end-of-cycle path calls `CoreSyncer.sync()` directly after the curator observation stage. The curator stage itself only calls `observe_ecosystem(trigger="daemon_cycle")` and explicitly reports that repository decisions are reserved for an explicit curator entry.
+- CoreSyncer defaults its data class to `PRIVATE`; the daemon passes `ACE_CORE_SYNC_DATA_CLASS`, also defaulting to `PRIVATE`. `validate_data_boundary(target="EXTERNAL")` rejects PRIVATE. An operator must explicitly set the data class to PUBLIC before this lane can pass the data-class gate; the code also screens common credential-like patterns, but that regex is not comprehensive DLP or per-file human review.
+- If the gate passes, `sync()` pushes the allowlisted manifest automatically. There is no per-run curator signature, per-file approval receipt, or AuthorityContract permission check in this call chain. This is a source-level control gap relative to a strict reading of "Curator alone decides every repository publication"; it may instead be an intentionally separate motherplate-maintenance lane. The intended policy must be clarified before changing it.
+- The allowlist is deliberately narrow and does not include `CURRENT_STATE.md`, `02_MEMORY/`, or `research/`. Do not widen it as part of this audit.
+
+#### 9.12.2 Curator lane is not the same as the daemon's sync lane
+
+The source contains an apparent architectural mismatch between the Curator documentation ("only authority to decide sync") and current daemon wiring:
+1. The daemon constructs RepositoryCurator and a SyncManager.
+2. The periodic cycle calls the Curator's observation method only; it does not call `wakeup()`.
+3. The periodic cycle separately calls CoreSyncer, which can commit/push under the runtime opt-in and its own data-boundary/allowlist gates.
+4. SyncManager is constructed with defaults (`dry_run=True`, `push_enabled=False`) and no `curator_secret`; `execute_plan()` refuses when the secret is missing.
+
+Do not collapse this into "Curator controls all Git pushes". The evidence supports a distinct motherplate CoreSyncer path and an unactivated Curator/SyncManager path. The legacy RepoSyncer is only instantiated and its direct sync call is explicitly deferred in the inspected daemon.
+
+#### 9.12.3 Policy questions (not resolved by this audit)
+
+- Is CoreSyncer intended to be a narrowly autonomous motherplate maintenance lane, distinct from curator-governed knowledge publication, or must every remote write be authorized by a curator decision?
+- If it is a separate lane, is the single `allow_repository_sync` opt-in plus PUBLIC data classification sufficient, or should a per-run approval/receipt be required?
+- Should the old RepositoryCurator docstring/role description be narrowed to knowledge curation rather than all repository synchronization?
+- Should the legacy RepoSyncer be retired, made explicitly non-pushing by default, or remain dormant until a separate migration decision?
+
+No code or runtime setting was changed. No daemon, repository sync, commit, or push was executed by this audit.
+
