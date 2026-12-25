@@ -12,7 +12,7 @@ from __future__ import annotations
 
 import hashlib
 import json
-from datetime import datetime
+from datetime import datetime, timezone
 from typing import Any, Mapping
 
 CONTRACT_VERSION = "ace.host_protocol.pr_b.v0.1"
@@ -71,7 +71,9 @@ def _mapping(value: Any, label: str) -> Mapping[str, Any]:
 def _text(value: Any, label: str) -> str:
     if not isinstance(value, str) or not value.strip():
         raise ProtocolValidationError("NONEMPTY_STRING_REQUIRED", label)
-    return value.strip()
+    if value != value.strip():
+        raise ProtocolValidationError("NONCANONICAL_STRING", label)
+    return value
 
 
 def _string_list(value: Any, label: str) -> list[str]:
@@ -132,7 +134,7 @@ def validate_slice(
     version = record["slice_version"]
     if isinstance(version, bool) or not isinstance(version, int) or version < 1:
         raise ProtocolValidationError("SLICE_VERSION_INVALID")
-    if record["slice_type"] not in SLICE_TYPES:
+    if not isinstance(record["slice_type"], str) or record["slice_type"] not in SLICE_TYPES:
         raise ProtocolValidationError("SLICE_TYPE_INVALID")
     _mapping(record["content"], "content")
     _string_list(record["source_refs"], "source_refs")
@@ -153,7 +155,8 @@ def validate_slice(
         ref = _mapping(expected_ref, "expected_ref")
         if _text(ref.get("slice_id"), "expected_ref.slice_id") != record["slice_id"]:
             raise ProtocolValidationError("SLICE_ID_MISMATCH", record["slice_id"])
-        if ref.get("slice_version") != version:
+        ref_version = ref.get("slice_version")
+        if isinstance(ref_version, bool) or not isinstance(ref_version, int) or ref_version != version:
             raise ProtocolValidationError("SLICE_VERSION_MISMATCH", record["slice_id"])
         if ref.get("hash") != supplied_hash:
             raise ProtocolValidationError("SLICE_REFERENCE_HASH_MISMATCH", record["slice_id"])
@@ -210,8 +213,11 @@ def assemble_tensor_context(
     if "shared_history_refs" in source:
         _string_list(source["shared_history_refs"], "shared_history_refs")
     for field in ("open_work", "failed_counterexamples"):
-        if field in source and not isinstance(source[field], list):
-            raise ProtocolValidationError("ARRAY_REQUIRED", field)
+        if field in source:
+            if not isinstance(source[field], list):
+                raise ProtocolValidationError("ARRAY_REQUIRED", field)
+            for index, item in enumerate(source[field]):
+                _mapping(item, f"{field}[{index}]")
 
     if not isinstance(source["selected_slices"], list):
         raise ProtocolValidationError("ARRAY_REQUIRED", "selected_slices")
@@ -239,6 +245,8 @@ def assemble_tensor_context(
 def validate_route_decision(
     route_input: Mapping[str, Any],
     tensor_context: Mapping[str, Any],
+    *,
+    now: datetime | None = None,
 ) -> dict[str, Any]:
     """Validate a route proposal against one assembled context.
 
@@ -261,9 +269,9 @@ def validate_route_decision(
         raise ProtocolValidationError("TENSOR_CONTEXT_DIGEST_MISMATCH")
 
     _text(route["route_id"], "route_id")
-    if route["route_class"] not in ROUTE_CLASSES:
+    if not isinstance(route["route_class"], str) or route["route_class"] not in ROUTE_CLASSES:
         raise ProtocolValidationError("ROUTE_CLASS_INVALID")
-    if route["decision"] not in ROUTE_DECISIONS:
+    if not isinstance(route["decision"], str) or route["decision"] not in ROUTE_DECISIONS:
         raise ProtocolValidationError("ROUTE_DECISION_INVALID")
     selected = _string_list(route["selected_slice_ids"], "selected_slice_ids")
     suppressed = _string_list(route["suppressed_slice_ids"], "suppressed_slice_ids")
@@ -283,10 +291,18 @@ def validate_route_decision(
         raise ProtocolValidationError("ROUTE_EXPIRY_INVALID") from exc
     if expiry.tzinfo is None:
         raise ProtocolValidationError("ROUTE_EXPIRY_TIMEZONE_REQUIRED")
+    validation_time = now if now is not None else datetime.now(timezone.utc)
+    if not isinstance(validation_time, datetime) or validation_time.tzinfo is None:
+        raise ProtocolValidationError("VALIDATION_TIMEZONE_REQUIRED")
+    if expiry <= validation_time:
+        raise ProtocolValidationError("ROUTE_EXPIRED")
     if "required_capability" in route and route["required_capability"] is not None:
         _text(route["required_capability"], "required_capability")
-    if "tie_break_trace" in route and not isinstance(route["tie_break_trace"], list):
-        raise ProtocolValidationError("ARRAY_REQUIRED", "tie_break_trace")
+    if "tie_break_trace" in route:
+        if not isinstance(route["tie_break_trace"], list):
+            raise ProtocolValidationError("ARRAY_REQUIRED", "tie_break_trace")
+        for index, item in enumerate(route["tie_break_trace"]):
+            _mapping(item, f"tie_break_trace[{index}]")
 
     context_hash = digest(context)
     if route.get("tensor_context_hash") not in (None, context_hash):
