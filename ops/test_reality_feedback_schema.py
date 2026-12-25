@@ -128,4 +128,4 @@ premature_review["sovereign_review"] = copy.deepcopy(decided["sovereign_review"]
 expect_invalid(premature_review, "sovereign_review before SOVEREIGN_DECIDED")
 
 print("Reality Feedback JSON Schema: valid Draft 2020-12 schema")
-print("Contract cases: 8 passed")
+print("Contract cases: 9 passed")
