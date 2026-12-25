@@ -451,7 +451,7 @@ For daily status, see CURRENT_STATE.md.*
 
 ## DIGEST_STATE — External Structure Ingestion
 
-Before importing an external system, method, codebase, corpus, or historical artifact, follow `docs/ACE_DIGEST_STATE_PROTOCOL.v1.md`.
+Before importing an external system, method, codebase, corpus, or historical artifact, follow `04_PROTOCOLS/DIGEST_STATE.v1.md`.
 
 **Cold-start reflex:**
 
