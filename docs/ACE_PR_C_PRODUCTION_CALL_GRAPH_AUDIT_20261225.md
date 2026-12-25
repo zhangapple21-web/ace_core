@@ -744,3 +744,36 @@ A bounded repository search found no production consumer of `used_skill` that la
 This means current evidence can establish **template generated → template matched → template applied → task created**. It cannot establish **template improved task performance**, and certainly cannot establish the DIGEST_STATE second-similar-task behavior-change condition.
 
 **Disposition:** Skill usage telemetry exists; verified skill efficacy feedback is **NOT ESTABLISHED**. Any future activation/promotion design must add the measurement and return path to the existing skill record/manifest or its existing canonical learning substrate, not count uses as learning.
+
+
+### 9.23 Guardian writes principle-labelled Lexicon concepts before the Outcome Receipt stage
+
+**Source:** `ace_daemon.py`, `core/task_roles.py::Guardian.judge`, `core/delivery_protocols.py::protocol_errors`, `core/lexicon.py::Lexicon.add_concept`, `core/base_worker.py`, `core/memory_index.py`, `SOURCE_OF_TRUTH.md`.
+
+The daemon's current lifecycle order is:
+
+1. Validator processes approved work.
+2. Guardian reviews approved tasks with no prior `guardian_decision`.
+3. Guardian may set `verdict=axiom` when `len(task.evidence) >= 5` and there are no recorded counterexamples; or `verdict=constraint` for high/critical tasks with at least three evidence entries and no recorded counterexamples.
+4. After protocol checks, a promoted decision directly calls `Lexicon.add_concept()` with category `核心原则` or `治理原则`, source `guardian:<task_id>`, importance 80/65 and a definition prefixed `[Guardian-axiom]` / `[Guardian-constraint]`.
+5. Only in the later archival block does the daemon call `OutcomeReceiptRecorder.stage(task)`, which normally creates `PENDING_EXTERNAL_VERIFICATION`, then calls ExperienceDeposition.
+
+The current `protocol_errors()` checks protocol packet validity, evidence packet completeness and responsibility packet validity. It does not require a current VERIFIED Outcome Receipt. Therefore the Guardian-to-Lexicon write can occur before the later receipt staging and without the ExperienceDeposition write-side downgrade.
+
+`Lexicon.add_concept()` is append-only and persists immediately. Its record schema contains name, definition, category, related terms, examples, source, first-seen time and importance; it has no epistemic status, receipt binding, candidate/verified lifecycle or update path. A same-name concept returns `False` instead of being replaced. The Lexicon is subsequently read by BaseWorker, TaskRoles and MemoryIndex, so these principle-labelled entries are semantically visible to later work.
+
+**Boundary:** This is not the same storage operation as writing an `axiom/` or `constraint/` Experience record, and this audit does not claim that every Lexicon concept is a factual assertion. The issue is narrower and source-verifiable: a Guardian proposal labelled as a core/governance principle can enter the shared semantic vocabulary before the receipt-backed Experience gate has established it as a verified long-term rule. The vocabulary record itself cannot tell downstream readers that it was only a proposal.
+
+This conflicts with the stated `SOURCE_OF_TRUTH.md` rule that `Guardian.judge()` is a proposal and the write point is the receipt-backed gate, unless Lexicon principle entries are explicitly defined as non-authoritative candidates. No such epistemic distinction exists in the current Lexicon schema.
+
+**Other Lexicon writers are not automatically equivalent to this risk:** ConceptMiner extracts recurring terms, DiskScanner extracts structural JSON keys, and the legacy WebScout is behind a separate explicit opt-in. Those paths still need provenance/quality review, but term discovery is not itself the same as promoting a long-term rule. Guardian's `核心原则` / `治理原则` write is the immediate authority-boundary concern.
+
+**Safe repair boundary (not implemented here):**
+
+- Decide whether Lexicon is strictly a semantic vocabulary or is also allowed to hold authoritative principles. Do not let category names silently imply epistemic status.
+- If it is vocabulary-only, Guardian should not write an axiom/constraint proposal as an ordinary canonical concept before the existing receipt-backed admission succeeds; preserve it as a task-linked candidate using an existing candidate substrate.
+- If principle candidates must be visible to routing, make their candidate/unverified status and source task explicit to every reader; do not make them indistinguishable from settled principles.
+- After independent verification, reuse the existing Experience/receipt path and then project an approved semantic concept through one governed writer. Avoid adding a second receipt system or a parallel Lexicon.
+- Add a regression test proving that a Guardian axiom/constraint proposal without a current VERIFIED receipt cannot become an authoritative Lexicon principle, while ordinary term extraction and structural vocabulary discovery remain functional.
+
+**Disposition:** SOURCE_VERIFIED_SEMANTIC_WRITE_GAP. Main remains unchanged; no Lexicon or runtime artifact was modified by this audit.
