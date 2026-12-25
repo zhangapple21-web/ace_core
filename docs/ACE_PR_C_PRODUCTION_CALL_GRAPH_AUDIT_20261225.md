@@ -259,3 +259,28 @@ The initial audit's phrase “Guardian is a distinct workflow judgment that may 
 5. **DailyLearning semantics:** Keep its explicit Governor → TaskPool → Guardian → Archivist → ExperienceDeposition sequence distinct from other learning and Lexicon ingestion paths.
 
 **Disposition update:** The source pass has found multiple model egress surfaces and multiple direct Lexicon writers. This is not yet a defect verdict: some are intentionally scoped, conditional, or diagnostic. PR-D remains blocked on policy reconciliation and exhaustive caller/reachability evidence.
+
+
+### 9.6 Guardian → Lexicon → receipt staging → ExperienceDeposition — temporal ordering
+
+The daemon's main lifecycle makes the separation more consequential than a simple difference in storage format:
+
+1. _run_task_lifecycle_unlocked() loads approved tasks and calls Guardian.judge(task) when guardian_decision is empty.
+2. Inside Guardian.judge(), an axiom/constraint verdict can immediately call Lexicon.add_concept() after Guardian's evidence-count, counterexample, historical-lesson, and task-protocol checks. This Lexicon write happens before the daemon's later archive/deposition block.
+3. The daemon then calls Archivist.archive_task(task), calls OutcomeReceiptRecorder.stage(task), persists the task, and invokes _deposit_archived_experience(task, result).
+4. OutcomeReceiptRecorder.stage() creates a PENDING receipt under task.outputs["outcome_receipt"]; it is not a VERIFIED receipt.
+5. ExperienceDeposition._verification_state() specifically reads task.outputs["verified_outcome_receipt"]. If that field is absent or not VERIFIED, deposit() downgrades requested axiom/constraint to pattern.
+
+**Directly supported consequence:** the same task can therefore produce a Guardian-labelled axiom/constraint Lexicon concept, while its separate 09_KNOWLEDGE experience record is downgraded to pattern because the verified receipt is not yet present. The source does not show the Lexicon concept being retracted, relabelled, or transactionally coupled to the later experience downgrade. This is a cross-substrate epistemic divergence risk, not proof that a particular live task has already diverged.
+
+The receipt lifecycle also matters: stage() records pending evidence requirements after archive; verify() is a separate method that attaches verified_outcome_receipt only when concrete result and verification references, at least two evidence refs, and at least two independent evidence groups are supplied. The source pass did not establish that every staged task later receives verification, nor that a later verified receipt triggers a Lexicon reconciliation.
+
+**Policy boundary:** do not assume that 09_KNOWLEDGE's verified-receipt gate automatically governs Lexicon. The repository currently implements two different thresholds and two different write times. A future policy decision must explicitly choose among (a) Lexicon as a provisional concept index with a visibly provisional epistemic status, (b) delaying long-term Lexicon classification until the receipt gate passes, or (c) keeping both representations but adding a governed reconciliation/lineage contract. No option is selected by this audit.
+
+### 9.7 Writer inventory and test-scope correction
+
+A repository-wide add_concept( search on the audit base returned the Lexicon method definition and four direct call sites: Guardian, ConceptMiner, WebScout, and DiskScanner. This is a source-search inventory, not a formal AST proof.
+
+Do not read ops/test_knowledge_writers_are_named.py as a test that governs those four Lexicon writers. Its own module docstring and assertions concern attribution (depositing_lane) for records/artifacts written into the shared 09_KNOWLEDGE substrate (including capability cards, skills, mission rounds, and daemon-side deposition lanes). It does not assert that Guardian/ConceptMiner/WebScout/DiskScanner pass through KnowledgeGovernor or the verified-outcome receipt gate. The test is useful evidence for 09_KNOWLEDGE writer provenance, not evidence of a universal Lexicon admission policy.
+
+**Updated finding:** the main daemon lifecycle explicitly orders Guardian judgment and possible Lexicon insertion before Archivist receipt staging and ExperienceDeposition. The prior distinction between the two stores is therefore not merely conceptual: the code permits different epistemic outcomes for the same task unless a later reconciliation path exists. No such reconciliation was established in this pass.
