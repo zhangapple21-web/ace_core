@@ -401,3 +401,85 @@ The two types share a name but are not the same contract and do not form a conne
 **Updated conclusion:** the repository contains authority-contract designs and a standalone governance contract pipeline, but this source pass does not establish either as the active authorization gate for daemon side effects. In particular, neither was found on the CoreSyncer daemon push call chain. Treat role matrices, contract classes, and persisted contract records as design/implementation artifacts until a real caller and action-enforcement point are demonstrated.
 
 This is a bounded search conclusion, not a formal AST proof. No permissions, role matrices, contract callers, or runtime settings were changed.
+
+
+### 9.14 Cross-repository lineage and the historical environment behind today's split paths
+
+This section adds historical context to the current call-graph findings. It does not promote another repository into the current runtime or infer a dependency from repository names alone.
+
+#### 9.14.1 The original split was deliberate, not an accidental duplicate
+
+The committed `MEMORY.md` and 2026-06-28 archaeology report record an explicit 2026-06-27 decision:
+
+- `mine-seed` held archaeology outputs, lexicon, memory, reports, data, principles and protocols.
+- `ace_core` held Python runtime source and executable modules.
+- The repositories were intentionally independent because archaeology/data assets and source code had different evolution rates.
+- The original `ace_core` checkout was `ace_runtime/`; the 2026-06-28 report records the initial runtime environment under a Windows Telegram Desktop download/workspace path.
+- The initial repository policy excluded most JSON/ZIP/Markdown archaeology output and runtime state from the code repository. The historical `MEMORY.md` explicitly placed Markdown reports in mine-seed and code in ace_core.
+
+The same historical memory describes two distinct synchronization intentions:
+1. `CoreSyncer` ran at the end of the daemon cycle, with a 60-minute debounce, and pushed changed Python source.
+2. A separate `mine-seed sync` followed as an independent lane for civilization/knowledge artifacts.
+
+The 2026-06-28 archaeology report explains the CoreSyncer lane as a practical way to avoid frequent small pushes and keep the code repository history clean. It also describes Repository Curator as the intended single entry for knowledge/artifact publication.
+
+**Historical explanation for the current mismatch:** CoreSyncer and Curator were not necessarily two competing implementations created at the same time for the same artifact class. The earlier design separated *runtime source-code synchronization* from *knowledge/archive publication*. Later Curator documentation generalized its role to "the only Git entry", while a CoreSyncer daemon call remained in the runtime. The current source therefore contains a legacy boundary/wording collision: the old code-maintenance lane and the later curator-governed artifact lane are distinct in origin, but their authority descriptions overlap today.
+
+This is a stronger explanation than calling the direct CoreSyncer path an arbitrary bypass. It still leaves a present-day policy question: whether code-maintenance pushes remain a separate governed lane or must now be routed through the same curator decision/receipt model.
+
+#### 9.14.2 Cross-repository responsibilities, as evidenced by repository maps and current recovery contracts
+
+| Repository | Historical / current declared role | Relationship to ace_core | Do not infer |
+|---|---|---|---|
+| `R1` | Minimal philosophical source/identity surface | Upstream conceptual source; R1 artifacts are preserved separately in archaeology | Not a runtime dependency |
+| `r1-archaeology` | R1 source fragments and provenance-oriented analysis | Historical evidence input | Not a live protocol provider |
+| `mine-seed` | R1-ROOT-164 seed, principles, protocols, civilization memory and historical runtime artifacts | Foundation/reference and historical artifact lane; optional in current restore | Not the current daemon or TaskPool owner |
+| `ace_core` | Current modern runtime, daemon, TaskPool, worker execution, memory and governance code | Canonical production runtime | Not a universal owner of every cross-repo artifact |
+| `ace-task-queue` | Separate task wall, collaboration cards, queue protocol and lifecycle evidence | Human/multi-window coordination transport | Not the production TaskPool; current recovery map explicitly calls it an independent queue experiment, not TaskPool source of truth |
+| `ace-knowledge-forge` | Knowledge DAG, discovery, experiments, hypotheses, rejected/verified records, R1 structure transformations | Knowledge research/archaeology source | Not a second daemon or live MemoryIndex |
+| `ace-capability-registry` | Capability inventory, verification, routing-health evidence and role contracts | Evidence/candidate source for capability reuse | Not proof that its registry is loaded as the production authorization gate |
+| `ace-skill-vault` | Registered reusable Skill source of truth; versioned skill content, provenance and validation | Supplies registered capability artifacts to host environments | Registration is not automatic runtime loading or action authorization |
+| `ace-structure-steward` | Repository source-of-truth map, lineage, audit, freeze/archive decisions and governance evidence | Observes and audits ace_core and sibling repositories | Does not own the daemon or authorize its runtime side effects merely by documenting policy |
+| `ace-salvage` | Evidence-preserving recovery from the 2026-09-10 Git objects incident and later runtime-root asset preservation | Backup/evidence recovery lane | Not a production source tree |
+| `ace-host-adapter-lab` | Experimental read-only host/MCP adapter | Projects bounded read views of ace_core | Explicitly not admitted to production; host labels are not authenticated identities or permissions |
+| `aum-protocol` | Cross-repository / cross-civilization Mission collaboration protocol | Shared protocol reference | Not a daemon scheduler or task-state authority |
+| `ace-video-kingdom` | Independent video production domain with its own control plane and production gates | Domain consumer/dispatch integration | Not part of ace_core's runtime kernel |
+
+The 2026-09-30 recovery map states that ace_core is the only core runtime and that capability/knowledge/governance repositories are optional extensions, not core startup prerequisites. It separately identifies ace-video-kingdom as a domain runtime and not a replacement for ace_core.
+
+#### 9.14.3 Why today's architecture has several similar-looking systems
+
+The evidence supports a layered historical explanation:
+
+1. **R1 / mine-seed period — preserve the civilization's semantic assets.** Principles, lexicon, archaeology, protocols and memory were treated as long-lived assets. Runtime code was separated so it could evolve faster.
+2. **Early ACE Runtime — make the ideas executable.** The system moved from script-driven tools toward task-first lifecycle, daemon, workers, MinerPool and a five-role closure. The 2026-06-28 report explicitly identifies this transition.
+3. **Specialized repository period — split stewardship by artifact domain.** Task cards, knowledge research, capability evidence, registered Skills, repository governance and salvage each received separate repositories/windows. These repositories preserve their own records and review processes; they are not all runtime modules.
+4. **Consolidation period — keep one production lifecycle while retaining external evidence stores.** Current recovery contracts designate AceDaemon + TaskPool in ace_core as the only modern runtime lifecycle. Old schedulers, awareness loops, roundtables and mine-seed heartbeat loops are historical evidence or semantic sources, not alternate production loops.
+5. **Current audit period — distinguish declared authority from actual call reachability.** The fact that a repository or contract exists does not prove a production caller. The fact that a production caller exists does not prove it uses the sibling repository's policy.
+
+This history makes several current observations understandable:
+- The old mine-seed and ace_core duplicate module names reflect a period of semantic/code separation and later selective absorption, not necessarily two intended live owners.
+- The standalone task queue is a collaboration bus for windows and evidence; the production TaskPool is embedded in ace_core because task state, leases and fencing must have one runtime authority.
+- Capability Registry and Skill Vault are different lifecycle stages: capability discovery/verification versus registered reusable Skill content. Neither automatically grants execution rights.
+- Knowledge Forge stores research and rejected/verified knowledge history; ExperienceDeposition is a runtime ingestion path. They should not be merged solely because both contain "knowledge".
+- Structure Steward is an external governance/audit plane. It can identify drift and policy conflicts without being a runtime permission enforcement point.
+
+#### 9.14.4 Environment evidence and limits
+
+The June 2026 artifacts explicitly show Windows paths (`C:\Users\USER\Downloads\Telegram Desktop\ace_runtime`, `C:\tmp\mine-seed`, and the original `ace_runtime/` checkout). Later September governance artifacts describe Windows C:/D: workspaces, multiple Qoder/TRAE/Codex windows, and shared working trees. The October host-adapter lab also documents Windows subprocess/stdio behavior.
+
+These records support the conclusion that the historical production/runtime and multi-window execution environment was Windows-centered, with multiple host/agent windows sharing or coordinating over local repositories and explicit task cards. They do **not**, by themselves, establish every earlier Mac/TRAE orchestration detail or prove which host process was alive during every later run. Host-specific orchestration and machine-local execution should remain separate evidence dimensions.
+
+The current cross-repository map is a dated recovery/governance snapshot, not a complete live dependency graph. The repository's own 2026-10-01 map says its 19-repository inventory does not represent all cross-repository dependencies; the 2026-10-04 survey explicitly labels itself evidence input and leaves several repositories unscanned. Accordingly, the table above is a role/authority map with bounded confidence, not a formal build DAG.
+
+#### 9.14.5 Implications for PR-D and the next audit pass
+
+Before proposing a unified authorization or sync architecture, the next pass should:
+- trace whether the current runtime reads any registry, queue, knowledge or skill artifact from sibling repositories at startup or during a task;
+- distinguish human/window task transport from daemon TaskPool state;
+- distinguish code synchronization, knowledge publication, Skill registration and evidence backup as separate write classes;
+- map each write class to its own approver, receipt, destination and recovery path;
+- preserve one production lifecycle owner and avoid starting historical second schedulers;
+- avoid copying a second registry/knowledge/queue runtime into ace_core merely to make repository boundaries look uniform.
+
+No sibling repository was modified, no checkout was cloned, no runtime was started, and no synchronization was performed by this audit.
