@@ -700,3 +700,30 @@ The tracked `main` tree contains no `09_KNOWLEDGE/skills/` artifacts. The actual
 #### Clarification to §9.19: tested closure versus live verifier
 
 `SOURCE_OF_TRUTH.md` records a historical non-mock TaskPool/Validator/Guardian/Archivist/ExperienceDeposition closure in which an unverified proposal was downgraded and a later receipt-qualified proposal reached a long-term tier. This confirms that the existing write-side gate has been exercised end-to-end. The repository tests also call `OutcomeReceiptRecorder.verify()` directly with fixture proof. Neither fact identifies a continuously running production caller that obtains and independently validates those sources before calling `verify()`. The external reviewer explicitly writes sandbox-only candidate reviews and does not mutate TaskPool. A manual or external verifier outside this repository may exist, but its identity, authorization, evidence custody and production connection remain **UNVERIFIED**.
+
+
+### 9.21 Production SkillGenerator call-site inventory and runtime artifact visibility
+
+A second call-site pass confirms the two writer paths are both wired from `AceDaemon`:
+
+- The normal lifecycle invokes `generate_skill_from_task(task)` after the task is archived and the pending receipt is staged.
+- The separate `skill_registration` cycle stage invokes `analyze_archived_tasks()` over up to 100 archived tasks whenever the cycle is not dry-run.
+- `SkillGenerator` is constructed with the daemon's real `TaskPool` and injected into `TaskCreator`; the match/read path is therefore part of the normal runtime, not an isolated utility.
+
+The existing skill-writer attribution test deliberately constructs two unreceipted archived tasks and asserts that a skill file is produced with `depositing_lane=skill-generator`. This is currently a provenance-attribution test only. It does not assert that unverified examples are admitted correctly; it exposes the absence of a skill-admission assertion.
+
+The `09_KNOWLEDGE/skills` directory is not tracked in the current Git tree. Its runtime manifest and skill artifacts must be inspected on the actual host before any legacy skill can be classified as active, stale, verified or safe to retire. This audit therefore records the runtime inventory as **BLOCKED / UNVERIFIED**, not empty.
+
+**Required acceptance tests for a future bounded repair:**
+
+1. Two unverified archived tasks do not create a reusable skill through either writer path.
+2. One verified + one unverified task does not meet the two-source admission threshold.
+3. Two distinct task IDs with current result-bound VERIFIED receipts can create only a candidate, with both receipts and result hashes preserved.
+4. The task currently being archived cannot count as a prior independent example.
+5. Duplicate source refs, duplicate task IDs, copied reposts and one source split into multiple URLs do not inflate independent evidence.
+6. A candidate cannot be returned by `find_matching_skill()` until its activation/behavior receipt is satisfied.
+7. A legacy manifest entry without provenance is not silently activated; its file remains unchanged and is reported as legacy/unverified.
+8. Every task created from a skill still passes the ordinary TaskPool → Validator → Guardian lifecycle.
+9. A second similar task must show a measurable improvement against a declared baseline and an independently checked outcome before the capability is called learned.
+
+No production code, runtime skill artifact or manifest was changed by this audit.
