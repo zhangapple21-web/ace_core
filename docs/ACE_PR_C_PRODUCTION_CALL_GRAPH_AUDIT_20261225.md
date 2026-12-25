@@ -648,7 +648,7 @@ The bounded GitHub code search found the production method definition and daemon
 These distinctions should guide the next integration pass: connect existing assets through their current owners and evidence gates; do not create a second semantic seed store, persona registry, failure engine or digestion runtime.
 
 
-### 9.19 Verified Outcome Receipt has a consumer-side gate, but no in-repository verifier producer
+### 9.19 Verified Outcome Receipt has a consumer-side gate, but no production issuance caller was found
 
 **Source:** `core/outcome_receipt.py`, `ace_daemon.py`, `core/experience_deposition.py`, `core/policy_feedback.py`, `core/daily_growth.py`, `ops/test_outcome_receipt.py`; comparison candidate `integrate/continuity-persona-20261223` (PR #26).
 
@@ -665,3 +665,38 @@ PR #26 adds stronger current-result binding through `OutcomeReceiptRecorder.curr
 **Disposition:** The receipt contract and downstream admission gate exist; the trusted verifier/receipt-issuance path remains **EXTERNAL_DEPENDENCY / NOT_WIRED_IN_REPOSITORY**. Do not describe the current daemon as autonomously independently verifying archived outcomes. Do not let the same task producer self-certify its own independence merely by filling in a count.
 
 **Next audit question:** Identify the already-authorized independent verification actor/interface, its evidence custody, and how it binds a result snapshot to the task. If no such actor/interface exists, this is a governance and runtime integration decision—not permission to invent a second Guardian, Validator, verifier service, or promotion pipeline.
+
+
+### 9.20 SkillGenerator has two production writers and one ungated reuse reader
+
+**Source:** `core/skill_generator.py`, `ace_daemon.py`, `core/task_creator.py`, `ops/test_knowledge_writers_are_named.py`, tracked `main` tree.
+
+The previous section traced only the task-archive entry point. A second production entry point exists:
+
+1. **Archive lifecycle:** after `Archivist.archive_task()`, `OutcomeReceiptRecorder.stage()` and ExperienceDeposition, the daemon calls `SkillGenerator.generate_skill_from_task(task)`. This path queries up to 100 archived tasks and creates a skill when at least two tag/creator-similar tasks are found. The just-archived current task can be one of the two.
+2. **Skill-registration cycle stage:** `AceDaemon` separately loads up to 100 archived tasks and calls `SkillGenerator.analyze_archived_tasks(archived_tasks)`. That method clusters tasks by tag patterns, and every cluster with `task_count >= 2` can be written to `SKILL-*.json` and registered in `manifest.json`. It has no Outcome Receipt admission check either.
+
+The downstream reader is also ungated at the skill-provenance boundary:
+
+- `TaskCreator.create_tasks_from_candidates()` calls `find_matching_skill()`, applies the matched template to task parameters, marks the task `skill_based`, and records usage.
+- `find_matching_skill()` scans manifest entries and scores tag/title/creator overlap. It does not require source-task IDs to resolve, current result-bound VERIFIED receipts, an admission state, or a successful second-task behavior receipt.
+- The generated template's `validation_required=true` and `guardian_review=true` fields are descriptive configuration. The matching reader does not inspect them as an admission check. The new task still enters the ordinary TaskPool lifecycle; this audit does **not** claim the template bypasses Validator.
+
+The existing `ops/test_knowledge_writers_are_named.py` tests that `analyze_archived_tasks()` writes a `depositing_lane` field. Its fixture tasks do not carry verified receipts, so the test proves writer attribution, not evidence-qualified skill admission. No dedicated SkillGenerator admission/reuse test was found in the bounded default-branch search.
+
+The tracked `main` tree contains no `09_KNOWLEDGE/skills/` artifacts. The actual runtime skills directory is supplied from `self.base_dir`; its contents, manifest, age and active usage are therefore **UNVERIFIED** from repository evidence. Do not infer that all existing runtime skills are bad, or silently delete/quarantine them based on this source-only audit.
+
+**Finding:** SOURCE_VERIFIED_GAP across both production writers and the reuse reader. The risk is broader than the archive hook: both skill-generation entry points can create reusable templates from recurrence alone, and the reader has no provenance/admission filter for old or newly generated entries.
+
+**Safe repair boundary (not implemented in this audit PR):**
+
+- Reuse the existing Outcome Receipt contract and, where the integration base is PR #26, its result-bound `current_verified_receipt(task)`; do not invent another receipt schema or verifier.
+- Require at least two distinct source tasks with current, task-bound VERIFIED receipts before a template can become an evidence-qualified candidate. Do not count the task currently being archived as a second prior example; do not count duplicate task IDs, duplicate refs, or copied/reposted sources as independent evidence.
+- Preserve source task IDs, receipt IDs, result hashes, evidence groups, counterexamples and the skill-template hash in provenance.
+- Keep template extraction separate from learning/promotion. A candidate template may be evaluated in a bounded shadow/canary lane; only a later similar task with a measured, independently verified behavior improvement can establish learned/active status.
+- Make `find_matching_skill()` check the explicit admission/activation state and provenance before reuse. Legacy artifacts with no such proof should remain untouched and be treated as UNVERIFIED until individually reviewed; no blanket destructive migration.
+- Preserve ordinary Validator/Guardian review on every task created from a skill. A skill's admission does not grant execution authority.
+
+#### Clarification to §9.19: tested closure versus live verifier
+
+`SOURCE_OF_TRUTH.md` records a historical non-mock TaskPool/Validator/Guardian/Archivist/ExperienceDeposition closure in which an unverified proposal was downgraded and a later receipt-qualified proposal reached a long-term tier. This confirms that the existing write-side gate has been exercised end-to-end. The repository tests also call `OutcomeReceiptRecorder.verify()` directly with fixture proof. Neither fact identifies a continuously running production caller that obtains and independently validates those sources before calling `verify()`. The external reviewer explicitly writes sandbox-only candidate reviews and does not mutate TaskPool. A manual or external verifier outside this repository may exist, but its identity, authorization, evidence custody and production connection remain **UNVERIFIED**.
