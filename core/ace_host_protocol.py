@@ -88,10 +88,7 @@ def _string_list(value: Any, label: str) -> list[str]:
 
 def _json_value(value: Any, label: str) -> Any:
     try:
-        encoded = json.dumps(
-            value, ensure_ascii=False, sort_keys=True,
-            separators=(",", ":"), allow_nan=False,
-        )
+        encoded = canonical_json(value)
         return json.loads(encoded)
     except (TypeError, ValueError, OverflowError) as exc:
         raise ProtocolValidationError("NON_JSON_VALUE", label) from exc
