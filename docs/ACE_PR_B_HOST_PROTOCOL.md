@@ -13,7 +13,7 @@ This slice is deliberately limited to:
 1. deterministic JSON canonicalization and SHA-256 digests;
 2. Slice envelope, content hash, identity, version and reference validation;
 3. deterministic TensorContext assembly from caller-supplied records;
-4. RouteDecision shape, context binding, Slice-set and expiry validation.
+4. RouteDecision shape, full assembled-context envelope binding, Slice-set and expiry validation.
 
 ## Existing ACE boundaries preserved
 
@@ -35,7 +35,7 @@ This slice is deliberately limited to:
 - TensorContext input is copied and normalized; its state digest is deterministic.
 - Route selected/suppressed Slice IDs must be disjoint and contained in the assembled context.
 - Route expiry must be timezone-aware and strictly later than the validation clock.
-- Route context binding is checked against the assembled TensorContext digest.
+- Route validation rechecks the complete TensorContext envelope (required/unknown fields, nested records, Slice reference shape and duplicate IDs) before checking its digest; a caller cannot make a malformed context acceptable merely by recomputing the digest.
 
 ## Deliberate non-goals
 
@@ -51,7 +51,7 @@ The existing ACE L0-L6 constitution hierarchy remains the authority registry. PR
 
 ## Tests
 
-`ops/test_ace_host_protocol.py` covers valid Slice references, hash mismatch, invalid types/versions, boolean-version confusion, deterministic context assembly, missing/duplicate Slice references, malformed nested work records, Route PASS non-authority, invalid route classes/decisions, context-bound Slice selection, timezone and expiry, context digest tampering, and naive validation clocks.
+`ops/test_ace_host_protocol.py` covers valid Slice references, hash mismatch, invalid types/versions, boolean-version confusion, deterministic context assembly, missing/duplicate Slice references, malformed nested work records, Route PASS non-authority, invalid route classes/decisions, context-bound Slice selection, timezone and expiry, context digest tampering, malformed or unknown fields in re-hashed forged contexts, and naive validation clocks.
 
 The GitHub Actions workflow runs the repository's portable verification script and then the focused PR-B pytest file. A green result proves only this bounded host protocol slice and the existing portable checks—not production integration or real model behavior.
 
