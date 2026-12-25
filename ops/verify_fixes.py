@@ -79,6 +79,7 @@ print("\n2c. 编译核心模块...")
 for _rel in ("ace_daemon.py", "core/task_roles.py", "core/task.py",
              "core/knowledge_reuse.py", "core/delivery_execution.py",
              "core/file_scanner.py", "core/local_archaeologist.py",
+             "core/ace_host_protocol.py",
              "ops/daily_intent_scheduler.py", "ops/inject_target.py"):
     _path = ROOT / _rel
     if not _path.exists():
