@@ -1,0 +1,498 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://ace.local/schemas/ACE_REALITY_FEEDBACK_SCHEMA_v0.1.json",
+  "title": "ACE Reality Feedback Boundary v0.1",
+  "description": "Machine-readable records for reality feedback, R2 engineering revision proposals, and explicit R1/user sovereign review. These records do not grant production mutation authority.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "reality_feedback",
+    "r2_revision_proposal",
+    "sovereign_review"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": "ace.reality_feedback.v0.1"
+    },
+    "reality_feedback": {
+      "$ref": "#/$defs/reality_feedback"
+    },
+    "r2_revision_proposal": {
+      "$ref": "#/$defs/r2_revision_proposal"
+    },
+    "sovereign_review": {
+      "oneOf": [
+        {
+          "$ref": "#/$defs/sovereign_review"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    }
+  },
+  "$defs": {
+    "ref_list": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      },
+      "uniqueItems": true
+    },
+    "evidence_item": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "ref",
+        "kind",
+        "summary"
+      ],
+      "properties": {
+        "ref": {
+          "type": "string",
+          "minLength": 1
+        },
+        "kind": {
+          "enum": [
+            "RUNTIME_LOG",
+            "TEST",
+            "RECEIPT",
+            "TRACE",
+            "DOCUMENT",
+            "COUNTEREXAMPLE",
+            "MEASUREMENT",
+            "OTHER"
+          ]
+        },
+        "summary": {
+          "type": "string",
+          "minLength": 1
+        },
+        "observed_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "integrity_ref": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "reality_feedback": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "feedback_id",
+        "status",
+        "category",
+        "observed_at",
+        "source_receipt_refs",
+        "facts_summary",
+        "evidence",
+        "counterexamples",
+        "cost_risk",
+        "applicability_boundary",
+        "affected_refs"
+      ],
+      "properties": {
+        "feedback_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "status": {
+          "enum": [
+            "REALITY_OBSERVED",
+            "FEEDBACK_MAPPED"
+          ]
+        },
+        "category": {
+          "enum": [
+            "IDEA_NOT_LANDING",
+            "STRUCTURAL_CONTRADICTION",
+            "UNACCEPTABLE_COST",
+            "EVIDENCE_ASSUMPTION_CONFLICT"
+          ]
+        },
+        "observed_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "source_receipt_refs": {
+          "$ref": "#/$defs/ref_list"
+        },
+        "facts_summary": {
+          "type": "string",
+          "minLength": 1
+        },
+        "evidence": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/evidence_item"
+          },
+          "minItems": 1
+        },
+        "counterexamples": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "minItems": 1
+        },
+        "cost_risk": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "cost_summary",
+            "risk_summary"
+          ],
+          "properties": {
+            "cost_summary": {
+              "type": "string",
+              "minLength": 1
+            },
+            "risk_summary": {
+              "type": "string",
+              "minLength": 1
+            },
+            "complexity_impact": {
+              "type": "string"
+            },
+            "capacity_constraints": {
+              "type": "string"
+            }
+          }
+        },
+        "applicability_boundary": {
+          "type": "string",
+          "minLength": 1
+        },
+        "affected_refs": {
+          "$ref": "#/$defs/ref_list"
+        }
+      }
+    },
+    "r2_revision_proposal": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "proposal_id",
+        "status",
+        "feedback_refs",
+        "proposed_at",
+        "revision_summary",
+        "target_layer",
+        "affected_refs",
+        "sovereign_review_required"
+      ],
+      "properties": {
+        "proposal_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "status": {
+          "enum": [
+            "R2_REVISION_PROPOSED",
+            "VALIDATING",
+            "ACCEPTED",
+            "REJECTED",
+            "HOLD",
+            "R1_REFERRAL",
+            "SOVEREIGN_DECIDED"
+          ]
+        },
+        "feedback_refs": {
+          "$ref": "#/$defs/ref_list"
+        },
+        "proposed_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "revision_summary": {
+          "type": "string",
+          "minLength": 1
+        },
+        "target_layer": {
+          "enum": [
+            "COGNITIVE_RUNTIME",
+            "EVOLUTION_GOVERNANCE"
+          ]
+        },
+        "affected_refs": {
+          "$ref": "#/$defs/ref_list"
+        },
+        "evidence_refs": {
+          "$ref": "#/$defs/ref_list",
+          "minItems": 0
+        },
+        "counterexample_refs": {
+          "$ref": "#/$defs/ref_list",
+          "minItems": 0
+        },
+        "compatibility_impact": {
+          "type": "string"
+        },
+        "validation_plan": {
+          "type": "string"
+        },
+        "recovery_ref": {
+          "type": "string"
+        },
+        "sovereign_review_required": {
+          "type": "boolean"
+        },
+        "sovereign_trigger_refs": {
+          "$ref": "#/$defs/ref_list"
+        },
+        "hold_reasons": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "minItems": 1
+        }
+      }
+    },
+    "sovereign_review": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "review_id",
+        "proposal_ref",
+        "status",
+        "referral_basis",
+        "decision_maker",
+        "decision",
+        "rationale",
+        "decided_at"
+      ],
+      "properties": {
+        "review_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "proposal_ref": {
+          "type": "string",
+          "minLength": 1
+        },
+        "status": {
+          "const": "SOVEREIGN_DECIDED"
+        },
+        "referral_basis": {
+          "type": "array",
+          "items": {
+            "enum": [
+              "ACE_PURPOSE_OR_IDENTITY",
+              "ROOT_164_OR_USER_SOVEREIGNTY",
+              "CORE_PHILOSOPHICAL_MEANING",
+              "IRREVERSIBLE_ACTION_CRITERIA",
+              "PRESERVATION_OR_MEANING_CRITERIA"
+            ]
+          },
+          "minItems": 1,
+          "uniqueItems": true
+        },
+        "decision_maker": {
+          "enum": [
+            "USER",
+            "R1",
+            "USER_AND_R1"
+          ]
+        },
+        "decision": {
+          "enum": [
+            "AFFIRM",
+            "REVISE",
+            "REJECT",
+            "DEFER"
+          ]
+        },
+        "rationale": {
+          "type": "string",
+          "minLength": 1
+        },
+        "decided_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "conditions": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "r2_revision_proposal": {
+            "properties": {
+              "status": {
+                "const": "HOLD"
+              }
+            },
+            "required": [
+              "status"
+            ]
+          }
+        },
+        "required": [
+          "r2_revision_proposal"
+        ]
+      },
+      "then": {
+        "properties": {
+          "r2_revision_proposal": {
+            "required": [
+              "hold_reasons"
+            ]
+          }
+        }
+      },
+      "else": {
+        "properties": {
+          "r2_revision_proposal": {
+            "required": [
+              "evidence_refs",
+              "counterexample_refs",
+              "compatibility_impact",
+              "validation_plan",
+              "recovery_ref"
+            ],
+            "properties": {
+              "evidence_refs": {
+                "minItems": 1
+              },
+              "counterexample_refs": {
+                "minItems": 1
+              },
+              "compatibility_impact": {
+                "minLength": 1
+              },
+              "validation_plan": {
+                "minLength": 1
+              },
+              "recovery_ref": {
+                "minLength": 1
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "r2_revision_proposal": {
+            "properties": {
+              "status": {
+                "const": "SOVEREIGN_DECIDED"
+              }
+            },
+            "required": [
+              "status"
+            ]
+          }
+        },
+        "required": [
+          "r2_revision_proposal"
+        ]
+      },
+      "then": {
+        "properties": {
+          "sovereign_review": {
+            "$ref": "#/$defs/sovereign_review"
+          }
+        }
+      },
+      "else": {
+        "properties": {
+          "sovereign_review": {
+            "type": "null"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "r2_revision_proposal": {
+            "properties": {
+              "sovereign_review_required": {
+                "const": true
+              }
+            },
+            "required": [
+              "sovereign_review_required"
+            ]
+          }
+        },
+        "required": [
+          "r2_revision_proposal"
+        ]
+      },
+      "then": {
+        "properties": {
+          "r2_revision_proposal": {
+            "required": [
+              "sovereign_trigger_refs"
+            ],
+            "properties": {
+              "sovereign_trigger_refs": {
+                "minItems": 1
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "r2_revision_proposal": {
+            "properties": {
+              "status": {
+                "enum": [
+                  "R1_REFERRAL",
+                  "SOVEREIGN_DECIDED"
+                ]
+              }
+            },
+            "required": [
+              "status"
+            ]
+          }
+        },
+        "required": [
+          "r2_revision_proposal"
+        ]
+      },
+      "then": {
+        "properties": {
+          "r2_revision_proposal": {
+            "required": [
+              "sovereign_review_required",
+              "sovereign_trigger_refs"
+            ],
+            "properties": {
+              "sovereign_review_required": {
+                "const": true
+              },
+              "sovereign_trigger_refs": {
+                "$ref": "#/$defs/ref_list",
+                "minItems": 1
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
+}

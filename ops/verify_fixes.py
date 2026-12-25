@@ -22,6 +22,55 @@ FREEZONE = ROOT / "task_pool_freezone"
 
 print("=== 自动化验证开始 ===")
 
+# 0. Reality Feedback Boundary: machine-readable contract must stay parseable
+# and must retain the three separately governed record objects.
+print("\\n0. 检查 Reality Feedback Boundary Schema...")
+_feedback_schema_path = ROOT / "04_PROTOCOLS" / "ACE_REALITY_FEEDBACK_SCHEMA_v0.1.json"
+_feedback_schema = json.loads(_feedback_schema_path.read_text(encoding="utf-8"))
+assert _feedback_schema.get("$schema") == "https://json-schema.org/draft/2020-12/schema"
+assert _feedback_schema.get("properties", {}).get("schema_version", {}).get("const") == "ace.reality_feedback.v0.1"
+_feedback_required = set(_feedback_schema.get("required", []))
+assert {"schema_version", "reality_feedback", "r2_revision_proposal", "sovereign_review"} <= _feedback_required
+_feedback_defs = _feedback_schema.get("$defs", {})
+assert {"reality_feedback", "r2_revision_proposal", "sovereign_review"} <= set(_feedback_defs)
+_feedback_categories = set(_feedback_defs["reality_feedback"]["properties"]["category"]["enum"])
+assert _feedback_categories == {
+    "IDEA_NOT_LANDING", "STRUCTURAL_CONTRADICTION",
+    "UNACCEPTABLE_COST", "EVIDENCE_ASSUMPTION_CONFLICT",
+}
+_proposal = _feedback_defs["r2_revision_proposal"]
+assert "KERNEL" not in _proposal["properties"]["target_layer"]["enum"]
+assert any(
+    rule.get("if", {}).get("properties", {}).get("r2_revision_proposal", {})
+        .get("properties", {}).get("status", {}).get("const") == "HOLD"
+    and "hold_reasons" in rule.get("then", {}).get("properties", {})
+        .get("r2_revision_proposal", {}).get("required", [])
+    for rule in _feedback_schema.get("allOf", [])
+), "HOLD must be representable without pretending evidence gates passed"
+# Sovereign referral states must not be representable as non-referral records.
+_referral_gate = any(
+    rule.get("if", {}).get("properties", {}).get("r2_revision_proposal", {})
+        .get("properties", {}).get("status", {}).get("enum")
+        == ["R1_REFERRAL", "SOVEREIGN_DECIDED"]
+    and rule.get("then", {}).get("properties", {}).get("r2_revision_proposal", {})
+        .get("properties", {}).get("sovereign_review_required", {}).get("const") is True
+    and "sovereign_trigger_refs" in rule.get("then", {}).get("properties", {})
+        .get("r2_revision_proposal", {}).get("required", [])
+    for rule in _feedback_schema.get("allOf", [])
+)
+assert _referral_gate, "R1_REFERRAL and SOVEREIGN_DECIDED must require explicit sovereign referral"
+_decided_rule = next(
+    rule for rule in _feedback_schema.get("allOf", [])
+    if rule.get("if", {}).get("properties", {}).get("r2_revision_proposal", {})
+        .get("properties", {}).get("status", {}).get("const") == "SOVEREIGN_DECIDED"
+)
+assert _decided_rule.get("else", {}).get("properties", {}).get("sovereign_review", {}).get("type") == "null", (
+    "sovereign_review must remain null before SOVEREIGN_DECIDED"
+)
+print("   referral states require sovereign trigger; decision record is state-bound: PASSED")
+
+print("   three records, fixed categories, bounded R2 layers, HOLD gate: PASSED")
+
 # 1. 账本漂移修复：代码层面 _transition 内包裹 _ledger_open/_ledger_close
 print("\n1. 检查账本漂移修复代码...")
 task_py = (ROOT / "core" / "task.py").read_text(encoding="utf-8")
