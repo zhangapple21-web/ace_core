@@ -483,3 +483,81 @@ Before proposing a unified authorization or sync architecture, the next pass sho
 - avoid copying a second registry/knowledge/queue runtime into ace_core merely to make repository boundaries look uniform.
 
 No sibling repository was modified, no checkout was cloned, no runtime was started, and no synchronization was performed by this audit.
+
+
+#### 9.15 Expanded ACE domain inventory: video, private media, continuity and state repositories
+
+The user clarified that ACE's repository ecology also includes the previously built short-video domain and additional private repositories. The prior §9.14 role map was therefore incomplete. This section adds only evidence-backed roles and explicitly separates domain ownership, asset storage, recovery state and credentials. It does not imply that every repository is a live runtime dependency.
+
+##### 9.15.1 Video Kingdom is an ACE domain, not an unrelated side project and not the ACE kernel
+
+The current `ace-video-kingdom` README describes it as an independent research kingdom in ACE's Free Zone and explicitly says it is the video capability domain, not ACE itself. Its `docs/ACE_CONTINUITY_KERNEL.v1.md` makes the relationship more precise:
+
+- ACE continuity is the cross-domain identity, memory, evidence, boundary, judgment and recovery layer.
+- Video Kingdom is one capability/application domain; other domains must share the continuity contract without contaminating one another's project state.
+- Virtual performance belongs to Video Kingdom's Free Zone as a presentation/experiment layer, not to the ACE kernel.
+- Provider output is a candidate performance and cannot directly rewrite ACE identity, L0 constraints, long-term memory or root-level judgment.
+- Only results that pass source, review, tests and acceptance can return to ACE as reusable capability.
+
+The video domain has its own explicit public entry `tools/video_kingdom_entry.py`, its own `production_control`, shot/episode contracts, admission gates, idempotency, provider polling and media receipts. `docs/MEDIA_SKILL_ROUTING.md` describes the image/video adapters as internal execution adapters behind that entry, not alternative public task entry points. This is a genuine domain control plane, not merely a folder of prompts.
+
+The ace_core recovery map independently names:
+- `ace_core` as the canonical cognitive/runtime source;
+- `ace-video-kingdom` as the D-drive video capability domain, with its own control plane, model/capability routing, production gates, rules, tests and entry;
+- video restore as explicit opt-in through `--with-video`, with a separate `ACE_VIDEO_KINGDOM_ROOT` path;
+- optional assets and private media as separate recovery inputs.
+
+This establishes a deliberate two-domain topology: one ACE continuity/runtime authority plus a specialized video production domain. It does **not** establish that the video domain is imported into the ace_core daemon as a mandatory startup dependency.
+
+##### 9.15.2 Video repository and asset separation
+
+| Repository | Visibility | Evidence-backed role | Consumer / authority finding | Audit status |
+|---|---|---|---|---|
+| `ace-video-kingdom` | Public | Canonical video-domain code, entry, production control, gates, tests and receipts | Explicit optional restore; domain owns video production contracts and provider adapters | ACTIVE DOMAIN; separate from core kernel |
+| `ace-video-assets` | Public | Public transport surface for explicitly authorized reference stills and selected dialogue tracks; manifest + SHA-256 required; excludes credentials, project archives, logs and private production files | README says former unnamed repository's Episode 006 continuity anchors migrated here; existing consumers should use this repository instead of `-` | ACTIVE ASSET REFERENCE; not a production contract |
+| `ace-video-corpus` | Private | Backup mirror of `D:\视频创作\ace-video-kingdom\research\persona_dna_library\`; README reports 5,791 files / ~51.7 MB, including script snapshots, evolution waves, pass/reject receipts, DNA variants and research sources | The canonical `persona_dna_library.sha256` manifest remains in `ace-video-kingdom`; corpus README says do not hand-edit the mirror and explicitly excludes production-chain receipts/QC | PRIVATE CREATIVE-CORPUS MIRROR; manifest-governed |
+| `ace-video-history-backup` | Private | Repository exists; its current README content and blob SHA match the `ace-video-kingdom` README fetched in this audit | No current ace_core reference or distinct runtime consumer was found in bounded search; README identity alone does not prove a full-repository mirror or backup completeness | HISTORICAL/BACKUP ROLE UNPROVEN; inspect tree/history before assigning authority |
+
+Important distinction: `ace-video-corpus` is not the same thing as the production video domain. It stores the private creative corpus while the main domain repo carries the hash manifest and production control. `ace-video-assets` is a deliberately public, narrowly scoped reference-asset transport surface. `ace-video-history-backup` remains unresolved rather than being silently merged into either category.
+
+##### 9.15.3 Private continuity, state and credential repositories
+
+| Repository | Visibility | Evidence-backed role | Read/write or recovery relationship | Audit status |
+|---|---|---|---|---|
+| `ace-civilization-backup` | Private | Historical recovery artifacts identify it as the private persistent-state snapshot for `task_pool`, `09_KNOWLEDGE` and `06_RUNTIME/ace`, with a `STATE_MANIFEST.json` and per-file byte/SHA verification | `ace_core/recovery/state_snapshot.py` names this repository as `STATE_URL`; `restore_from_remote.py` exposes explicit state restoration. Historical 2026-10-01 evidence reports 1,674 allowlisted files hash-verified. It is state recovery, not source code or credentials | WIRED RECOVERY PATH; historical restore evidence, current contents still need revalidation |
+| `mine-seed-credentials` | Private | README identifies it as a private credentials backup containing environment/configuration and secret-reference material | No evidence that the daemon imports this repository at runtime; restore is a controlled human/security operation. This audit did not read secret files or credential values | PRIVATE CREDENTIAL VAULT; no runtime dependency proven |
+| `claw-soul` | Private | README describes a dual-agent continuity backup: identity, memory, rules, project/research material and executable scripts for two agent workspaces | README says it complements `coze-assets`; it is an agent-continuity package, not the ace_core TaskPool/Daemon state authority. Credential directories were not inspected | PRIVATE AGENT-CONTINUITY ASSET; no core runtime dependency proven |
+| `ace-salvage` | Private | Incident evidence and hash-preserved recovery copies, including later runtime-root asset preservation | Evidence/backup lane; not a production source tree | HISTORICAL RECOVERY / EVIDENCE |
+| `r1-continuity-backup` | Private | R1 continuity archive backup | Historical continuity source; not the current ACE runtime state authority | HISTORICAL / OPTIONAL |
+| `R1_continuity_archive` | Public | R1 continuity and archaeology archive | Optional historical source, not a live ACE memory index | HISTORICAL / OPTIONAL |
+
+**State repository discrepancy requiring caution:** the 2026-10-04 cross-repo survey contains an entry describing `ace-civilization-backup` as an empty placeholder, while the recovery map and restore artifacts describe a populated private state repository with a verified manifest and 1,674 files. These observations may refer to different dates or repository snapshots, but the current evidence does not resolve the contradiction. Do not treat the historical PASS as proof of today's remote HEAD or current restore completeness. Re-check private repository metadata, manifest and current HEAD before any future restore.
+
+##### 9.15.4 External repository referenced but not present in the installed-owner inventory
+
+The current `ace_core/recovery/restore_from_remote.py` optional repository list references `ACEE0011/coze-assets`. The current installed-repository inventory returned 23 repositories under `zhangapple21-web` and did not return `coze-assets` under that owner. The linked external repository was not independently verified in this pass. `claw-soul` README describes `coze-assets` as its complementary mine/configuration side, while `claw-soul` holds agent identity/continuity. Therefore:
+
+- record `ACEE0011/coze-assets` as an external referenced repository, not as a verified installed dependency;
+- do not infer its contents or visibility from the restore-script URL;
+- verify its access, owner, current HEAD, privacy and exact role before claiming it is recoverable or loaded.
+
+The recovery script's inclusion of a repository in an optional clone list proves a declared recovery target, not that the daemon imports it during normal operation.
+
+##### 9.15.5 Authority and dependency conclusions
+
+1. **ACE has multiple domain surfaces.** `ace_core` is the canonical cognitive/runtime kernel; `ace-video-kingdom` is a first-class ACE capability domain with its own control plane and receipts. The video domain is neither external to ACE nor part of the core kernel.
+2. **Video data has at least three distinct custody classes:** public reference media (`ace-video-assets`), private creative corpus (`ace-video-corpus`) and production/control/evidence artifacts (`ace-video-kingdom`). The private history-backup repository remains unclassified pending tree/history inspection.
+3. **State recovery is not source-code authority.** `ace-civilization-backup` is referenced by executable recovery code for explicit state restoration, but this does not make it a second runtime or an authority to mutate live state outside the recovery protocol.
+4. **Credentials and agent continuity are separate security domains.** `mine-seed-credentials` and `claw-soul` must not be treated as ordinary optional code repositories. Their private content must not be copied into public maps, code, receipts or audit output.
+5. **Optional clone does not equal runtime dependency.** The restore script's optional repository list, a path scan, or a README statement is not sufficient proof of live runtime consumption. Runtime import/read/write paths still require separate tracing.
+6. **Inventory is now at least 23 repositories under `zhangapple21-web` in the installed GitHub inventory, plus the external `ACEE0011/coze-assets` reference in recovery code.** This is an installation-scoped inventory, not proof that no other private repositories exist under other owners or outside the current GitHub installation.
+7. No private credential values were read. No sibling repository was modified, no runtime was started, no media provider was called, and no restore/synchronization operation was performed in this audit.
+
+##### 9.15.6 Follow-up evidence required before PR-D
+
+- Inspect `ace-video-history-backup` tree and commit ancestry to determine whether it is a full mirror, historical snapshot, or a differently scoped archive.
+- Revalidate `ace-civilization-backup` current private HEAD and manifest against the historical restore receipt; resolve the empty-placeholder versus populated-state discrepancy.
+- Trace whether the video production control plane emits any governed learning packet into ace_core, and whether any such packet is consumed by a real runtime caller rather than merely stored in `08_GOVERNANCE/video_learning_bridge/`.
+- Trace actual media reads from `ace-video-assets` and the local/private corpus; distinguish manifest verification, public URL fetch, local path lookup and human-only restore.
+- Verify `ACEE0011/coze-assets` access and lineage separately; do not assume it is in the same installed repository scope.
+- Keep video production, core cognitive execution, private state restoration, creative corpus storage and credentials custody as separate authority rows in the final cross-repository matrix.
