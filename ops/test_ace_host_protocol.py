@@ -207,3 +207,31 @@ def test_tensor_context_rejects_nested_non_string_json_keys():
     with pytest.raises(ProtocolValidationError) as exc:
         assemble_tensor_context(context, {"S-1": record})
     assert exc.value.code == "JSON_OBJECT_KEY_NOT_STRING"
+
+def _reseal_context(context):
+    context = copy.deepcopy(context)
+    context.pop("state_digest", None)
+    context["state_digest"] = digest(context)
+    return context
+
+
+def test_route_rejects_forged_context_with_malformed_slice_ref_even_if_rehashed():
+    record = make_slice()
+    context = assemble_tensor_context(make_context(record), {"S-1": record})
+    forged = copy.deepcopy(context)
+    forged["selected_slices"] = [{"slice_id": "S-1"}]
+    forged = _reseal_context(forged)
+    with pytest.raises(ProtocolValidationError) as exc:
+        validate_route_decision(make_route(context), forged)
+    assert exc.value.code == "SLICE_REF_SHAPE_INVALID"
+
+
+def test_route_rejects_unknown_context_fields_even_if_rehashed():
+    record = make_slice()
+    context = assemble_tensor_context(make_context(record), {"S-1": record})
+    forged = copy.deepcopy(context)
+    forged["unregistered_authority"] = True
+    forged = _reseal_context(forged)
+    with pytest.raises(ProtocolValidationError) as exc:
+        validate_route_decision(make_route(context), forged)
+    assert exc.value.code == "TENSOR_CONTEXT_FIELDS_UNKNOWN"
