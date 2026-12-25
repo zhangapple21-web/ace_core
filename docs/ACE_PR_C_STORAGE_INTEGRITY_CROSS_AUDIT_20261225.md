@@ -313,3 +313,28 @@ The current source supports the following bounded finding:
 `ExperienceDeposition` is the weakest identified long-term knowledge consumer because it accepts a VERIFIED receipt without checking task binding, verifier identity, timestamp, or non-empty result/verification refs. The issuer also does not authenticate the verifier or bind VERIFIED to a result hash. Other consumers enforce stronger, but non-identical, subsets.
 
 This is a contract-consistency and evidence-binding gap. It does not prove that forged or mismatched receipts have entered production knowledge. No live data was read or modified, and no production code was changed in this audit.
+
+
+## 6. Focused test inventory — confirmed coverage boundaries
+
+A direct read of the relevant `ops/` test files confirms:
+
+| Area | Existing focused coverage | Missing in inspected test files |
+|---|---|---|
+| FragmentIndex / FileScanner | Normal discovery and re-entry; duplicate ordering; own-index exclusion; persistent incident suppression/recovery; workspace boundary; observation-only mode; path length and unreadable subtree handling; churn cool-off | No test in the inspected scanner/index test files that seeds an existing corrupt or invalid-shape `fragment_index.json`, asserts original bytes remain unchanged, and asserts subsequent writes are blocked |
+| MemoryIndex | `ops/test_memory_index_recovery.py` explicitly tests corrupt-index fail-closed preservation, failed atomic save, concurrent adds, and self-healing constraints | No need to duplicate this repair for FragmentIndex; reuse its established fail-closed test pattern |
+| ExperienceDeposition | Idempotence, deterministic IDs, legacy reuse, record round-trip, archived failure accounting, lane attribution; `ops/test_knowledge_epistemic_gate.py` covers downgrade without receipt, verified path, and one-group/one-ref rejection | The inspected epistemic-gate tests do not cover cross-task receipt binding, empty verifier/time, duplicate refs, malformed group counts, or changed-result binding |
+| OutcomeReceiptRecorder | Pending stage is not VERIFIED; issuer accepts a fixture with two refs/groups and attaches receipt to task | No inspected issuer test covers empty verifier, duplicate refs, forged group count, changed result after verification, or durable TaskPool persistence |
+
+This inventory is deliberately scoped to the named source and test files read in this pass. It does not claim that no equivalent coverage exists in every test harness or external validation environment.
+
+### 6.1 Minimal regression tests to request (no implementation in this PR)
+
+1. FragmentIndex corrupt JSON: write sentinel bytes to an existing canonical file; instantiate; assert load reports a degraded/error state, original bytes are unchanged, and `mark_seen` / `mark_archaeologized` cannot replace it.
+2. FragmentIndex invalid shape: repeat for valid JSON with a non-object top-level value and malformed record shapes.
+3. ExperienceDeposition cross-task receipt: task A carries a VERIFIED receipt whose `task_id` is task B; requesting an `axiom` / `constraint` deposit must not preserve long-term grade.
+4. ExperienceDeposition duplicate refs: two identical evidence refs must count as one distinct source, not two.
+5. Issuer contract: empty verifier and duplicate refs must be rejected or explicitly represented as non-authoritative; VERIFIED result binding must be stable against task result mutation.
+6. Persistence contract: test the existing TaskPool lifecycle explicitly if a verifier workflow is introduced; the receipt primitive alone is in-memory.
+
+These are test requests for a future, separately authorized repair. PR #30 remains a read-only audit document change.
