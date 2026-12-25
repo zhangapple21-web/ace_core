@@ -561,3 +561,50 @@ The recovery script's inclusion of a repository in an optional clone list proves
 - Trace actual media reads from `ace-video-assets` and the local/private corpus; distinguish manifest verification, public URL fetch, local path lookup and human-only restore.
 - Verify `ACEE0011/coze-assets` access and lineage separately; do not assume it is in the same installed repository scope.
 - Keep video production, core cognitive execution, private state restoration, creative corpus storage and credentials custody as separate authority rows in the final cross-repository matrix.
+
+
+### 9.16 Skill generation is a separate, currently weaker admission surface
+
+**Source:** `ace_daemon.py`, `core/task_roles.py::Archivist.archive_task`, `core/task.py::TaskPool.list_tasks`, `core/skill_generator.py`, `core/task_creator.py`, `core/outcome_receipt.py`, `core/experience_deposition.py`.
+
+Observed call order in the daemon's approved-task archival lane:
+
+1. `Archivist.archive_task(task)` moves the approved task to `archived` and persists the transition.
+2. `OutcomeReceiptRecorder.stage(task)` is called. For a task without a pre-existing VERIFIED receipt, this creates `PENDING_EXTERNAL_VERIFICATION`; it does not independently verify the outcome.
+3. The task is updated and passed to `ExperienceDeposition.deposit_from_task()`.
+4. The same task is passed to `SkillGenerator.generate_skill_from_task()`.
+
+The ExperienceDeposition path checks `verified_outcome_receipt.status == VERIFIED`, at least two independent evidence groups and at least two evidence references before allowing `axiom`/`constraint` records. Otherwise it downgrades them to `pattern`. That gate is not automatically inherited by SkillGenerator.
+
+The inspected `generate_skill_from_task()` implementation:
+- reads up to 100 archived tasks;
+- selects similar tasks using tag overlap (at least two common tags, or same creator plus one common tag);
+- creates a skill when the similar-task list has at least two entries;
+- does not inspect `verified_outcome_receipt`, receipt-to-current-result binding, independent evidence groups, or counterexamples before writing the skill JSON and registering it in the skill manifest.
+
+Because the daemon archives the current task before invoking this method, the current task can itself be one of the archived entries counted in the cluster. Therefore the threshold is not necessarily two *prior* verified examples; one other similar archived task may be enough. This is task recurrence, not proof of independently verified learning.
+
+The generated skill template does set `validation_required: true` and `guardian_review: true`. This is a useful downstream safeguard, but it does not establish a receipt-based admission gate for creating/registering the skill template itself. `TaskCreator.create_tasks_from_candidates()` later calls `find_matching_skill()`, applies a matched template to new task parameters, and records skill usage. The skill store is therefore a real downstream consumer, not a documentation-only artifact.
+
+**Finding:** SOURCE_VERIFIED_GAP. Repeated archived task similarity can currently cause a reusable skill template to be written without an explicit verified-outcome receipt requirement. This does not prove that every generated skill is wrong or that downstream validation is bypassed; it proves that skill-template admission is weaker than the existing long-term Experience admission contract.
+
+**Safe next design boundary (not implemented here):**
+- Keep generated material as a candidate until its source examples have current, task-bound VERIFIED receipts.
+- Verify each receipt against its source task and current result; do not count duplicate references or repeated copies as independent evidence.
+- Preserve source task IDs, result hashes/refs, verifier refs, evidence groups and counterexamples in the candidate provenance.
+- Keep downstream Validator/Guardian review; receipt admission must not silently grant execution authority or bypass normal task validation.
+- Add a second-similar-task behavior test before calling the capability learned. Skill generation, registration, matching and actual task improvement are separate states.
+
+The bounded GitHub code search found the production method definition and daemon call site but did not surface a dedicated SkillGenerator test caller. Test coverage for the receipt-admission boundary is therefore **NOT_ESTABLISHED**, not claimed absent.
+
+### 9.17 Knowledge-reuse gate: source wiring exists; current activation evidence does not
+
+**Source:** `ace_config.json`, `core/knowledge_reuse.py::DEFAULTS`, `ace_daemon.py::_run_knowledge_reuse_stage`, `ops/build_knowledge_join_index.py`, `08_GOVERNANCE/evidence/knowledge_reuse_enablement_decision_20261018.json`.
+
+- The daemon constructs one `KnowledgeReuseGate` using `runtime.knowledge_reuse` settings and calls its stage before Researcher work.
+- The checked-in `ace_config.json` and `ace_config.example.json` do not contain a `runtime.knowledge_reuse` block. The code defaults remain `enabled=false`, `mode=dry-run`, and `index_max_age_days=7`. With the absent setting, the stage plans a DISABLED result and does not attach evidence.
+- The join-index builder exists as an offline utility. Its own module contract says no production daemon path currently refreshes the index. The daemon source inspected here has no import or call to `build_knowledge_join_index.py`.
+- `09_KNOWLEDGE/join_index.v1.json` was not present in the tracked `main` tree at this audit base. This does not prove that a machine-local ignored/runtime copy is absent; its live freshness and coverage remain UNVERIFIED.
+- The 2026-10-18 governance decision explicitly withheld enablement because the index was stale/incomplete and the required independent labelled A/B query set had zero examples. No newer source evidence in this pass establishes that those gates have since been met.
+
+**Disposition:** Keep KnowledgeReuseGate disabled. The existence of a daemon call site is not proof of effective reuse; the current checked-in configuration and code defaults do not enable attachment. Reassess only after a governed index refresh path, current coverage evidence, the required labelled A/B set, and an observed canary benefit receipt exist.
