@@ -199,3 +199,11 @@ def test_digest_rejects_non_finite_numbers():
     with pytest.raises(ProtocolValidationError) as exc:
         digest({"value": float("nan")})
     assert exc.value.code == "NON_JSON_VALUE"
+
+def test_tensor_context_rejects_nested_non_string_json_keys():
+    record = make_slice()
+    context = make_context(record)
+    context["intent"] = {1: "ambiguous", "1": "collision"}
+    with pytest.raises(ProtocolValidationError) as exc:
+        assemble_tensor_context(context, {"S-1": record})
+    assert exc.value.code == "JSON_OBJECT_KEY_NOT_STRING"
