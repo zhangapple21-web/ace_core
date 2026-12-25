@@ -167,3 +167,43 @@ This is not a reason to replace every consumer with a new registry. It is eviden
 2. Make the existing ExperienceDeposition index write atomic and define an explicit, reviewable reconstruction path.
 3. Close the existing Outcome Receipt verifier identity/result-binding/persistence contract without adding a parallel protocol.
 4. Retain MemoryIndex's existing fail-closed repair and TaskPool's existing canonical-vs-derived distinction; avoid duplicate fixes.
+## 7. Follow-up source-path confirmation (2026-12-25)
+
+### 7.1 FragmentIndex risk is on the active daemon path
+
+The production reachability check confirms the risk is not limited to an offline helper:
+
+- AceDaemon constructs FragmentIndex at 02_FRAGMENT_INDEX and passes it to FileScanner.
+- The daemon's scan stage calls scan_and_create(..., allow_task_creation=True).
+- After a discovered file is admitted, FileScanner calls mark_archaeologized(); other handled paths call mark_seen().
+- Both mutation methods call _save(). _save() writes the in-memory map to a temporary file and replaces the canonical fragment_index.json.
+- _load() catches every exception and substitutes {}. It does not preserve a distinct LOAD_ERROR state.
+
+Therefore, after an existing index fails to parse, the next scan cycle that handles at least one eligible new/changed path can replace the old index with a map containing only the paths observed after the failed load. If no path is handled, the replacement is deferred; the source does not prove an overwrite occurs on every startup.
+
+The temporary-file replacement reduces the chance of a torn final write, but it does not protect against replacing a valid historical index with a logically incomplete in-memory map. This affects scan history, fingerprints, status and task associations; it does not itself delete source files or TaskPool payloads.
+
+Test coverage cross-check:
+- The inspected scanner tests instantiate FragmentIndex for workspace-boundary, path-limit and source-identity behavior.
+- The bounded test search did not locate a dedicated test that corrupts an existing fragment_index.json, asserts the original bytes are preserved, and verifies that subsequent writes fail closed. This is a bounded search result, not a claim that no such test exists anywhere in every branch.
+
+Status remains SOURCE_VERIFIED_FRAGMENT_INDEX_SILENT_EMPTY_OVERWRITE_RISK, with production reachability now confirmed.
+
+### 7.2 Experience index failure is fail-closed but recovery is blocked
+
+The more precise failure sequence is:
+
+1. _persist_experience() writes the canonical EXP-*.json record through a temporary file, flush/fsync and atomic replace.
+2. It then calls _index_experience(), which loads index.json, mutates the index map and calls _save_index().
+3. _save_index() opens the shared index directly in w mode; an interrupted write can leave it truncated or malformed.
+4. _find_existing() calls _load_index() before its tier-directory fallback scan. A malformed index raises before the fallback can discover an otherwise intact canonical experience record.
+
+This is an availability/reconciliation gap, not evidence that the canonical experience payload was deleted. The directory scan is a real fallback only when the shared index can first be parsed. No automatic startup repair should be inferred.
+
+### 7.3 Verified receipt persistence and result binding remain caller obligations
+
+The daemon archive path calls stage(task) and then task_pool.update_task(task), so the pending receipt mutation is persisted through the existing TaskPool writer in that path. The verify() primitive itself only mutates task.outputs; it performs no TaskPool write.
+
+The verified receipt currently contains task_id, result_ref, verification_ref, evidence refs and a caller-supplied verifier label, but it does not include the result hash that stage() records for the pending snapshot. It also does not compare result_ref or any supplied digest against the task's current result. A future verifier workflow must therefore bind the verified receipt to the current task result and persist the updated task explicitly; neither property is supplied by verify() alone.
+
+No verifier integration or runtime code was added by this follow-up.
