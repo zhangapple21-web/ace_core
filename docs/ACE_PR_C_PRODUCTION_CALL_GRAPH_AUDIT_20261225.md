@@ -385,3 +385,19 @@ Do not collapse this into "Curator controls all Git pushes". The evidence suppor
 
 No code or runtime setting was changed. No daemon, repository sync, commit, or push was executed by this audit.
 
+
+
+### 9.13 AuthorityContract inventory: two definitions, neither proven as the live universal gate
+
+A further source search found two similarly named but separate authority implementations:
+
+| Definition | Shape | Observed reachability |
+|---|---|---|
+| `core/contracts/authority_contract.py::AuthorityContract` | Abstract interface with `check_permission()`, `get_permissions()`, `list_roles()`, and `require_permission()`; `PermissionMatrix` supplies a default role/action map | Repository search found no concrete subclass, instantiation, or production caller of `require_permission()` / `check_permission()` outside this module. The structural-integrity snapshot also records `PermissionMatrix` as having no tests. |
+| `core/governance/contracts.py::AuthorityContract` | Concrete file-backed role/action check; `ContractManager` sequences Evidence → Authority → Curator → Repository → Publication contracts | `ContractManager.execute_contracts()` calls this authority check internally, but repository search found no construction or external call of `ContractManager` / `execute_contracts()` outside its defining module. |
+
+The two types share a name but are not the same contract and do not form a connected implementation. The concrete governance version's authority matrix is also not the same as the `PermissionMatrix` in `core/contracts/authority_contract.py`.
+
+**Updated conclusion:** the repository contains authority-contract designs and a standalone governance contract pipeline, but this source pass does not establish either as the active authorization gate for daemon side effects. In particular, neither was found on the CoreSyncer daemon push call chain. Treat role matrices, contract classes, and persisted contract records as design/implementation artifacts until a real caller and action-enforcement point are demonstrated.
+
+This is a bounded search conclusion, not a formal AST proof. No permissions, role matrices, contract callers, or runtime settings were changed.
