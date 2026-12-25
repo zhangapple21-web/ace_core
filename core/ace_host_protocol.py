@@ -12,11 +12,12 @@ from __future__ import annotations
 
 import hashlib
 import json
+import math
 from datetime import datetime, timezone
 from typing import Any, Mapping
 
 CONTRACT_VERSION = "ace.host_protocol.pr_b.v0.1"
-SLICE_TYPES = frozenset({"KNOWLEDGE", "PERSONA", "EVIDENCE", "WORK"})
+SLICE_TYPES = frozenset({"KnowledgeSlice", "PersonaSlice", "EvidenceSlice", "WorkSlice"})
 ROUTE_CLASSES = frozenset({
     "DIRECT_RESPONSE",
     "DELEGATED_EXECUTION",
@@ -96,8 +97,30 @@ def _json_value(value: Any, label: str) -> Any:
         raise ProtocolValidationError("NON_JSON_VALUE", label) from exc
 
 
+def _validate_json_tree(value: Any, label: str = "value") -> None:
+    """Reject values that JSON would silently coerce or serialize ambiguously."""
+    if value is None or isinstance(value, (str, bool, int)):
+        return
+    if isinstance(value, float):
+        if not math.isfinite(value):
+            raise ProtocolValidationError("NON_JSON_VALUE", label)
+        return
+    if isinstance(value, Mapping):
+        for key, item in value.items():
+            if not isinstance(key, str):
+                raise ProtocolValidationError("JSON_OBJECT_KEY_NOT_STRING", label)
+            _validate_json_tree(item, f"{label}.{key}")
+        return
+    if isinstance(value, (list, tuple)):
+        for index, item in enumerate(value):
+            _validate_json_tree(item, f"{label}[{index}]")
+        return
+    raise ProtocolValidationError("NON_JSON_VALUE", label)
+
+
 def canonical_json(value: Any) -> str:
     """Canonical JSON used only for deterministic local digests."""
+    _validate_json_tree(value)
     try:
         return json.dumps(
             value, ensure_ascii=False, sort_keys=True,
