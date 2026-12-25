@@ -1,0 +1,155 @@
+# ACE PR-C — Cross-Store Integrity & Receipt Boundary Audit
+Date: 2026-12-25
+Status: READ_ONLY_AUDIT / REVIEW_REQUIRED
+Audit base: `main` at `05b4de434e01c3c90e3fe0d186167ae3b66c6294`
+Scope: source-level review of selected persistent stores and receipt lifecycle. No runtime execution, live-host reads, corruption injection, data mutation, or production wiring.
+
+## 1. Executive findings
+
+1. **MemoryIndex's previously documented silent-empty overwrite near miss is fixed on the audited main revision.** The current loader raises `MemoryIndexIntegrityError` for unreadable or malformed canonical index data; writes use a same-directory fsynced temporary file plus atomic replace, and failed append persistence rolls back the in-memory append. The existing `memory_index_fail_closed_review_20260928.json` records 6,979 entries in the rehearsal baseline, no observed production data loss, 34 focused tests passed, and no production integration/authorization for the rehearsal.
+2. **FragmentIndex retains the same class of silent-empty fallback and is production-instantiated.** Its loader catches every exception and resets the in-memory index to `{}`. Its next successful `mark_seen()` or `mark_archaeologized()` writes that reduced map through a temporary file and replaces the canonical index. The daemon constructs this store and the production FileScanner calls those writer methods. A corrupt or unreadable existing fragment index can therefore be replaced by a partial index on the next write. This is a source-level overwrite risk; no live corruption or actual data loss was observed.
+3. **ExperienceDeposition has mixed durability properties.** Individual experience records are written through a same-directory temporary file, fsync, and atomic replace. The shared `09_KNOWLEDGE/index.json`, however, is read without recovery handling and written directly with mode `w` by `_save_index()`. A malformed index fails closed by raising during lookup (availability/discoverability risk); a process interruption during an index rewrite can leave a truncated index. The per-tier experience files remain separate records and are scanned as a fallback only after `_load_index()` succeeds. No automatic verified restore or index rebuild path was established in this bounded review.
+4. **TaskPool's primary task records are more strongly protected than its derived index.** Task records use a fsynced temporary file and atomic replace. Startup recovery rebuilds `task_index.json` from status-directory task records. The index loader itself returns an empty structure on parse/read failure, but constructor recovery rebuilds the derived index before ordinary use. This is not equivalent to losing canonical task records. The rebuild writes the derived index directly and skips malformed individual task files; those files are not deleted by this index rebuild.
+5. **OutcomeReceiptRecorder.verify() is a receipt-construction primitive, not an independently governed verifier service.** It attaches a `VERIFIED` object to the in-memory task; it does not persist the task itself. Its caller supplies the verifier name, refs, and independent-group count. The method does not require a non-empty verifier identity, deduplicate evidence refs, bind the verified receipt to the task's current result hash, or authenticate that the named verifier is authorized. The verified receipt schema emitted here has no `result_sha256` field. Bounded source search found test/fixture calls but no direct daemon production call to `outcome_receipt_recorder.verify()`; this does not rule out an external/manual workflow outside the searched repository paths.
+6. **The consumer-side ExperienceDeposition gate checks receipt status plus minimum counts, not verifier identity or result binding.** It checks `status == VERIFIED`, at least two groups, and at least two non-empty refs. It then copies verifier/time/result/verification refs into the experience verification metadata. It does not independently require a non-empty verifier, compare receipt.task_id to the current task, or verify a result hash. This is a contract-strength gap, not proof that an invalid receipt has entered canonical production knowledge.
+
+## 2. Store-by-store findings
+
+### 2.1 MemoryIndex — fixed near miss, verified by repository evidence
+
+Current source:
+- `core/memory_index.py::MemoryIndex._load()` raises `MemoryIndexIntegrityError` on read/parse/shape/entry errors.
+- `_save()` writes to a same-directory temporary file, flushes/fsyncs, then calls `os.replace()`.
+- `add()` removes the in-memory append if persistence fails.
+
+Historical receipt:
+- `08_GOVERNANCE/evidence/memory_index_fail_closed_review_20260928.json`
+- `status = FIXED_AND_TESTED_NEAR_MISS`
+- `review_type = NEAR_MISS_NO_CONFIRMED_PRODUCTION_DATA_LOSS`
+- rehearsal baseline: 6,979 entries; production source unchanged; no observed production data loss.
+- focused tests: 34 passed; self-healing regression: 2 passed.
+- receipt explicitly says production integration was false and execution was not authorized.
+
+Assessment: do not re-open this as an unfixed defect or repeat its repair. Treat the historical review as an existing governance receipt. Its stated remaining requirement is a verified restore point after externally corrupted startup; no automatic stale-backup restore is authorized.
+
+### 2.2 FragmentIndex — active silent-empty overwrite risk
+
+Current source:
+- `core/fragment_index.py::FragmentIndex._load()` checks file existence, then catches any exception from open/JSON parsing and assigns `self.index = {}`.
+- `_save()` writes the current map to `fragment_index.tmp`, then replaces `fragment_index.json`; it does not fsync the temporary file.
+- `mark_seen()` and `mark_archaeologized()` call `_save()`.
+- `ace_daemon.py` constructs `FragmentIndex(self.base_dir / "02_FRAGMENT_INDEX")` and injects it into the production `FileScanner`.
+- `core/file_scanner.py` calls `mark_seen()` for observed-unadmitted, duplicate, churn-cooloff, and pending-scan files, and `mark_archaeologized()` after task creation.
+- Existing `ops/test_task_quality_governance.py` covers normal discovery, duplicate handling, and changed-file re-entry; the bounded search did not locate a dedicated corrupt-existing-index preservation test.
+
+Failure path:
+1. Existing `fragment_index.json` becomes unreadable or malformed.
+2. Constructor silently starts with an empty in-memory map.
+3. A later production scan marks any file.
+4. `_save()` replaces the canonical index with only the new in-memory entries.
+5. Prior fingerprint/status/task-id metadata is lost from the index.
+
+Impact boundary:
+- The affected data is the fragment fingerprint/status index, not the original source files or TaskPool task records.
+- Loss of prior `task_id`, status, and fingerprint metadata can cause rediscovery, duplicate archaeology attempts, or loss of suppression/cool-off bookkeeping.
+- This is a potential overwrite, not observed production data loss. No live host file was inspected or modified.
+
+Minimal repair direction (not implemented):
+- Distinguish MISSING / VALID_EMPTY / VALID_NONEMPTY / LOAD_ERROR.
+- Only a confirmed missing file may initialize an empty index.
+- Existing-file load failure must preserve the original bytes and fail closed or expose an explicit degraded state; no ordinary scan write may replace it.
+- Use same-directory fsynced temporary write + atomic replace.
+- Add corrupt JSON, invalid top-level shape, and valid-empty preservation tests.
+- Reuse the existing store-integrity approach; do not introduce a second fragment index or a parallel recovery service.
+
+Status: `SOURCE_VERIFIED_FRAGMENT_INDEX_SILENT_EMPTY_OVERWRITE_RISK`.
+
+### 2.3 ExperienceDeposition — canonical records vs. shared index
+
+Current source:
+- `core/experience_deposition.py::_load_index()` directly parses `09_KNOWLEDGE/index.json`; parse/read errors propagate.
+- `_save_index()` opens the index in `w` mode and serializes directly.
+- Individual experience records use a separate temporary-file write, flush/fsync, and atomic replace.
+- `_find_existing()` loads the shared index before scanning the experience tier directory for a matching source task/type.
+- `_persist_lane_only()` also loads the shared index before locating the record.
+
+Assessment:
+- A corrupt index does not silently become an empty index; it causes lookup/deposition to fail rather than proceed with an invented empty state.
+- Direct index rewrite remains vulnerable to interruption/torn-write corruption.
+- Experience JSON records are separate canonical payloads and are not automatically erased by index corruption. However, the normal fallback scan is unreachable if `_load_index()` itself raises.
+- The bounded review did not establish an operator-safe index rebuild/restore workflow.
+
+Minimal repair direction (not implemented):
+- Preserve fail-closed behavior on existing-index parse/shape errors.
+- Make index writes atomic and fsynced, matching the established per-experience record writer and MemoryIndex pattern.
+- Add a read-only index reconstruction/validation tool that derives entries from canonical tier files, emits a diff/report, and requires explicit governed replacement. Do not silently rebuild at daemon startup and do not create a second knowledge index.
+
+Status: `SOURCE_VERIFIED_EXPERIENCE_INDEX_TORN_WRITE_AND_RECOVERY_GAP`.
+
+### 2.4 TaskPool — primary task payloads vs. derived task index
+
+Current source:
+- `core/task.py::TaskPool._write_task_atomic()` writes task payloads through a unique same-directory temporary file, flushes/fsyncs, then atomically replaces the task file.
+- Constructor calls `recover_incomplete_transitions()`; after removing incomplete transition temp files and reconciling duplicate status-directory copies, it calls `_rebuild_index()`.
+- `_rebuild_index()` derives `task_index.json` from task files under status directories.
+- `_load_index()` returns an empty structure on read/parse failure, and `_update_index()` writes the derived index directly.
+
+Assessment:
+- The derived index can be lost/rebuilt without treating task payloads as lost; status-directory task JSON files remain the primary lifecycle records.
+- Rebuild skips unreadable/malformed task files rather than deleting them. Their omission from the derived index remains a visibility/reconciliation concern, not a confirmed deletion.
+- Direct writes to the derived index can still leave it malformed after interruption, but startup rebuild is an existing recovery path.
+
+Status: `SOURCE_VERIFIED_DERIVED_INDEX_REBUILD_PATH`.
+
+## 3. Outcome Receipt — verifier and persistence boundary
+
+Current source:
+- `OutcomeReceiptRecorder.stage(task)` attaches a pending receipt to `task.outputs`; it does not persist the task.
+- `OutcomeReceiptRecorder.verify(...)` attaches a verified receipt to `task.outputs`; it does not persist the task.
+- Verified receipt fields include task id, timestamp, caller-supplied verifier string, result/verification refs, evidence refs, independent-group count, and `production_integration=false`.
+- The verified receipt emitted by this method does not include a result hash.
+- The method checks that result/verification refs are non-empty and that at least two evidence refs and two groups are supplied. It does not validate verifier identity or source independence itself.
+- `ExperienceDeposition._verification_state()` checks the VERIFIED status and minimum counts. It does not authenticate verifier identity or bind the receipt to the current task result.
+- Bounded search found test/fixture calls to `verify()`, including `ops/test_outcome_receipt.py` and `ops/test_policy_feedback.py`; no direct production call to `self.outcome_receipt_recorder.verify()` was found in the searched daemon/source paths.
+
+Required distinctions:
+- **Primitive exists:** yes.
+- **Production daemon invokes it:** not established; bounded source search found no direct call.
+- **Receipt is persisted:** only if a caller subsequently persists the mutated task through the existing TaskPool lifecycle; `verify()` itself does not persist.
+- **Verifier identity is trusted:** not established by the primitive.
+- **Evidence independence is true in the world:** not established by a caller-supplied integer or list.
+- **Current result is cryptographically bound:** not by the verified receipt emitted here.
+
+Minimal repair direction (not implemented):
+- Do not create another receipt protocol or verifier registry.
+- Reuse the existing Outcome Receipt contract and define a governed external/manual verifier workflow, including verifier identity/authorization, evidence custody, independence assessment, current task/result binding, and TaskPool persistence.
+- Strengthen the existing receipt schema/consumer in place, with backward-compatible handling for legacy receipts.
+- Keep all unverified or unverifiable receipts non-promotional; do not infer a real verifier from a non-empty label.
+
+Status: `SOURCE_VERIFIED_RECEIPT_PRIMITIVE_WITHOUT_PROVEN_PRODUCTION_VERIFIER`.
+
+## 4. Cross-store classification
+
+| Store | Canonical payload | Load failure behavior | Write durability | Recovery evidence | Assessment |
+|---|---|---|---|---|---|
+| MemoryIndex | `memory_index.json` | Fail closed with integrity error | fsynced temp + atomic replace | Existing near-miss review and focused tests | Fixed; preserve current guard |
+| FragmentIndex | `fragment_index.json` | Silent empty fallback | temp + replace, no fsync | No dedicated corrupt-store test found in bounded search | Active overwrite risk |
+| ExperienceDeposition | Tier `EXP-*.json` + shared index | Index parse error propagates | Experience payload atomic; index direct `w` write | No index restore/rebuild workflow established | Torn-index/availability gap |
+| TaskPool | Status-directory task JSON; index derived | Derived index empty fallback, then startup rebuild | Task payload fsynced temp + atomic replace; index direct write | Constructor recovery rebuilds index | Primary records protected; derived-index gap |
+
+## 5. Scope, confidence, and non-actions
+
+- Source revision reviewed: `main` at `05b4de434e01c3c90e3fe0d186167ae3b66c6294`.
+- The audit is source-level and bounded to the files and call paths listed above.
+- No live runtime directories, private user data, production files, or active daemon process were accessed.
+- No corruption was injected; no file was overwritten, repaired, restored, or deleted.
+- No runtime code, tests, production configuration, main branch, PR state, permissions, or rulesets were modified.
+- Search absence is bounded evidence, not proof that no external/manual verifier exists.
+- This document proposes no new storage substrate, second receipt system, second TaskPool, or automatic recovery authority.
+
+## 6. Follow-up order
+
+1. Add fail-closed loading and corruption-preservation coverage to FragmentIndex.
+2. Make the existing ExperienceDeposition index write atomic and define an explicit, reviewable reconstruction path.
+3. Close the existing Outcome Receipt verifier identity/result-binding/persistence contract without adding a parallel protocol.
+4. Retain MemoryIndex's existing fail-closed repair and TaskPool's existing canonical-vs-derived distinction; avoid duplicate fixes.
