@@ -27,7 +27,9 @@ This slice is deliberately limited to:
 
 - Unknown fields are rejected for the protocol envelopes implemented here.
 - IDs and references must be non-empty canonical strings; duplicate reference lists are rejected.
+- Slice types use the PR-A canonical names: `KnowledgeSlice`, `PersonaSlice`, `EvidenceSlice`, and `WorkSlice`.
 - Slice versions must be positive integers (booleans are not accepted as integers).
+- Canonical JSON rejects non-string object keys and non-finite numbers rather than silently coercing them.
 - Slice hashes are computed over canonical JSON with the envelope's own `hash` field omitted.
 - Selected Slice references must resolve to the supplied catalog and match ID, version and digest.
 - TensorContext input is copied and normalized; its state digest is deterministic.
