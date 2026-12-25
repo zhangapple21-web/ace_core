@@ -446,3 +446,30 @@ mine-seed (R2 HQ, everything starts here)
 
 *This file is the long-term memory of ACE. Update when core principles or architecture change.
 For daily status, see CURRENT_STATE.md.*
+
+---
+
+## DIGEST_STATE — External Structure Ingestion
+
+Before importing an external system, method, codebase, corpus, or historical artifact, follow `docs/ACE_DIGEST_STATE_PROTOCOL.v1.md`.
+
+**Cold-start reflex:**
+
+```text
+SOURCE >> SLICE >> DECOUPLE >> ALIGN(root)
+      >> CANONICALIZE >> ADDRESS+PROVENANCE
+      >> CANDIDATE >> VERIFY >> REUSE_TEST(SECOND_SIMILAR_TASK)
+      >> PROMOTION_REVIEW
+```
+
+- Extract mechanisms, invariants, constraints, relations, and counterexamples; do not copy project shells or vendor/model identity.
+- Preserve source references, hashes, context needed to interpret claims, evidence grades, and transformation lineage.
+- Align against `00_ROOT/ACE_CONSTITUTION_HIERARCHY.v1.md`. Record `ALIGNED`, `PENDING`, `CONFLICT`, or `REJECTED`; never silently resolve conflict.
+- Reuse existing SemanticSeed, RuinSmelter, ExperienceDeposition, ACE Lexicon, SkillGenerator, PersonaMatrixRouter, KnowledgeReuseGate, and admission paths where their actual schemas and call sites support the work. Search and trace before building.
+- A symbol or document is not proof of runtime integration. Verify producers, consumers, flags, tests, and real execution.
+- Candidate is not fact; validation is not automatic promotion. Keep unverified material sandbox/candidate-only.
+- Learning requires a controlled second similar task showing actual retrieval and a causally relevant behavior change. Calls, mentions, or self-reports are not proof.
+- Preserve failures and counterexamples. Report PASS / FAIL / INCONCLUSIVE / BLOCKED / UNVERIFIED precisely.
+- ACE-IR shorthand is descriptive until a parser, schema, tests, and runtime consumer enforce it. Uppercase or punctuation has no inherent model-level priority.
+- Ontology guardrail: A = reality domain; B = engineering/persona-bearing domain; C = conversational shadow/virtual dialogue domain. Do not redefine these as execution layers.
+- Do not create a parallel database, lexicon, runtime, or promotion path when existing ACE assets can be connected.
