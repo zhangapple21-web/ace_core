@@ -291,7 +291,7 @@ Therefore, the existence of the method is not equivalent to an authenticated ver
 |---|---|---|---|---|---|---|
 | `ExperienceDeposition._verification_state` | Yes | **No** | Copies fields; does not require non-empty | Requires at least 2 refs and 2 groups; does not deduplicate | Copies values; does not require non-empty | Long-term `axiom` / `constraint` downgrade depends on this check |
 | `PolicyCardStore._eligible_receipt` + `project` | Yes | **Yes** | Not required by eligibility | Deduplicates refs; requires 2 distinct and 2 groups | Requires both non-empty | Task-bound projection |
-| `KnowledgeReuseGate._verified_receipt` | Yes | **Yes** | Requires non-empty verifier and timestamp | Requires 2 distinct refs and 2 groups | Requires both non-empty | Further checks guardian eligibility and traceable archived artifact |
+| module-level `core.knowledge_reuse._verified_receipt` (used by `KnowledgeReuseGate`) | Yes | **Yes** | Requires non-empty verifier and timestamp | Requires 2 distinct refs and 2 groups | Requires both non-empty | Further checks guardian eligibility and traceable archived artifact |
 | `DailyGrowthLedger._verified_outcome_receipt` | Yes | **Yes** | Requires verified timestamp to match report day; verifier not checked here | Requires 2 non-empty refs and 2 groups; does not deduplicate | Requires both non-empty | Day-scoped reporting; not an admission writer |
 | `OutcomeReceiptRecorder.verify` (issuer) | Creates it | Uses supplied task id | Does not authenticate or require non-empty verifier | Requires 2 non-empty refs; does not deduplicate | Requires both non-empty | Caller-supplied independent group count; no durable persistence |
 
@@ -497,6 +497,32 @@ boundary_slice_evidence:
 The Local-only handle is not sent to Cloud unless the existing Egress Boundary explicitly permits it. The metadata projection is itself subject to purpose limitation and minimum disclosure. Credentials, recovery codes, access tokens, private keys, exact personal locations, and unnecessary relationship details must never be copied into receipts or audit artifacts.
 
 **Enforcement status:** these six fields are a design/audit requirement. Their presence in documentation or a YAML example does not prove that the current Egress Boundary enforces them. A future implementation audit must trace the actual slice producer, redaction point, Cloud recipient, and evidence/receipt consumer.
+
+### 9.1 Existing-contract mapping and implementation evidence boundary
+
+The Local / Cloud / Hidden Layer vocabulary is mapped to existing ACE contracts; it does not create a new module:
+
+- **Authority precedence:** `core/constitution_hierarchy.py` and the root hierarchy registry define precedence and prohibit lower-authority material from overriding root rules.
+- **Model execution contract:** `core/execution_contract.py` defines the model-call boundary, says model thinking does not grant execution authority, treats task content as untrusted, and requires outputs to preserve evidence/unknowns.
+- **External-effect / egress boundary:** use the existing execution and provider/side-effect contracts as the mapping target. Do not create `core/egress_boundary.py`, a parallel policy engine, or a new disclosure service as part of this audit.
+
+A bounded search for the literal `egress_boundary` identifier returned no code path; fetching `core/egress_boundary.py` returned NOT_FOUND. The phrase “Egress Boundary” therefore remains a contract-level mapping in this audit, not proof of a dedicated production module. The current evidence establishes authority/execution prompt constraints, but does **not** establish that six-field redaction metadata is enforced at every Local-to-Cloud egress path. That remains `ENFORCEMENT_UNVERIFIED` and requires a separate source-call-chain audit.
+
+### 9.2 Source anchors inspected for this follow-up
+
+| Area | Source anchors |
+|---|---|
+| FragmentIndex | `core/fragment_index.py::FragmentIndex.__init__`, `_load`, `_save`, `mark_seen`, `mark_archaeologized` |
+| Scanner cycle | `core/file_scanner.py::FileScanner.scan_and_create`; daemon construction and archive lifecycle in `ace_daemon.py` |
+| MemoryIndex reference tests | `ops/test_memory_index_recovery.py` |
+| Scanner regression coverage inspected | `ops/test_file_scanner_workspace_boundary.py`, `ops/test_file_scanner_path_limit.py`, `ops/test_file_scanner_churn_cooloff.py` |
+| Receipt issuer / daemon | `core/outcome_receipt.py::OutcomeReceiptRecorder.stage`, `verify`; `ace_daemon.py` recorder construction and archive-stage call |
+| ExperienceDeposition | `core/experience_deposition.py::ExperienceDeposition._verification_state` |
+| PolicyCardStore | `core/policy_feedback.py::PolicyCardStore._eligible_receipt`, `project` |
+| Knowledge reuse | module-level `core.knowledge_reuse._verified_receipt`, called by candidate eligibility logic |
+| Daily growth | `core/daily_growth.py::DailyGrowthLedger._verified_outcome_receipt` |
+| Receipt tests inspected | `ops/test_outcome_receipt.py`, `ops/test_knowledge_epistemic_gate.py`, `ops/test_policy_feedback.py`, `ops/test_knowledge_reuse_daemon_stage.py`, `ops/test_knowledge_governance_reuse_merge.py` |
+| Existing model/root contracts | `core/execution_contract.py`, `core/constitution_hierarchy.py` |
 
 ## 10. Scope and status summary for this follow-up
 
