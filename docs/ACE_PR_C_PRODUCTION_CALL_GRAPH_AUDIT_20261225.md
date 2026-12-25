@@ -777,3 +777,30 @@ This conflicts with the stated `SOURCE_OF_TRUTH.md` rule that `Guardian.judge()`
 - Add a regression test proving that a Guardian axiom/constraint proposal without a current VERIFIED receipt cannot become an authoritative Lexicon principle, while ordinary term extraction and structural vocabulary discovery remain functional.
 
 **Disposition:** SOURCE_VERIFIED_SEMANTIC_WRITE_GAP. Main remains unchanged; no Lexicon or runtime artifact was modified by this audit.
+
+
+## 9.24 Legacy KnowledgeRevision — dormant direct mutation of a noncanonical experience file
+
+**Sources:** `core/governance/knowledge_revision.py`, `core/governance/__init__.py`, `core/experience_deposition.py`.
+
+A bounded follow-up found a second dormant knowledge mutation implementation adjacent to the Lexicon/Mengpo boundary:
+
+- `KnowledgeRevision` is exported from `core.governance`, but bounded repository search found no constructor call or `check_and_revise()` production call site. Exportability is not runtime reachability.
+- Its `check_and_revise(today_discoveries)` accepts caller-supplied discovery dictionaries, fuzzy-matches them against legacy `experiences.json` and `evolution.json`, and may directly rewrite matched records.
+- Matching is based on title containment, token-set overlap greater than 0.3, or a simple positive/negative keyword conflict heuristic; at most five affected records are selected per discovery.
+- For an `update`, it appends the new conclusion, adds a reference, updates the timestamp, and may raise confidence to the discovery's confidence. For `supersede`, it sets status to `SUPERSEDED`.
+- The executor writes `09_KNOWLEDGE/experiences.json` or `09_KNOWLEDGE/evolution.json` directly with mode `w`. It does not write Lexicon despite retaining a Lexicon path for count statistics.
+- It does not inspect Outcome Receipt, verifier identity, independent evidence groups, or the canonical ExperienceDeposition verification contract before rewriting.
+- Current `ExperienceDeposition` instead persists typed records under `09_KNOWLEDGE/<type>/EXP-*.json` and maintains `09_KNOWLEDGE/index.json`; its long-term `axiom/constraint` promotion is tied to the verified receipt contract. `KnowledgeRevision` does not operate on that canonical index-and-record path.
+
+**Disposition:** `DORMANT_LEGACY_EXPERIENCE_MUTATOR / NONCANONICAL_STORE / NO_PRODUCTION_CALL_SITE`.
+
+This is not evidence that canonical Experience records are currently being revised without receipts. It is evidence that a dormant legacy module still contains a direct writer against a legacy aggregate file and could create divergence if revived without reconciliation.
+
+**Repair boundary (not implemented):**
+1. Keep it unwired until its intended role and legacy-store status are decided.
+2. Do not point it at canonical ExperienceDeposition records without a governed revision protocol.
+3. If revived, require source-task/result-bound verified receipts, preserve before/after payloads and provenance, and use an explicit revision transaction rather than fuzzy matching plus direct overwrite.
+4. Add a test proving the current daemon does not invoke it and that canonical Experience records remain untouched by legacy revision code.
+
+**Evidence limits:** source-level only. No live `experiences.json`, `evolution.json`, canonical Experience record, or daemon process was inspected or modified.
