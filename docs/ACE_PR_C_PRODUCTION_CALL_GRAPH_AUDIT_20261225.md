@@ -727,3 +727,20 @@ The `09_KNOWLEDGE/skills` directory is not tracked in the current Git tree. Its 
 9. A second similar task must show a measurable improvement against a declared baseline and an independently checked outcome before the capability is called learned.
 
 No production code, runtime skill artifact or manifest was changed by this audit.
+
+
+### 9.22 Skill use is counted, but outcome improvement is not fed back
+
+**Source:** `core/skill_generator.py::record_usage`, `core/task_creator.py::create_tasks_from_candidates`, bounded default-branch search for `used_skill` and `skill_based`.
+
+The current consumption path records only:
+
+- `used_skill` and `skill_type` in the newly created task's outputs;
+- a `skill_based` tag;
+- `usage_count` and `last_used_at` in the skill artifact and manifest.
+
+A bounded repository search found no production consumer of `used_skill` that later joins the task's verified result, compares it with a no-skill baseline, or writes an outcome/behavior-improvement receipt back to the skill. `record_usage()` is a usage counter, not an outcome evaluator.
+
+This means current evidence can establish **template generated → template matched → template applied → task created**. It cannot establish **template improved task performance**, and certainly cannot establish the DIGEST_STATE second-similar-task behavior-change condition.
+
+**Disposition:** Skill usage telemetry exists; verified skill efficacy feedback is **NOT ESTABLISHED**. Any future activation/promotion design must add the measurement and return path to the existing skill record/manifest or its existing canonical learning substrate, not count uses as learning.
