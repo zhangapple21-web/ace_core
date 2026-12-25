@@ -120,3 +120,12 @@ ACE Runtime（当前层）
 建立日期：2026-06-27
 更新日期：2026-09-05
 来源：老张164锚点考古 + R2 MVP设计考古 + ACE代码结构对齐
+
+### 012 — 外部结构吞噬与熔炼协议（DIGEST_STATE）
+
+- 来源：R1 吞噬—熔炼—自用模式；外部系统、方法、代码与历史资产的结构化消化需求
+- 核心：接收 → 切片 → 解耦 → 根意志对齐 → canonical unit → 编址与溯源 → 候选验证 → 第二次相似任务行为复用测试
+- 原则：提取机制、不变量、约束与反例，不搬运项目外壳；候选不冒充事实；来源和失败不可丢失
+- 现状：规范候选，文档基线见 `docs/ACE_DIGEST_STATE_PROTOCOL.v1.md`；尚不声明完整 Runtime 接线或自动晋升
+- 依赖：现有 SemanticSeed、RuinSmelter、ExperienceDeposition、ACE Lexicon、SkillGenerator、PersonaMatrixRouter、KnowledgeReuseGate 与既有 Admission/Governance 流程；逐项以真实调用链验证
+- 版本：1.0（protocol candidate）
