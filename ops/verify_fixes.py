@@ -22,6 +22,33 @@ FREEZONE = ROOT / "task_pool_freezone"
 
 print("=== 自动化验证开始 ===")
 
+# 0. Reality Feedback Boundary: machine-readable contract must stay parseable
+# and must retain the three separately governed record objects.
+print("\\n0. 检查 Reality Feedback Boundary Schema...")
+_feedback_schema_path = ROOT / "04_PROTOCOLS" / "ACE_REALITY_FEEDBACK_SCHEMA_v0.1.json"
+_feedback_schema = json.loads(_feedback_schema_path.read_text(encoding="utf-8"))
+assert _feedback_schema.get("$schema") == "https://json-schema.org/draft/2020-12/schema"
+assert _feedback_schema.get("properties", {}).get("schema_version", {}).get("const") == "ace.reality_feedback.v0.1"
+_feedback_required = set(_feedback_schema.get("required", []))
+assert {"schema_version", "reality_feedback", "r2_revision_proposal", "sovereign_review"} <= _feedback_required
+_feedback_defs = _feedback_schema.get("$defs", {})
+assert {"reality_feedback", "r2_revision_proposal", "sovereign_review"} <= set(_feedback_defs)
+_feedback_categories = set(_feedback_defs["reality_feedback"]["properties"]["category"]["enum"])
+assert _feedback_categories == {
+    "IDEA_NOT_LANDING", "STRUCTURAL_CONTRADICTION",
+    "UNACCEPTABLE_COST", "EVIDENCE_ASSUMPTION_CONFLICT",
+}
+_proposal = _feedback_defs["r2_revision_proposal"]
+assert "KERNEL" not in _proposal["properties"]["target_layer"]["enum"]
+assert any(
+    rule.get("if", {}).get("properties", {}).get("r2_revision_proposal", {})
+        .get("properties", {}).get("status", {}).get("const") == "HOLD"
+    and "hold_reasons" in rule.get("then", {}).get("properties", {})
+        .get("r2_revision_proposal", {}).get("required", [])
+    for rule in _feedback_schema.get("allOf", [])
+), "HOLD must be representable without pretending evidence gates passed"
+print("   three records, fixed categories, bounded R2 layers, HOLD gate: PASSED")
+
 # 1. 账本漂移修复：代码层面 _transition 内包裹 _ledger_open/_ledger_close
 print("\n1. 检查账本漂移修复代码...")
 task_py = (ROOT / "core" / "task.py").read_text(encoding="utf-8")
