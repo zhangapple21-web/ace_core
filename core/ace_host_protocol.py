@@ -199,6 +199,55 @@ def _slice_ref(value: Any) -> dict[str, Any]:
     }
 
 
+def _validate_assembled_tensor_context(value: Mapping[str, Any]) -> dict[str, Any]:
+    """Validate the complete assembled-context envelope before route binding."""
+    context = dict(_mapping(value, "tensor_context"))
+    missing = _CONTEXT_REQUIRED - context.keys()
+    unknown = context.keys() - (_CONTEXT_ALLOWED | frozenset({"state_digest"}))
+    if missing:
+        raise ProtocolValidationError("TENSOR_CONTEXT_FIELDS_MISSING", ",".join(sorted(missing)))
+    if unknown:
+        raise ProtocolValidationError("TENSOR_CONTEXT_FIELDS_UNKNOWN", ",".join(sorted(unknown)))
+
+    version = context["schema_version"]
+    if isinstance(version, bool) or not isinstance(version, int) or version < 1:
+        raise ProtocolValidationError("TENSOR_CONTEXT_VERSION_INVALID")
+    _text(context["root_id"], "root_id")
+    _text(context["owner_id"], "owner_id")
+    _mapping(context["intent"], "intent")
+    for field in ("constraints", "observations", "capability_view"):
+        if not isinstance(context[field], list):
+            raise ProtocolValidationError("ARRAY_REQUIRED", field)
+        for index, item in enumerate(context[field]):
+            _mapping(item, f"{field}[{index}]")
+    for field in ("user_state", "persona_window", "timing", "risk", "owner_gate", "evidence_context"):
+        if field in context:
+            _mapping(context[field], field)
+    if "shared_history_refs" in context:
+        _string_list(context["shared_history_refs"], "shared_history_refs")
+    for field in ("open_work", "failed_counterexamples"):
+        if field in context:
+            if not isinstance(context[field], list):
+                raise ProtocolValidationError("ARRAY_REQUIRED", field)
+            for index, item in enumerate(context[field]):
+                _mapping(item, f"{field}[{index}]")
+
+    if not isinstance(context["selected_slices"], list):
+        raise ProtocolValidationError("ARRAY_REQUIRED", "selected_slices")
+    refs = [_slice_ref(item) for item in context["selected_slices"]]
+    ids = [item["slice_id"] for item in refs]
+    if len(ids) != len(set(ids)):
+        raise ProtocolValidationError("DUPLICATE_SLICE_ID")
+    context["selected_slices"] = refs
+
+    supplied_digest = _text(context.get("state_digest"), "state_digest")
+    unsigned = dict(context)
+    unsigned.pop("state_digest", None)
+    if digest(unsigned) != supplied_digest:
+        raise ProtocolValidationError("TENSOR_CONTEXT_DIGEST_MISMATCH")
+    return _json_value(context, "tensor_context")
+
+
 def assemble_tensor_context(
     context_input: Mapping[str, Any],
     slice_catalog: Mapping[str, Mapping[str, Any]],
@@ -281,12 +330,7 @@ def validate_route_decision(
     if unknown:
         raise ProtocolValidationError("ROUTE_FIELDS_UNKNOWN", ",".join(sorted(unknown)))
 
-    context = dict(_mapping(tensor_context, "tensor_context"))
-    expected_context_digest = context.get("state_digest")
-    unsigned_context = dict(context)
-    unsigned_context.pop("state_digest", None)
-    if not isinstance(expected_context_digest, str) or digest(unsigned_context) != expected_context_digest:
-        raise ProtocolValidationError("TENSOR_CONTEXT_DIGEST_MISMATCH")
+    context = _validate_assembled_tensor_context(tensor_context)
 
     _text(route["route_id"], "route_id")
     if not isinstance(route["route_class"], str) or route["route_class"] not in ROUTE_CLASSES:
