@@ -137,3 +137,49 @@ Do not add a second Lexicon, parallel concept registry, receipt system, or promo
 - No code, Lexicon data, host runtime files, or main branch were modified.
 
 **Disposition:** `SOURCE_VERIFIED_WRITER_INVENTORY_COMPLETE_FOR_BOUNDED_SEARCH`. Guardian remains the highest-priority authority boundary; ConceptMiner and DiskScanner are legitimate discovery writers that need an epistemic reader contract; legacy WebScout is default-off and source-level incompatible at the Lexicon call.
+
+
+## 8. Canonical Lexicon startup recovery — fail-open data-loss hazard
+
+A further source-level review found a distinct mutation path inside the canonical `Lexicon` constructor itself. This is not a fifth external writer module; it is a startup/bootstrap path that can overwrite the canonical store.
+
+**Source:** `core/lexicon.py`, `ace_daemon.py`.
+
+The sequence is explicit:
+
+1. `AceDaemon.__init__()` constructs `Lexicon(self.data_dir, self.identity)` during daemon startup.
+2. `Lexicon.__init__()` initializes empty in-memory maps and calls `_load()`.
+3. `_load()` checks whether `lexicon.json` exists, attempts JSON parsing and assigns `concepts/categories`; any exception is swallowed by a broad `except Exception: pass`.
+4. After `_load()`, the constructor checks only `if not self._concepts`; it does not distinguish a genuinely new store from an existing unreadable, malformed, missing-key, or valid-but-empty store.
+5. `_bootstrap_seed_concepts()` replaces the in-memory maps with the fixed seed set and calls `_save()`.
+6. `_save()` opens the canonical `lexicon.json` with mode `w`, truncating and replacing its contents.
+
+**Impact:** if an existing canonical Lexicon file is unreadable/corrupt, has no `concepts` key, or contains an empty concepts mapping, ordinary daemon startup can silently replace the file with the bootstrap seed vocabulary. There is no backup, quarantine, recovery receipt, or explicit operator confirmation in this path. This is a startup-time data-loss hazard, not a hypothetical external call site.
+
+A genuinely absent file may reasonably need initial bootstrap. The defect is that the implementation treats *absence*, *valid empty state*, and *failed load of an existing canonical store* as the same condition.
+
+**Evidence limits:** this is a deterministic source-level control-flow finding. No live host file was read, no corruption was injected, and no overwrite was executed. The bounded search did not find a dedicated test covering corrupt-existing-Lexicon preservation or fail-closed startup.
+
+**Disposition:** `SOURCE_VERIFIED_CANONICAL_STORE_BOOTSTRAP_OVERWRITE_RISK` — higher priority than ordinary vocabulary writer status because it can replace an existing canonical store during initialization.
+
+### Minimal safe repair boundary (not implemented)
+
+- Distinguish `MISSING`, `VALID_EMPTY`, `VALID_NONEMPTY`, and `LOAD_ERROR` explicitly.
+- Permit automatic seed bootstrap only for a confirmed first-run missing store, or an explicitly authorized empty-store initialization path.
+- For an existing file that cannot be parsed or validated, fail closed: preserve bytes, surface a structured degraded state, and require a separately governed recovery action.
+- Never silently rewrite the canonical store after a load exception.
+- Add tests proving malformed JSON, unreadable files, missing `concepts`, and empty concepts do not overwrite an existing file; separately test first-run bootstrap.
+- Reuse existing backup/recovery governance; do not create another Lexicon or parallel recovery registry.
+
+## 9. Bounded whole-store mutation cross-check
+
+The following nearby components were checked to avoid misclassifying every Lexicon path reference as a writer:
+
+- `KnowledgeRevision` reads Lexicon for total counts but its revision executor only updates Experience and Evolution records. It has no Lexicon mutation branch. Bounded search found no production constructor/call site for `KnowledgeRevision`; it is not a current Lexicon writer.
+- `Governor.evaluate()` reads canonical Lexicon data during novelty/dedup checks and writes its own governance decision record. The inspected implementation does not write the Lexicon store.
+- `ConceptHealthMonitor`, `CivilizationStatus`, and `EntropyMonitor` read Lexicon data to produce reports/metrics; they do not mutate the canonical Lexicon.
+- `SimilarityEngine` reads Lexicon concepts for similarity analysis; it does not write the canonical store.
+- `ArchaeologyExporter.export_lexicon()` writes a snapshot under the configured mine-seed export target, not the canonical runtime Lexicon path. This is an export side effect, not a canonical writer.
+- `MengpoAutoTrigger` and `MengpoRuntime` remain the two separately audited dormant/unwired direct-store deletion implementations.
+
+This cross-check is source/search bounded. It does not prove the absence of dynamically loaded scripts or external host processes.
