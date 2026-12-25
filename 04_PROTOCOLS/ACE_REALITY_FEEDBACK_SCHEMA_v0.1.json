@@ -411,6 +411,13 @@
             "$ref": "#/$defs/sovereign_review"
           }
         }
+      },
+      "else": {
+        "properties": {
+          "sovereign_review": {
+            "type": "null"
+          }
+        }
       }
     },
     {
@@ -439,6 +446,47 @@
             ],
             "properties": {
               "sovereign_trigger_refs": {
+                "minItems": 1
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "r2_revision_proposal": {
+            "properties": {
+              "status": {
+                "enum": [
+                  "R1_REFERRAL",
+                  "SOVEREIGN_DECIDED"
+                ]
+              }
+            },
+            "required": [
+              "status"
+            ]
+          }
+        },
+        "required": [
+          "r2_revision_proposal"
+        ]
+      },
+      "then": {
+        "properties": {
+          "r2_revision_proposal": {
+            "required": [
+              "sovereign_review_required",
+              "sovereign_trigger_refs"
+            ],
+            "properties": {
+              "sovereign_review_required": {
+                "const": true
+              },
+              "sovereign_trigger_refs": {
+                "$ref": "#/$defs/ref_list",
                 "minItems": 1
               }
             }
