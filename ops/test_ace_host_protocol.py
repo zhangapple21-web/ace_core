@@ -21,7 +21,7 @@ def make_slice(slice_id="S-1", version=1, **overrides):
     record = {
         "slice_id": slice_id,
         "slice_version": version,
-        "slice_type": "KNOWLEDGE",
+        "slice_type": "KnowledgeSlice",
         "content": {"claim": "bounded fact"},
         "source_refs": ["source:1"],
         "constraint_refs": [],
@@ -183,3 +183,19 @@ def test_route_rejects_naive_validation_clock():
             make_route(context), context, now=datetime(2026, 12, 25)
         )
     assert exc.value.code == "VALIDATION_TIMEZONE_REQUIRED"
+
+def test_slice_type_uses_canonical_pr_a_type_name():
+    record = make_slice(slice_type="KnowledgeSlice")
+    assert validate_slice(record)["slice_type"] == "KnowledgeSlice"
+
+
+def test_digest_rejects_non_string_nested_json_keys():
+    with pytest.raises(ProtocolValidationError) as exc:
+        digest({"outer": {1: "ambiguous", "1": "collision"}})
+    assert exc.value.code == "JSON_OBJECT_KEY_NOT_STRING"
+
+
+def test_digest_rejects_non_finite_numbers():
+    with pytest.raises(ProtocolValidationError) as exc:
+        digest({"value": float("nan")})
+    assert exc.value.code == "NON_JSON_VALUE"
