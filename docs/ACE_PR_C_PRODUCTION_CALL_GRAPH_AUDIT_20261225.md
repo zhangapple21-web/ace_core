@@ -646,3 +646,22 @@ The bounded GitHub code search found the production method definition and daemon
 | RuinSmelter | Validator non-convergence classification and memory-retention helper | General-purpose external-knowledge digestion and reuse pipeline |
 
 These distinctions should guide the next integration pass: connect existing assets through their current owners and evidence gates; do not create a second semantic seed store, persona registry, failure engine or digestion runtime.
+
+
+### 9.19 Verified Outcome Receipt has a consumer-side gate, but no in-repository verifier producer
+
+**Source:** `core/outcome_receipt.py`, `ace_daemon.py`, `core/experience_deposition.py`, `core/policy_feedback.py`, `core/daily_growth.py`, `ops/test_outcome_receipt.py`; comparison candidate `integrate/continuity-persona-20261223` (PR #26).
+
+Observed facts on `main`:
+
+- `AceDaemon` constructs one `OutcomeReceiptRecorder`.
+- In the archive lane, the daemon calls `stage(task)`; this creates `PENDING_EXTERNAL_VERIFICATION` unless an already VERIFIED receipt is present. The daemon then persists the task and continues to ExperienceDeposition and SkillGenerator.
+- `OutcomeReceiptRecorder.verify()` is a callable primitive that accepts caller-supplied `result_ref`, `verification_ref`, `evidence_refs`, `independent_evidence_groups`, and `verifier`. Its checks validate required fields/counts; they do not authenticate the verifier or establish that the cited sources are genuinely independent.
+- A bounded repository code search found no production call to `outcome_receipt_recorder.verify()` or `OutcomeReceiptRecorder.verify()`. The daemon caller is the staging path; the visible verification calls are test fixtures. `PolicyFeedback` and `DailyGrowth` read/consume verified receipts rather than creating them.
+- `ExperienceDeposition` has a consumer-side check for VERIFIED status, at least two evidence groups and at least two references before long-term `axiom`/`constraint` admission. This protects the store from unverified records, but it does not create the missing independent verification event.
+
+PR #26 adds stronger current-result binding through `OutcomeReceiptRecorder.current_verified_receipt(task)` and checks the receipt's task ID and result SHA-256 before treating an automatic result as verified. This is a meaningful integrity improvement in that candidate branch. However, its daemon archival path still calls `stage(task)`; the inspected PR #26 daemon does not add a production caller for `verify()`. The stronger receipt validator therefore does not, by itself, supply the external verifier.
+
+**Disposition:** The receipt contract and downstream admission gate exist; the trusted verifier/receipt-issuance path remains **EXTERNAL_DEPENDENCY / NOT_WIRED_IN_REPOSITORY**. Do not describe the current daemon as autonomously independently verifying archived outcomes. Do not let the same task producer self-certify its own independence merely by filling in a count.
+
+**Next audit question:** Identify the already-authorized independent verification actor/interface, its evidence custody, and how it binds a result snapshot to the task. If no such actor/interface exists, this is a governance and runtime integration decision—not permission to invent a second Guardian, Validator, verifier service, or promotion pipeline.
