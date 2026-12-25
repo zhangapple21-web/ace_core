@@ -65,7 +65,7 @@ def _mapping(value: Any, label: str) -> Mapping[str, Any]:
     if not isinstance(value, Mapping):
         raise ProtocolValidationError("OBJECT_REQUIRED", label)
     if any(not isinstance(key, str) for key in value):
-        raise ProtocolValidationError("STRING_KEYS_REQUIRED", label)
+        raise ProtocolValidationError("JSON_OBJECT_KEY_NOT_STRING", label)
     return value
 
 
