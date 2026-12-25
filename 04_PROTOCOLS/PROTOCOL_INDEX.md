@@ -108,11 +108,7 @@ ACE Runtime（当前层）
 
 ---
 
-## 协议状态
-
-- 存活协议：11个
-- 死亡协议：0个
-- 新建协议：6个（存活协议、最小认知内核、词库演化、外部 Runtime 适配边界、执行纪律、关键节点交付）
+> 编号说明：012 已由并行 Draft PR #32 提出用于 DIGEST_STATE；该 PR 尚未合并。本条先登记为 013，待 PR #32 合并后共同核对编号与索引顺序。
 
 ### 013 — Local–Cloud 共享边界协议（Local–Cloud Shared Boundary）
 
@@ -122,6 +118,14 @@ ACE Runtime（当前层）
 - 现状：规范候选，正文见 `04_PROTOCOLS/LOCAL_CLOUD_SHARED_BOUNDARY.v1.md`；尚未证明实际执行路径已强制执行
 - 依赖：宪章层级、Egress Boundary、Capability Lease、WorkSlice、Outcome Receipt 与既有副作用执行门；逐项以真实调用链验证
 - 版本：1.0（protocol candidate）
+
+
+## 协议状态
+
+- 存活协议：11个
+- 死亡协议：0个
+- 新建协议：6个（存活协议、最小认知内核、词库演化、外部 Runtime 适配边界、执行纪律、关键节点交付）
+
 
 ---
 
