@@ -185,11 +185,6 @@
         "revision_summary",
         "target_layer",
         "affected_refs",
-        "evidence_refs",
-        "counterexample_refs",
-        "compatibility_impact",
-        "validation_plan",
-        "recovery_ref",
         "sovereign_review_required"
       ],
       "properties": {
@@ -230,29 +225,34 @@
         },
         "evidence_refs": {
           "$ref": "#/$defs/ref_list",
-          "minItems": 1
+          "minItems": 0
         },
         "counterexample_refs": {
           "$ref": "#/$defs/ref_list",
-          "minItems": 1
+          "minItems": 0
         },
         "compatibility_impact": {
-          "type": "string",
-          "minLength": 1
+          "type": "string"
         },
         "validation_plan": {
-          "type": "string",
-          "minLength": 1
+          "type": "string"
         },
         "recovery_ref": {
-          "type": "string",
-          "minLength": 1
+          "type": "string"
         },
         "sovereign_review_required": {
           "type": "boolean"
         },
         "sovereign_trigger_refs": {
           "$ref": "#/$defs/ref_list"
+        },
+        "hold_reasons": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "minItems": 1
         }
       }
     },
@@ -327,5 +327,124 @@
         }
       }
     }
-  }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "r2_revision_proposal": {
+            "properties": {
+              "status": {
+                "const": "HOLD"
+              }
+            },
+            "required": [
+              "status"
+            ]
+          }
+        },
+        "required": [
+          "r2_revision_proposal"
+        ]
+      },
+      "then": {
+        "properties": {
+          "r2_revision_proposal": {
+            "required": [
+              "hold_reasons"
+            ]
+          }
+        }
+      },
+      "else": {
+        "properties": {
+          "r2_revision_proposal": {
+            "required": [
+              "evidence_refs",
+              "counterexample_refs",
+              "compatibility_impact",
+              "validation_plan",
+              "recovery_ref"
+            ],
+            "properties": {
+              "evidence_refs": {
+                "minItems": 1
+              },
+              "counterexample_refs": {
+                "minItems": 1
+              },
+              "compatibility_impact": {
+                "minLength": 1
+              },
+              "validation_plan": {
+                "minLength": 1
+              },
+              "recovery_ref": {
+                "minLength": 1
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "r2_revision_proposal": {
+            "properties": {
+              "status": {
+                "const": "SOVEREIGN_DECIDED"
+              }
+            },
+            "required": [
+              "status"
+            ]
+          }
+        },
+        "required": [
+          "r2_revision_proposal"
+        ]
+      },
+      "then": {
+        "properties": {
+          "sovereign_review": {
+            "$ref": "#/$defs/sovereign_review"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "r2_revision_proposal": {
+            "properties": {
+              "sovereign_review_required": {
+                "const": true
+              }
+            },
+            "required": [
+              "sovereign_review_required"
+            ]
+          }
+        },
+        "required": [
+          "r2_revision_proposal"
+        ]
+      },
+      "then": {
+        "properties": {
+          "r2_revision_proposal": {
+            "required": [
+              "sovereign_trigger_refs"
+            ],
+            "properties": {
+              "sovereign_trigger_refs": {
+                "minItems": 1
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
 }
