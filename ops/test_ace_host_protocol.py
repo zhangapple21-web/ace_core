@@ -165,6 +165,52 @@ def test_route_rejects_invalid_proposals(mutation, code):
     assert exc.value.code == code
 
 
+
+def test_capability_view_is_descriptive_and_cannot_claim_grants():
+    record = make_slice()
+    context = make_context(record)
+    context["capability_view"] = [{
+        "slice_id": "S-1",
+        "capability_refs": ["search"],
+        "grant_source": "NONE",
+    }]
+    assembled = assemble_tensor_context(context, {"S-1": record})
+    assert assembled["capability_view"][0]["grant_source"] == "NONE"
+
+    forged = make_context(record)
+    forged["capability_view"] = [{
+        "slice_id": "S-1",
+        "capability_refs": ["filesystem.write"],
+        "grant_source": "LEASE",
+    }]
+    with pytest.raises(ProtocolValidationError) as exc:
+        assemble_tensor_context(forged, {"S-1": record})
+    assert exc.value.code == "CAPABILITY_VIEW_CANNOT_GRANT"
+
+
+def test_capability_view_rejects_unknown_fields_and_out_of_context_slices():
+    record = make_slice()
+    forged = make_context(record)
+    forged["capability_view"] = [{
+        "slice_id": "S-1",
+        "capability_refs": [],
+        "grant_source": "NONE",
+        "authorized": True,
+    }]
+    with pytest.raises(ProtocolValidationError) as unknown:
+        assemble_tensor_context(forged, {"S-1": record})
+    assert unknown.value.code == "CAPABILITY_VIEW_SHAPE_INVALID"
+
+    forged["capability_view"] = [{
+        "slice_id": "OUTSIDE",
+        "capability_refs": [],
+        "grant_source": "NONE",
+    }]
+    with pytest.raises(ProtocolValidationError) as outside:
+        assemble_tensor_context(forged, {"S-1": record})
+    assert outside.value.code == "CAPABILITY_VIEW_SLICE_OUTSIDE_CONTEXT"
+
+
 def test_route_rejects_modified_context_digest():
     record = make_slice()
     context = assemble_tensor_context(make_context(record), {"S-1": record})
