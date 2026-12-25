@@ -338,3 +338,174 @@ This inventory is deliberately scoped to the named source and test files read in
 6. Persistence contract: test the existing TaskPool lifecycle explicitly if a verifier workflow is introduced; the receipt primitive alone is in-memory.
 
 These are test requests for a future, separately authorized repair. PR #30 remains a read-only audit document change.
+
+## 7. FragmentIndex corruption protection — minimum regression specification
+
+Audit base: `main` at `05b4de434e01c3c90e3fe0d186167ae3b66c6294`.
+
+### 7.1 Source-grounded failure path
+
+The current `core/fragment_index.py` behavior is materially different from the established `MemoryIndex` recovery contract:
+
+- `FragmentIndex._load()` catches any exception and replaces the in-memory index with `{}`. It does not distinguish a missing first-run file from an existing unreadable/corrupt file.
+- `FragmentIndex.mark_seen()` mutates the in-memory map and calls `_save()`.
+- `FragmentIndex.mark_archaeologized()` mutates the map and calls `_save()`.
+- `_save()` serializes the current map to a temporary file and replaces the canonical `fragment_index.json`; after a failed load, this can replace the old canonical bytes with a syntactically valid but empty/partial index.
+- The production daemon constructs `FragmentIndex` and passes it to `FileScanner`. The normal scanner cycle reaches `mark_seen()` for observed/duplicate/cool-off/pending paths and `mark_archaeologized()` after creating an archaeology task.
+
+This is a production-reachable preservation risk. It is not evidence that any live index has been overwritten.
+
+### 7.2 Reuse the MemoryIndex fail-closed pattern
+
+The reference behavior is in `ops/test_memory_index_recovery.py`:
+
+- `test_corrupt_memory_index_fails_closed_without_rewriting_source`: malformed existing bytes cause an integrity error and remain byte-identical.
+- `test_failed_atomic_save_preserves_last_good_file_and_memory`: injected replace failure preserves the last-good canonical file and in-memory state, with no temporary-file leak.
+- `test_self_healing_checks_runtime_index_and_never_rebuilds_it_empty`: corruption is reported as recovery-required and is not silently rebuilt empty.
+
+The FragmentIndex repair should reuse these semantics and test style, not introduce a second recovery subsystem.
+
+### 7.3 Minimum regression cases to require before a repair is accepted
+
+| Case | Fixture / operation | Required assertions |
+|---|---|---|
+| FI-01 corrupt JSON | Pre-create canonical `fragment_index.json` with sentinel malformed bytes; instantiate `FragmentIndex` | Explicit integrity/degraded state; original bytes unchanged; no silent empty-map success |
+| FI-02 invalid top-level shape | Pre-create valid JSON whose top-level value is a list, scalar, or null; instantiate | Classified as existing-store integrity failure; bytes unchanged; no ordinary write permitted |
+| FI-03 malformed record shape | Pre-create object containing a path key whose record is not an object or lacks the fields required by readers | Load rejects or quarantines the invalid store without normalizing it into an empty writable index; original bytes unchanged |
+| FI-04 mark-seen write barrier | With FI-01/FI-02/FI-03 fixture, call `mark_seen(path)` | Operation fails closed; canonical bytes remain identical; no replacement temp file is promoted |
+| FI-05 mark-archaeologized write barrier | With the same invalid-store fixture, call `mark_archaeologized(path, task_id=...)` | Operation fails closed; canonical bytes remain identical; no replacement temp file is promoted |
+| FI-06 scanner observation cycle | Run `FileScanner.scan_and_create(..., allow_task_creation=False)` against an invalid existing index | Scanner reports a structured blocked/degraded result; no `mark_seen` write; canonical bytes unchanged |
+| FI-07 scanner task-creation cycle | Run the production-shaped `allow_task_creation=True` cycle against an invalid existing index | Integrity is checked before any TaskPool task is created; no task is created, no `mark_archaeologized` overwrite occurs, and canonical bytes remain unchanged |
+| FI-08 valid first-run store | No canonical index exists; instantiate and perform normal scan writes | First-run creation remains supported; normal `mark_seen` and `mark_archaeologized` persist valid records |
+| FI-09 valid existing store | Pre-create a valid non-empty index and perform both write paths | Existing records and unrelated keys survive; only intended path records change |
+
+**Important ordering constraint:** the current scanner creates the TaskPool task before calling `mark_archaeologized()`. A future fail-closed write exception added only inside `mark_archaeologized()` would protect the index bytes but could still leave a task created without its index receipt. FI-07 therefore requires an index-health/writeability preflight before TaskPool creation, or an equivalent transaction/compensation design using existing TaskPool semantics. This is a test requirement, not an implementation instruction to add a parallel transaction manager.
+
+### 7.4 Acceptance boundary
+
+The repair is not accepted merely because `FragmentIndex` preserves bytes when called directly. Tests must cover the real `FileScanner` cycle and prove that invalid index state blocks both index writes and downstream task creation. The test suite must distinguish `MISSING`, `VALID_EMPTY`, `VALID_NONEMPTY`, and `LOAD_ERROR`; only the genuinely missing first-run store may be initialized automatically.
+
+No production code or tests were changed in PR #30. These are regression specifications for a separately authorized repair.
+
+## 8. OutcomeReceipt verifier call-site closure and consumer alignment
+
+Audit base: `main` at `05b4de434e01c3c90e3fe0d186167ae3b66c6294`.
+
+### 8.1 Production call-site result
+
+The bounded repository code search for `OutcomeReceiptRecorder`, `OutcomeReceiptRecorder().verify`, `OutcomeReceiptRecorder.verify`, and `outcome_receipt_recorder` returned the following production path:
+
+- `ace_daemon.py` imports and constructs `OutcomeReceiptRecorder`.
+- The daemon archive lifecycle calls `self.outcome_receipt_recorder.stage(task)`.
+- It then calls `self.task_pool.update_task(task)`, persisting the staged pending receipt through the existing TaskPool path.
+- The bounded search found no production call to `self.outcome_receipt_recorder.verify(...)`, `OutcomeReceiptRecorder().verify(...)`, or another direct `verify()` caller.
+
+The concrete `verify()` invocations found by the bounded code search are test fixtures/helpers in:
+- `ops/test_outcome_receipt.py`
+- `ops/test_knowledge_epistemic_gate.py`
+- `ops/test_policy_feedback.py`
+- `ops/test_knowledge_reuse_daemon_stage.py`
+- `ops/test_knowledge_governance_reuse_merge.py`
+
+`SOURCE_OF_TRUTH.md` calls `OutcomeReceiptRecorder.verify()` the sole VERIFIED issuer. That is a declared contract; it does not establish a production verifier operator, service, scheduled job, authorization path, evidence custody, or production caller.
+
+**Finding:** production verification is `NOT_FOUND_IN_BOUNDED_REPOSITORY_SEARCH` and therefore `UNPROVEN` for the inspected repository/base. Do not rewrite this as proof that no external/manual workflow exists. The issuer primitive is callable, but it accepts caller-supplied verifier and independent-group claims, does not authenticate the verifier, does not deduplicate evidence refs, does not bind VERIFIED to a result hash, and only mutates the in-memory task object. A caller must explicitly persist through TaskPool.
+
+### 8.2 Exact consumer divergence matrix
+
+All four consumers require `status == VERIFIED`, but they do not enforce the same contract:
+
+| Receipt condition | `ExperienceDeposition._verification_state` | `PolicyCardStore._eligible_receipt` + `project` | `KnowledgeReuseGate._verified_receipt` | `DailyGrowthLedger._verified_outcome_receipt` |
+|---|---|---|---|---|
+| VERIFIED status | Required | Required | Required | Required |
+| Receipt `task_id` matches current task | **Not checked** | **Checked in project()** | **Checked** | **Checked** |
+| Non-empty verifier | Not required; copied as empty string if absent | Not required | Required | Not checked / not projected |
+| Verified timestamp | Not required; copied as empty string if absent | Not required for eligibility; copied if present | Required | Required to start with report day |
+| Evidence refs | At least 2 non-empty refs | At least 2 distinct refs after deduplication | At least 2 distinct refs | At least 2 non-empty string refs; duplicates can count |
+| Independent groups | Integer conversion; must be >= 2 | Integer conversion; must be >= 2 | Integer conversion; must be >= 2 | Integer conversion; must be >= 2 |
+| Non-empty `result_ref` | Not required; copied | Required | Required | Required |
+| Non-empty `verification_ref` | Not required; copied | Required | Required | Required |
+| Additional checks | Long-term axiom/constraint grade depends on this result | Task-bound policy-card projection; then persists card | Guardian decision eligibility and traceable archived artifact | Verified timestamp must belong to report day; reporting projection only |
+| Consumer effect | Can preserve long-term knowledge grade | Writes an active PolicyCard | Admits candidate to governed knowledge reuse | Counts verified outcome in daily report |
+
+Issuer-side conditions in `OutcomeReceiptRecorder.verify()`:
+- requires non-empty `result_ref` and `verification_ref`;
+- filters empty evidence refs but does not deduplicate them;
+- requires list length >= 2 and caller-supplied group count >= 2;
+- does not require a non-empty verifier label or authenticate the verifier;
+- generates a timestamp by default but accepts caller-supplied `verified_at`;
+- emits no VERIFIED `result_sha256` and does not compare the receipt to the task's current result;
+- attaches the receipt to the in-memory task only; it does not persist it.
+
+### 8.3 Unified alignment proposal — reuse the existing receipt
+
+Do not introduce a second receipt format or a new verifier service in this audit. Align the existing issuer and four consumers around one canonical verification contract:
+
+1. **Identity binding:** every consumer requires `receipt.task_id == task.task_id`.
+2. **Verifier attribution:** VERIFIED requires a non-empty verifier identity plus an authorization/provenance reference that can be checked; a free-form label alone is not authentication.
+3. **Time binding:** VERIFIED requires a parseable timestamp; day-scoped consumers additionally enforce their reporting window.
+4. **Evidence distinctness:** normalize and deduplicate evidence refs before counting; at least two distinct refs and at least two independently justified evidence groups are required. Group count remains evidence metadata, not proof of independence by itself.
+5. **Result binding:** bind the VERIFIED receipt to the exact archived task result (reuse the existing canonical result hash mechanism where available); reject or invalidate it if the result changes.
+6. **Reference completeness:** require non-empty result and verification references at issuer and all consumers.
+7. **Durability:** the existing TaskPool lifecycle must persist the updated task; the in-memory `verify()` helper must not be described as durable on its own.
+8. **Defense in depth:** the four consumers may retain stricter domain checks, but none may be weaker than the shared minimum contract.
+
+**Current weakest identified admission consumer:** `ExperienceDeposition._verification_state`. It does not check task binding, verifier identity, timestamp, distinct refs, or non-empty result/verification refs. This is a source-level contract gap, not evidence that mismatched or forged receipts have entered production Knowledge.
+
+## 9. Boundary Contract evidence metadata — minimum-slice preservation
+
+This audit maps `HIDDEN_LAYER` to the existing **Boundary Contract / Egress Boundary** responsibilities. It does not propose a new module, disclosure store, receipt store, authority registry, or runtime. The purpose is to make the minimum disclosed slice auditable without exporting the protected source itself.
+
+Every Local-to-Cloud redacted slice should preserve the following six metadata classes:
+
+| # | Required metadata | Minimum meaning | Privacy boundary |
+|---|---|---|---|
+| 1 | Original-source existence | Whether the original source exists and remains available in Local custody; optionally a Local-only opaque handle | Do not export the original source, local filesystem path, account ID, or raw locator unless necessary and authorized |
+| 2 | Hidden fields | Names or data classes of fields withheld (for example identity, exact location, account reference, private relationship detail) | Record field classes/names, not the hidden values |
+| 3 | Redaction reason | Why each field/class was withheld (privacy, safety, legal restriction, irrelevant to purpose, credential protection) | Do not repeat the sensitive value in the explanation |
+| 4 | Retained evidence attributes | The properties retained to support evaluation: source class, time window/recency, provenance class, integrity status, confidence/uncertainty, and independence-group mapping where justified | Avoid exposing raw identifiers or hashes of guessable/low-entropy secrets; retain sensitive mapping Local-side |
+| 5 | Conclusion applicability scope | What question, population, time window, environment, and assumptions the disclosed slice can support — and what it cannot support | Explicitly record omitted context and limits; do not let redaction turn uncertainty into certainty |
+| 6 | Local second-confirmation requirement | Boolean plus reason/trigger for whether Local must confirm before relying on the conclusion or taking a consequential action | Cloud cannot waive this requirement; high-impact/irreversible actions remain subject to the existing user/Local authority gate |
+
+A minimal logical projection (not a new schema or runtime) may be represented as:
+
+```yaml
+boundary_slice_evidence:
+  source_exists_locally: true
+  local_source_handle: "opaque-local-only-reference"
+  hidden_fields:
+    - field_class: "identity"
+      redaction_reason: "privacy"
+  retained_evidence_attributes:
+    source_class: "..."
+    time_window: "..."
+    provenance_class: "..."
+    integrity_status: "..."
+    uncertainty: "..."
+    independence_groups: []
+  conclusion_scope:
+    purpose: "..."
+    applies_to: "..."
+    time_window: "..."
+    assumptions: []
+    exclusions: []
+  local_second_confirmation:
+    required: true
+    reason: "..."
+```
+
+The Local-only handle is not sent to Cloud unless the existing Egress Boundary explicitly permits it. The metadata projection is itself subject to purpose limitation and minimum disclosure. Credentials, recovery codes, access tokens, private keys, exact personal locations, and unnecessary relationship details must never be copied into receipts or audit artifacts.
+
+**Enforcement status:** these six fields are a design/audit requirement. Their presence in documentation or a YAML example does not prove that the current Egress Boundary enforces them. A future implementation audit must trace the actual slice producer, redaction point, Cloud recipient, and evidence/receipt consumer.
+
+## 10. Scope and status summary for this follow-up
+
+| Item | Result | Status |
+|---|---|---|
+| FragmentIndex risk closure | Production-reachable silent-empty-overwrite path; nine minimum regression cases specified, including scanner-cycle ordering and no TaskPool creation on invalid index | `SOURCE_VERIFIED / TEST_SPECIFIED / NOT_FIXED` |
+| OutcomeReceipt verifier chain | Daemon stages and persists PENDING receipts; no production `verify()` caller found in bounded repository search; five test-fixture files contain the concrete verify path | `UNPROVEN_PRODUCTION_VERIFIER` |
+| Four consumer alignment | Exact per-consumer differences recorded; ExperienceDeposition is the weakest identified admission consumer | `SOURCE_VERIFIED_CONTRACT_DIVERGENCE` |
+| Boundary metadata | Six evidence metadata classes specified and mapped to existing Boundary Contract / Egress Boundary | `DESIGN_REQUIREMENT / ENFORCEMENT_UNVERIFIED` |
+
+No production code, tests, runtime data, or live Local data were changed. No repair is claimed. PR #30 remains a Draft audit/documentation PR.
+
