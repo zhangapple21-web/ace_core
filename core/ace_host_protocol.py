@@ -199,6 +199,31 @@ def _slice_ref(value: Any) -> dict[str, Any]:
     }
 
 
+
+def _validate_capability_view(value: Any, selected_slice_ids: list[str]) -> list[dict[str, Any]]:
+    """Validate descriptive capability references without granting authority."""
+    if not isinstance(value, list):
+        raise ProtocolValidationError("ARRAY_REQUIRED", "capability_view")
+    selected = set(selected_slice_ids)
+    normalized: list[dict[str, Any]] = []
+    for index, item in enumerate(value):
+        view = dict(_mapping(item, f"capability_view[{index}]"))
+        if set(view) != {"slice_id", "capability_refs", "grant_source"}:
+            raise ProtocolValidationError("CAPABILITY_VIEW_SHAPE_INVALID", str(index))
+        slice_id = _text(view["slice_id"], "capability_view.slice_id")
+        if slice_id not in selected:
+            raise ProtocolValidationError("CAPABILITY_VIEW_SLICE_OUTSIDE_CONTEXT", slice_id)
+        capability_refs = _string_list(view["capability_refs"], "capability_view.capability_refs")
+        if view["grant_source"] != "NONE":
+            raise ProtocolValidationError("CAPABILITY_VIEW_CANNOT_GRANT", slice_id)
+        normalized.append({
+            "slice_id": slice_id,
+            "capability_refs": capability_refs,
+            "grant_source": "NONE",
+        })
+    return normalized
+
+
 def _validate_assembled_tensor_context(value: Mapping[str, Any]) -> dict[str, Any]:
     """Validate the complete assembled-context envelope before route binding."""
     context = dict(_mapping(value, "tensor_context"))
@@ -239,6 +264,7 @@ def _validate_assembled_tensor_context(value: Mapping[str, Any]) -> dict[str, An
     if len(ids) != len(set(ids)):
         raise ProtocolValidationError("DUPLICATE_SLICE_ID")
     context["selected_slices"] = refs
+    context["capability_view"] = _validate_capability_view(context["capability_view"], ids)
 
     supplied_digest = _text(context.get("state_digest"), "state_digest")
     unsigned = dict(context)
@@ -306,6 +332,7 @@ def assemble_tensor_context(
 
     context = _json_value(source, "tensor_context")
     context["selected_slices"] = validated_refs
+    context["capability_view"] = _validate_capability_view(source["capability_view"], ids)
     context.pop("state_digest", None)
     context["state_digest"] = digest(context)
     return context
