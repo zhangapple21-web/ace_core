@@ -34,6 +34,7 @@ This slice is deliberately limited to:
 - Selected Slice references must resolve to the supplied catalog and match ID, version and digest.
 - TensorContext input is copied and normalized; its state digest is deterministic.
 - Route selected/suppressed Slice IDs must be disjoint and contained in the assembled context.
+- `capability_view` entries are restricted to selected Slice references with `grant_source: NONE`; unknown fields and grant-like sources are rejected.
 - Route expiry must be timezone-aware and strictly later than the validation clock.
 - Route validation rechecks the complete TensorContext envelope (required/unknown fields, nested records, Slice reference shape and duplicate IDs) before checking its digest; a caller cannot make a malformed context acceptable merely by recomputing the digest.
 
