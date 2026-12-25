@@ -1,0 +1,308 @@
+"""PR-B host-side pure protocol primitives.
+
+This module is intentionally isolated from AceDaemon, TaskPool, MinerPool,
+MemoryGateway, provider clients, and filesystem state. It validates caller-
+supplied snapshots; it does not discover context, grant authority, route a
+provider call, persist memory, or execute external actions.
+
+Contract scope: Slice reference/hash/version validation, TensorContext
+assembly, and RouteDecision validation only.
+"""
+from __future__ import annotations
+
+import hashlib
+import json
+from datetime import datetime
+from typing import Any, Mapping
+
+CONTRACT_VERSION = "ace.host_protocol.pr_b.v0.1"
+SLICE_TYPES = frozenset({"KNOWLEDGE", "PERSONA", "EVIDENCE", "WORK"})
+ROUTE_CLASSES = frozenset({
+    "DIRECT_RESPONSE",
+    "DELEGATED_EXECUTION",
+    "VALIDATION_ARBITRATION",
+    "SANDBOX_EXPLORATION",
+    "CONTINUITY_RECOVERY",
+})
+ROUTE_DECISIONS = frozenset({"PASS", "HOLD", "DENY", "INCONCLUSIVE"})
+
+_SLICE_REQUIRED = frozenset({
+    "slice_id", "slice_version", "slice_type", "content", "source_refs", "hash",
+})
+_SLICE_ALLOWED = _SLICE_REQUIRED | frozenset({
+    "constraint_refs", "capability_refs", "counterexample_refs",
+    "provenance", "lifecycle_state",
+})
+_CONTEXT_REQUIRED = frozenset({
+    "schema_version", "root_id", "owner_id", "intent", "constraints",
+    "observations", "selected_slices", "capability_view",
+})
+_CONTEXT_ALLOWED = _CONTEXT_REQUIRED | frozenset({
+    "user_state", "shared_history_refs", "open_work",
+    "failed_counterexamples", "persona_window", "timing", "risk",
+    "owner_gate", "evidence_context",
+})
+_ROUTE_REQUIRED = frozenset({
+    "route_id", "route_class", "decision", "selected_slice_ids",
+    "suppressed_slice_ids", "reason_codes", "evidence_refs", "expires_at",
+})
+_ROUTE_ALLOWED = _ROUTE_REQUIRED | frozenset({
+    "tensor_context_hash", "required_capability", "tie_break_trace",
+})
+
+
+class ProtocolValidationError(ValueError):
+    """A stable, machine-readable protocol rejection."""
+
+    def __init__(self, code: str, detail: str = "") -> None:
+        self.code = code
+        self.detail = detail
+        super().__init__(code if not detail else f"{code}:{detail}")
+
+
+def _mapping(value: Any, label: str) -> Mapping[str, Any]:
+    if not isinstance(value, Mapping):
+        raise ProtocolValidationError("OBJECT_REQUIRED", label)
+    if any(not isinstance(key, str) for key in value):
+        raise ProtocolValidationError("STRING_KEYS_REQUIRED", label)
+    return value
+
+
+def _text(value: Any, label: str) -> str:
+    if not isinstance(value, str) or not value.strip():
+        raise ProtocolValidationError("NONEMPTY_STRING_REQUIRED", label)
+    return value.strip()
+
+
+def _string_list(value: Any, label: str) -> list[str]:
+    if not isinstance(value, list):
+        raise ProtocolValidationError("ARRAY_REQUIRED", label)
+    items = [_text(item, label) for item in value]
+    if len(items) != len(set(items)):
+        raise ProtocolValidationError("DUPLICATE_REFERENCE", label)
+    return items
+
+
+def _json_value(value: Any, label: str) -> Any:
+    try:
+        encoded = json.dumps(
+            value, ensure_ascii=False, sort_keys=True,
+            separators=(",", ":"), allow_nan=False,
+        )
+        return json.loads(encoded)
+    except (TypeError, ValueError, OverflowError) as exc:
+        raise ProtocolValidationError("NON_JSON_VALUE", label) from exc
+
+
+def canonical_json(value: Any) -> str:
+    """Canonical JSON used only for deterministic local digests."""
+    try:
+        return json.dumps(
+            value, ensure_ascii=False, sort_keys=True,
+            separators=(",", ":"), allow_nan=False,
+        )
+    except (TypeError, ValueError, OverflowError) as exc:
+        raise ProtocolValidationError("NON_JSON_VALUE") from exc
+
+
+def digest(value: Any) -> str:
+    return hashlib.sha256(canonical_json(value).encode("utf-8")).hexdigest()
+
+
+def slice_digest(slice_record: Mapping[str, Any]) -> str:
+    """Hash a Slice envelope with its self-referential hash field omitted."""
+    record = dict(_mapping(slice_record, "slice"))
+    record.pop("hash", None)
+    return digest(record)
+
+
+def validate_slice(
+    slice_record: Mapping[str, Any],
+    expected_ref: Mapping[str, Any] | None = None,
+) -> dict[str, Any]:
+    record = dict(_mapping(slice_record, "slice"))
+    missing = _SLICE_REQUIRED - record.keys()
+    unknown = record.keys() - _SLICE_ALLOWED
+    if missing:
+        raise ProtocolValidationError("SLICE_FIELDS_MISSING", ",".join(sorted(missing)))
+    if unknown:
+        raise ProtocolValidationError("SLICE_FIELDS_UNKNOWN", ",".join(sorted(unknown)))
+
+    _text(record["slice_id"], "slice_id")
+    version = record["slice_version"]
+    if isinstance(version, bool) or not isinstance(version, int) or version < 1:
+        raise ProtocolValidationError("SLICE_VERSION_INVALID")
+    if record["slice_type"] not in SLICE_TYPES:
+        raise ProtocolValidationError("SLICE_TYPE_INVALID")
+    _mapping(record["content"], "content")
+    _string_list(record["source_refs"], "source_refs")
+    for field in ("constraint_refs", "capability_refs", "counterexample_refs"):
+        if field in record:
+            _string_list(record[field], field)
+    if "provenance" in record:
+        _mapping(record["provenance"], "provenance")
+    if "lifecycle_state" in record:
+        _text(record["lifecycle_state"], "lifecycle_state")
+
+    supplied_hash = _text(record["hash"], "hash")
+    calculated_hash = slice_digest(record)
+    if supplied_hash != calculated_hash:
+        raise ProtocolValidationError("SLICE_HASH_MISMATCH", record["slice_id"])
+
+    if expected_ref is not None:
+        ref = _mapping(expected_ref, "expected_ref")
+        if _text(ref.get("slice_id"), "expected_ref.slice_id") != record["slice_id"]:
+            raise ProtocolValidationError("SLICE_ID_MISMATCH", record["slice_id"])
+        if ref.get("slice_version") != version:
+            raise ProtocolValidationError("SLICE_VERSION_MISMATCH", record["slice_id"])
+        if ref.get("hash") != supplied_hash:
+            raise ProtocolValidationError("SLICE_REFERENCE_HASH_MISMATCH", record["slice_id"])
+    return _json_value(record, "slice")
+
+
+def _slice_ref(value: Any) -> dict[str, Any]:
+    ref = _mapping(value, "slice_ref")
+    required = {"slice_id", "slice_version", "hash"}
+    if set(ref) != required:
+        raise ProtocolValidationError("SLICE_REF_SHAPE_INVALID")
+    slice_id = _text(ref["slice_id"], "slice_ref.slice_id")
+    version = ref["slice_version"]
+    if isinstance(version, bool) or not isinstance(version, int) or version < 1:
+        raise ProtocolValidationError("SLICE_VERSION_INVALID", slice_id)
+    return {
+        "slice_id": slice_id,
+        "slice_version": version,
+        "hash": _text(ref["hash"], "slice_ref.hash"),
+    }
+
+
+def assemble_tensor_context(
+    context_input: Mapping[str, Any],
+    slice_catalog: Mapping[str, Mapping[str, Any]],
+) -> dict[str, Any]:
+    """Build a deterministic, read-only TensorContext from explicit inputs.
+
+    The catalog is supplied by the caller; this function performs no retrieval.
+    capability_view is descriptive context only and never grants capability.
+    """
+    source = dict(_mapping(context_input, "tensor_context"))
+    missing = _CONTEXT_REQUIRED - source.keys()
+    unknown = source.keys() - _CONTEXT_ALLOWED
+    if missing:
+        raise ProtocolValidationError("TENSOR_CONTEXT_FIELDS_MISSING", ",".join(sorted(missing)))
+    if unknown:
+        raise ProtocolValidationError("TENSOR_CONTEXT_FIELDS_UNKNOWN", ",".join(sorted(unknown)))
+
+    version = source["schema_version"]
+    if isinstance(version, bool) or not isinstance(version, int) or version < 1:
+        raise ProtocolValidationError("TENSOR_CONTEXT_VERSION_INVALID")
+    _text(source["root_id"], "root_id")
+    _text(source["owner_id"], "owner_id")
+    _mapping(source["intent"], "intent")
+    for field in ("constraints", "observations", "capability_view"):
+        if not isinstance(source[field], list):
+            raise ProtocolValidationError("ARRAY_REQUIRED", field)
+        for index, item in enumerate(source[field]):
+            _mapping(item, f"{field}[{index}]")
+    for field in ("user_state", "persona_window", "timing", "risk", "owner_gate", "evidence_context"):
+        if field in source:
+            _mapping(source[field], field)
+    if "shared_history_refs" in source:
+        _string_list(source["shared_history_refs"], "shared_history_refs")
+    for field in ("open_work", "failed_counterexamples"):
+        if field in source and not isinstance(source[field], list):
+            raise ProtocolValidationError("ARRAY_REQUIRED", field)
+
+    if not isinstance(source["selected_slices"], list):
+        raise ProtocolValidationError("ARRAY_REQUIRED", "selected_slices")
+    refs = [_slice_ref(item) for item in source["selected_slices"]]
+    ids = [item["slice_id"] for item in refs]
+    if len(ids) != len(set(ids)):
+        raise ProtocolValidationError("DUPLICATE_SLICE_ID")
+
+    validated_refs: list[dict[str, Any]] = []
+    catalog = _mapping(slice_catalog, "slice_catalog")
+    for ref in refs:
+        catalog_record = catalog.get(ref["slice_id"])
+        if catalog_record is None:
+            raise ProtocolValidationError("SLICE_NOT_FOUND", ref["slice_id"])
+        validate_slice(catalog_record, ref)
+        validated_refs.append(ref)
+
+    context = _json_value(source, "tensor_context")
+    context["selected_slices"] = validated_refs
+    context.pop("state_digest", None)
+    context["state_digest"] = digest(context)
+    return context
+
+
+def validate_route_decision(
+    route_input: Mapping[str, Any],
+    tensor_context: Mapping[str, Any],
+) -> dict[str, Any]:
+    """Validate a route proposal against one assembled context.
+
+    PASS is a routing result only. It is not a capability lease or execution
+    authorization and this function never invokes a route or external action.
+    """
+    route = dict(_mapping(route_input, "route_decision"))
+    missing = _ROUTE_REQUIRED - route.keys()
+    unknown = route.keys() - _ROUTE_ALLOWED
+    if missing:
+        raise ProtocolValidationError("ROUTE_FIELDS_MISSING", ",".join(sorted(missing)))
+    if unknown:
+        raise ProtocolValidationError("ROUTE_FIELDS_UNKNOWN", ",".join(sorted(unknown)))
+
+    context = dict(_mapping(tensor_context, "tensor_context"))
+    expected_context_digest = context.get("state_digest")
+    unsigned_context = dict(context)
+    unsigned_context.pop("state_digest", None)
+    if not isinstance(expected_context_digest, str) or digest(unsigned_context) != expected_context_digest:
+        raise ProtocolValidationError("TENSOR_CONTEXT_DIGEST_MISMATCH")
+
+    _text(route["route_id"], "route_id")
+    if route["route_class"] not in ROUTE_CLASSES:
+        raise ProtocolValidationError("ROUTE_CLASS_INVALID")
+    if route["decision"] not in ROUTE_DECISIONS:
+        raise ProtocolValidationError("ROUTE_DECISION_INVALID")
+    selected = _string_list(route["selected_slice_ids"], "selected_slice_ids")
+    suppressed = _string_list(route["suppressed_slice_ids"], "suppressed_slice_ids")
+    if set(selected).intersection(suppressed):
+        raise ProtocolValidationError("ROUTE_SLICE_OVERLAP")
+    context_ids = {
+        item["slice_id"] for item in context.get("selected_slices", [])
+        if isinstance(item, Mapping) and isinstance(item.get("slice_id"), str)
+    }
+    if not (set(selected) | set(suppressed)).issubset(context_ids):
+        raise ProtocolValidationError("ROUTE_SLICE_OUTSIDE_CONTEXT")
+    _string_list(route["reason_codes"], "reason_codes")
+    _string_list(route["evidence_refs"], "evidence_refs")
+    try:
+        expiry = datetime.fromisoformat(_text(route["expires_at"], "expires_at").replace("Z", "+00:00"))
+    except ValueError as exc:
+        raise ProtocolValidationError("ROUTE_EXPIRY_INVALID") from exc
+    if expiry.tzinfo is None:
+        raise ProtocolValidationError("ROUTE_EXPIRY_TIMEZONE_REQUIRED")
+    if "required_capability" in route and route["required_capability"] is not None:
+        _text(route["required_capability"], "required_capability")
+    if "tie_break_trace" in route and not isinstance(route["tie_break_trace"], list):
+        raise ProtocolValidationError("ARRAY_REQUIRED", "tie_break_trace")
+
+    context_hash = digest(context)
+    if route.get("tensor_context_hash") not in (None, context_hash):
+        raise ProtocolValidationError("ROUTE_CONTEXT_HASH_MISMATCH")
+    normalized = _json_value(route, "route_decision")
+    normalized["tensor_context_hash"] = context_hash
+    return normalized
+
+
+__all__ = [
+    "CONTRACT_VERSION",
+    "ProtocolValidationError",
+    "assemble_tensor_context",
+    "canonical_json",
+    "digest",
+    "slice_digest",
+    "validate_route_decision",
+    "validate_slice",
+]
