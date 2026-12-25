@@ -89,10 +89,13 @@ It is append-only by name: an existing name returns `False`; the record is not u
 The inspected readers consume concepts without an epistemic filter:
 - `BaseWorker` / `ResearchWorker` call `get_concept()` and expose matched concept names in task outputs.
 - Task-role logic reads concept definitions/relations for task classification and routing hints.
+- `MemoryIndex.add()` calls `Lexicon.classify()` for every inserted memory and stores the top five matched concepts as `related_concepts`; discovered/unverified vocabulary can therefore influence later memory associations.
+- `DiskScanner.scan_path()` also calls `Lexicon.classify()` to derive file categories and tags.
 - `MemoryIndex` uses `get_concept()` when constructing concept-graph nodes.
+- `LocalArchaeologist._is_structure_known()` uses `get_concept()` for exact matches, then attempts a bounded `Lexicon.search(..., limit=3)` lookup. The canonical `Lexicon.search()` accepts only `keyword`, so the `limit` argument raises `TypeError`; the broad exception handler silently skips that search fallback and proceeds to MemoryIndex title matching. This is a source-verified reader API mismatch, not evidence that the daemon crashes.
 - `Lexicon.classify()`, `search()`, and `list_concepts()` return records based on match/category/importance, not verification state.
 
-Because the schema has no epistemic state, readers cannot enforce a rule they cannot observe. A source prefix such as `guardian:` or `concept_miner:` is provenance text, not a typed authorization contract.
+Because the schema has no epistemic state, readers cannot enforce a rule they cannot observe. A source prefix such as `guardian:` or `concept_miner:` is provenance text, not a typed authorization contract. The missing status is not confined to one display path: it can flow into memory associations, file classification, task hints, and structure-absorption decisions.
 
 ## 4. Risk ranking
 
