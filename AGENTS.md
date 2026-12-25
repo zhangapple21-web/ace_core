@@ -220,6 +220,20 @@ Three completed discovery windows with zero Candidates require an `INVESTIGATE_D
 
 ---
 
+
+## Local–Cloud Shared Boundary
+
+For any work that crosses a Local reality-contact environment and Cloud cognition or delegated execution, read `04_PROTOCOLS/LOCAL_CLOUD_SHARED_BOUNDARY.v1.md` before disclosure or action.
+
+- Cloud understanding, warnings, validation, and proposals do not create authority.
+- Share only the minimum necessary, purpose-bound slice; preserve redaction and uncertainty.
+- Delegated execution must use existing authority, lease, expiry/revocation, and side-effect gates. A lease delegates capability, never sovereignty.
+- Every external effect must be attributable to its authorizing Local authority and have an existing ACE receipt.
+- Hidden Layer means an inspectable shared boundary contract, never secret commands or authority substitution.
+- Local / Cloud coordinates do not redefine A/B/C ontology.
+- This is a documented candidate until actual disclosure and side-effect consumers enforce it; do not claim production enforcement from documentation alone.
+
+
 ## Model Strategy
 
 ```
