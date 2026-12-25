@@ -207,3 +207,63 @@ The daemon archive path calls stage(task) and then task_pool.update_task(task), 
 The verified receipt currently contains task_id, result_ref, verification_ref, evidence refs and a caller-supplied verifier label, but it does not include the result hash that stage() records for the pending snapshot. It also does not compare result_ref or any supplied digest against the task's current result. A future verifier workflow must therefore bind the verified receipt to the current task result and persist the updated task explicitly; neither property is supplied by verify() alone.
 
 No verifier integration or runtime code was added by this follow-up.
+
+
+## 4. Follow-up source inventory — FragmentIndex reachability and verifier call sites
+
+Date: 2026-12-25 (follow-up to the initial cross-store pass)
+
+### 4.1 FragmentIndex production reachability
+
+The daemon source at audit base `05b4de434e01c3c90e3fe0d186167ae3b66c6294` establishes the following chain:
+
+```text
+AceDaemon.__init__
+  -> FragmentIndex(base_dir / "02_FRAGMENT_INDEX")
+  -> FileScanner(task_pool, fragment_index, scan_roots=[base_dir.parent])
+
+AceDaemon cycle
+  -> file_scanner.scan_and_create(
+       max_new=2,
+       allow_task_creation=True
+     )
+
+FileScanner.scan_and_create
+  -> mark_seen(...)             # observed / duplicate / cool-off / pending
+  -> mark_archaeologized(...)   # after TaskPool task creation
+  -> FragmentIndex._save()
+```
+
+This closes an important ambiguity: the daemon does not use the scanner's observation-only mode in this call site. It explicitly enables bounded read-only material task creation (`max_new=2`); the resulting tasks still proceed through the existing Researcher / Validator / Guardian lifecycle. The index persistence risk is therefore reachable from the daemon's normal cycle, not merely from an offline maintenance script.
+
+Additional constructor references found in the bounded repository search include `ops/backfill_topics.py`, `ops/diagnose_semantic_incidents.py`, and test fixtures. The latter do not reduce the daemon reachability finding.
+
+Existing scanner tests cover workspace boundaries, observation-only behavior, path limits, churn cool-off, source identity, and normal discovery/re-entry. The bounded search did not locate a dedicated test asserting that a corrupt or invalid-shape existing `fragment_index.json` is preserved byte-for-byte and blocks ordinary writes. This is a search result, not a proof that no such test exists anywhere outside the indexed search scope.
+
+### 4.2 OutcomeReceiptRecorder.verify call-site inventory
+
+The bounded code search for `OutcomeReceiptRecorder.verify`, `OutcomeReceiptRecorder().verify`, and `outcome_receipt_recorder.verify` found no direct daemon production call. The concrete `OutcomeReceiptRecorder().verify(...)` references returned by the repository index are test fixtures/helpers in:
+
+- `ops/test_policy_feedback.py`
+- `ops/test_knowledge_epistemic_gate.py`
+- `ops/test_knowledge_reuse_daemon_stage.py`
+- `ops/test_knowledge_governance_reuse_merge.py`
+
+The `OutcomeReceiptRecorder.verify()` implementation itself attaches a receipt to the supplied in-memory task object; it does not persist that task. Persistence, when required by a caller, must occur through the existing TaskPool lifecycle. Its current method contract validates non-empty result and verification refs plus minimum evidence-ref/group counts, but accepts caller-supplied verifier identity and independence count without authenticating either.
+
+The repository's `SOURCE_OF_TRUTH.md` describes `OutcomeReceiptRecorder.verify()` as the sole VERIFIED receipt issuer. That is a declared contract. The source inventory above establishes a callable primitive and test use, but does not establish a production verifier service, authenticated human workflow, scheduled verifier, or daemon integration.
+
+### 4.3 Evidence boundary and next question
+
+Keep these states distinct:
+
+| State | Current evidence |
+|---|---|
+| Receipt constructor exists | SOURCE_VERIFIED |
+| Test fixtures can construct VERIFIED receipts | TEST_FIXTURE_VERIFIED |
+| A production caller invokes `verify()` | NOT_FOUND in bounded daemon/repository search |
+| A governed human/external verifier workflow exists | NOT_PROVEN |
+| Verifier identity and evidence independence are authenticated | NOT_PROVEN |
+| Verified receipt is durably persisted through TaskPool | Caller-dependent; no general verifier workflow established |
+
+Next audit should inspect only documented operator/manual verification entry points and their authorization/evidence custody. Do not invent a verifier service, infer one from the existence of the primitive, or wire a new production verifier as part of this audit.
