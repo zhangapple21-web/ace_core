@@ -267,3 +267,49 @@ Keep these states distinct:
 | Verified receipt is durably persisted through TaskPool | Caller-dependent; no general verifier workflow established |
 
 Next audit should inspect only documented operator/manual verification entry points and their authorization/evidence custody. Do not invent a verifier service, infer one from the existence of the primitive, or wire a new production verifier as part of this audit.
+
+
+## 5. Follow-up — receipt consumer contract divergence
+
+This pass inspected the current implementations of `OutcomeReceiptRecorder`, `ExperienceDeposition`, `PolicyCardStore`, `KnowledgeReuseGate`, and `DailyGrowthLedger`, plus the focused epistemic-gate tests. The result is more specific than a repository-wide statement that "receipt consumers are weak": the consumers enforce different subsets of the same receipt contract.
+
+### 5.1 Issuer primitive
+
+`OutcomeReceiptRecorder.verify()` currently:
+- requires non-empty `result_ref` and `verification_ref`;
+- requires at least two non-empty evidence refs and at least two caller-supplied independent groups;
+- stores the caller-supplied verifier after string normalization, but does not require it to be non-empty or authenticate it;
+- does not deduplicate `evidence_refs`;
+- attaches the receipt to the supplied in-memory task object and does not persist it;
+- emits no `result_sha256` in the VERIFIED receipt (the PENDING stage receipt does record a result hash).
+
+Therefore, the existence of the method is not equivalent to an authenticated verification service. The minimum counts are syntactic checks on caller-supplied assertions, not proof that evidence sources are actually independent.
+
+### 5.2 Consumer matrix
+
+| Consumer | VERIFIED status | Task binding | Verifier / time | Distinct evidence refs + groups | Result / verification refs | Additional constraint |
+|---|---|---|---|---|---|---|
+| `ExperienceDeposition._verification_state` | Yes | **No** | Copies fields; does not require non-empty | Requires at least 2 refs and 2 groups; does not deduplicate | Copies values; does not require non-empty | Long-term `axiom` / `constraint` downgrade depends on this check |
+| `PolicyCardStore._eligible_receipt` + `project` | Yes | **Yes** | Not required by eligibility | Deduplicates refs; requires 2 distinct and 2 groups | Requires both non-empty | Task-bound projection |
+| `KnowledgeReuseGate._verified_receipt` | Yes | **Yes** | Requires non-empty verifier and timestamp | Requires 2 distinct refs and 2 groups | Requires both non-empty | Further checks guardian eligibility and traceable archived artifact |
+| `DailyGrowthLedger._verified_outcome_receipt` | Yes | **Yes** | Requires verified timestamp to match report day; verifier not checked here | Requires 2 non-empty refs and 2 groups; does not deduplicate | Requires both non-empty | Day-scoped reporting; not an admission writer |
+| `OutcomeReceiptRecorder.verify` (issuer) | Creates it | Uses supplied task id | Does not authenticate or require non-empty verifier | Requires 2 non-empty refs; does not deduplicate | Requires both non-empty | Caller-supplied independent group count; no durable persistence |
+
+### 5.3 Existing test coverage and remaining gap
+
+The existing `ops/test_knowledge_epistemic_gate.py::test_single_source_verification_is_not_enough` proves that ExperienceDeposition downgrades a one-group/one-ref receipt to `pattern`. It does not test:
+- a VERIFIED receipt whose `task_id` belongs to a different task;
+- an empty verifier or missing verification timestamp;
+- duplicate evidence refs counted as two;
+- malformed `independent_evidence_groups` values;
+- a VERIFIED receipt whose result reference points to a different/currently changed task result.
+
+The current tests for PolicyCardStore and KnowledgeReuseGate cover some of these conditions in their own consumer paths. Their protections must not be projected onto ExperienceDeposition by assumption.
+
+### 5.4 Narrow conclusion
+
+The current source supports the following bounded finding:
+
+`ExperienceDeposition` is the weakest identified long-term knowledge consumer because it accepts a VERIFIED receipt without checking task binding, verifier identity, timestamp, or non-empty result/verification refs. The issuer also does not authenticate the verifier or bind VERIFIED to a result hash. Other consumers enforce stronger, but non-identical, subsets.
+
+This is a contract-consistency and evidence-binding gap. It does not prove that forged or mismatched receipts have entered production knowledge. No live data was read or modified, and no production code was changed in this audit.
