@@ -129,6 +129,19 @@ Minimal repair direction (not implemented):
 
 Status: `SOURCE_VERIFIED_RECEIPT_PRIMITIVE_WITHOUT_PROVEN_PRODUCTION_VERIFIER`.
 
+### 3.1 Receipt validation is consumer-specific, not one shared validator
+
+A bounded cross-check found different acceptance rules in existing consumers:
+
+| Consumer | Checks observed | Checks not established in that consumer |
+|---|---|---|
+| `ExperienceDeposition._verification_state()` | VERIFIED status; at least 2 groups; at least 2 non-empty refs | Task-id match, non-empty verifier, verified timestamp, distinct refs, result hash |
+| `knowledge_reuse._verified_receipt()` | VERIFIED status; task-id match; non-empty verifier and timestamp; result/verification refs; at least 2 distinct refs; at least 2 groups | Verifier authentication/authorization; current result hash binding |
+| `PolicyCardStore._eligible_receipt()` + `project()` | VERIFIED status; at least 2 distinct refs; at least 2 groups; result/verification refs; task-id match | Non-empty verifier; non-empty verified timestamp; verifier authentication; current result hash binding |
+| `DailyGrowthLedger._verified_outcome_receipt()` | VERIFIED status; task-id match; verified timestamp starts with requested day; at least 2 refs; at least 2 groups; result/verification refs | Non-empty verifier; distinct refs; verifier authentication; current result hash binding |
+
+This is not a reason to replace every consumer with a new registry. It is evidence that the same receipt object is interpreted under several local contracts. The canonical contract should be strengthened in place, then existing consumers should converge on a shared validation helper or explicitly document their stricter/narrower purpose. Any change must preserve the existing distinction between execution telemetry and verified reusable outcomes.
+
 ## 4. Cross-store classification
 
 | Store | Canonical payload | Load failure behavior | Write durability | Recovery evidence | Assessment |
