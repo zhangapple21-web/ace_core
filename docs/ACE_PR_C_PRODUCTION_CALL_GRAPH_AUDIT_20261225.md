@@ -185,3 +185,77 @@ This diagram is deliberately a partial graph. It does not claim every daemon sta
 - [ ] No claim of production wiring or runtime success is made without a separate live receipt.
 
 **Disposition:** Keep PR-C as a read-only audit candidate. Do not use this document as authorization to wire PR-B into production or to alter Kernel, memory, task, routing, or governance authority.
+
+
+## 9. Deep audit addendum — egress, ThinkGate reachability, and knowledge writers
+
+This addendum extends the initial source pass. It is still static analysis at the same `main` base SHA; no live runtime was inspected.
+
+### 9.1 Model egress inventory — verified subset
+
+| Path | Source evidence | Classification | Boundary |
+|---|---|---|---|
+| Daemon Researcher / Validator | `_record_model_execution()` in `core/task_roles.py` calls `evaluate_cognitive_think_gate()` before `llm_router.chat()`; daemon injects its `MinerPool` | Active daemon task-role path (S1) | ThinkGate is evaluated for this task-role model attempt; MinerPool still owns route/provider selection and model-side boundary checks |
+| Daemon InquiryPipeline | Daemon injects the same `MinerPool` as `llm_engine`; inquiry code calls the engine's chat adapter | Active daemon wiring (S1) | Not shown to traverse the task-role `_record_model_execution()` gate on every inquiry call |
+| Daemon daily provider health | `AceDaemon._refresh_shenwen_daily_health()` calls `self.miner_pool.chat()` directly | Daemon method exists (S1); schedule/reachability not independently established | Operational probe, not a Researcher/Validator task; still a model egress |
+| Free Zone reviewer/social room | Both call `pool.chat()` when supplied with a pool | Conditional source paths (S1) | Separate call sites; runtime invocation and gate coverage not proven |
+| MinerPool provider layer | `MinerPool.chat()` selects route/provider then calls `provider.chat()` with governed messages and data-boundary context | Primary model gateway implementation (S1) | This is the strongest common model egress boundary found for MinerPool-backed traffic |
+| OpenCode CLI | `OpenCodeCLIProvider.chat()` validates model mapping, data boundary, governed messages and instruction set, then invokes `OpenCodeWorker.run()`; worker starts the CLI through `subprocess.Popen` | Provider/worker implementation (S1) | A real process boundary; not a direct SDK call. Receipt and workspace checks are in the worker |
+| Legacy `core.llm.client.LLMRouter` | `LLMRouter.call()` performs `requests.post()` after data-boundary and message governance; module-level `chat()` lazily creates this router | Callable legacy egress implementation (S1) | Repository search found no non-test production caller of this module-level API in this pass. Treat as an exposed legacy path, not as proven active daemon traffic |
+| ProviderWatchdog probe | Direct `requests.get/post` to provider `/models` and `/chat/completions` | Health-probe path (S1) | A direct provider HTTP request used for probing; do not confuse it with task execution or the MinerPool provider call path |
+
+**Finding:** “All model traffic passes through one gateway” is too strong. The daemon's principal Researcher/Validator path is MinerPool-backed, but the source also exposes inquiry, operational health, conditional Free Zone, OpenCode worker, and legacy LLMRouter paths with different caller contracts. Some paths may converge downstream; the call graph has not yet proven universal convergence.
+
+**Search limitations:** GitHub code search returned concrete matches for `requests.post`, `def chat(`, `evaluate_cognitive_think_gate`, `add_concept(`, and `subprocess.Popen(`. Search is not a formal whole-repository static analyzer; absence of a result is not proof of absence. A local AST/import/call-graph pass is still required for an exhaustive inventory.
+
+### 9.2 Cognitive ThinkGate coverage — more precise result
+
+- The task-role model helper `_record_model_execution()` calls `evaluate_cognitive_think_gate()` before the injected router call. Researcher and Validator use this helper in their inspected methods. This is stronger evidence than the initial daemon-only finding.
+- `AceDaemon.run_once()` separately calls the daemon cycle continue gate and `_check_cognitive_think()` before progressing the cycle.
+- However, other model calls are not all expressed through `_record_model_execution()`: the daemon's daily health probe calls MinerPool directly, InquiryPipeline calls its engine directly, and conditional Free Zone paths call `pool.chat()`.
+- The gate's own contract says it does not call models and does not grant production authority. The task-role helper passes `execution_requested=False` and `existing_execution_authorized=False`; it is a thinking-loop guard, not the execution authorization system.
+- Therefore the evidence supports **task-role think-loop control plus daemon-cycle cognitive recording**, not a universal admission check for every model call or action.
+
+### 9.3 Knowledge writers — expanded inventory
+
+Direct `Lexicon.add_concept()` call sites found in this pass:
+
+| Writer | Source | Observed behavior | Governance status |
+|---|---|---|---|
+| Guardian | `core/task_roles.py::Guardian.judge` | After its own evidence/counterexample and task-protocol checks, writes an axiom/constraint concept into Lexicon | Domain-specific Guardian judgment; no call to KnowledgeGovernor is visible in this method |
+| ConceptMiner | `core/concept_miner.py` | With `auto_add=True` and score threshold met, writes extracted concepts | Direct concept ingestion; not shown to pass KnowledgeGovernor |
+| WebScout | `core/web_scout.py::_deposit_concepts` | Writes concepts derived from external discoveries | Direct concept ingestion; not shown to pass KnowledgeGovernor |
+| DiskScanner | `core/disk_scanner.py` | Writes concepts inferred from scanned JSON structure | Direct concept ingestion; not shown to pass KnowledgeGovernor |
+
+These writes are **Lexicon concept insertion**, not necessarily long-term `09_KNOWLEDGE` experience promotion. They must not be conflated.
+
+The `ExperienceDeposition.deposit()` path is separately guarded: for `axiom` and `constraint`, it checks `verified_outcome_receipt.status == VERIFIED`, at least two independent evidence groups, and at least two evidence references; otherwise it downgrades to `pattern` and records a downgrade reason. `OutcomeReceiptRecorder.verify()` requires concrete result and verification references plus independent evidence groups.
+
+**Important cross-substrate distinction:** Guardian's inspected `judge()` method can add an axiom/constraint concept to Lexicon after its own evidence and protocol checks. The `ExperienceDeposition` write gate applies to `09_KNOWLEDGE` experience records. The source inspected here does not show the ExperienceDeposition verified-outcome receipt gate being called by Lexicon.add_concept. Thus the verified receipt guarantee for `09_KNOWLEDGE` must not be generalized to every Lexicon concept writer.
+
+### 9.4 KnowledgeGovernor's actual scope
+
+- `KnowledgeGovernor.evaluate()` checks required fields, novelty, evidence quality, confidence, duplication risk, maturity and references, then records an admission decision.
+- `KnowledgeGovernor.govern()` composes evaluate + placement. It does not itself prove that all Lexicon writers invoke it.
+- `DailyLearningLoop` calls `knowledge_governor.evaluate()`, and only on its own `outcome == adopt` branch proceeds to claim the task, advance lifecycle stages, move task to review/approved, call Guardian, archive, and deposit an observation.
+- This is a separate learning pipeline with explicit Governor evaluation. It is not evidence that Guardian, ConceptMiner, WebScout, or DiskScanner concept insertion is governed by the same admission record.
+
+**Reconciliation required:** There are at least two different adoption surfaces: (a) Lexicon concept insertion, with multiple direct writers and writer-specific conditions; (b) `09_KNOWLEDGE` experience deposition, with a verified-outcome receipt downgrade gate for long-term types. KnowledgeGovernor is explicitly used by DailyLearningLoop but is not a universal front door for either surface in the inspected call sites.
+
+### 9.5 Corrected authority statement
+
+The initial audit's phrase “Guardian is a distinct workflow judgment that may update task state, Lexicon, and ExperienceDeposition” should be read precisely:
+- Guardian directly writes a Lexicon concept for its promoted axiom/constraint verdict.
+- The daemon's later depositing lane and `ExperienceDeposition` handle a separate experience record.
+- The long-term type receipt gate is enforced inside `ExperienceDeposition.deposit()`, not by the Guardian verdict alone.
+- These are related workflow stages, but they are not one atomic promotion transaction and should not be modeled as a single gate without further evidence.
+
+## 10. New review blockers before PR-D
+
+1. **Lexicon write policy:** Decide whether the four direct writers are intentionally separate ingestion lanes or whether some must route through an existing governance gate. Do not change them until their intended policy and legacy corpus semantics are reviewed.
+2. **Receipt scope:** Confirm whether verified-outcome receipts are intended to govern only `09_KNOWLEDGE` long-term records or also promoted Lexicon concepts. This is a policy question; do not silently extend the rule in code.
+3. **Model egress consolidation:** Classify each MinerPool, inquiry, health-probe, Free Zone, OpenCode, and legacy LLMRouter path as active, conditional, diagnostic, or obsolete using runtime receipts/config evidence.
+4. **ThinkGate coverage:** Preserve its narrow cognitive-loop role. If universal action authorization is needed, map the existing L0-L6 / capability authorization system instead of overloading ThinkGate.
+5. **DailyLearning semantics:** Keep its explicit Governor → TaskPool → Guardian → Archivist → ExperienceDeposition sequence distinct from other learning and Lexicon ingestion paths.
+
+**Disposition update:** The source pass has found multiple model egress surfaces and multiple direct Lexicon writers. This is not yet a defect verdict: some are intentionally scoped, conditional, or diagnostic. PR-D remains blocked on policy reconciliation and exhaustive caller/reachability evidence.
