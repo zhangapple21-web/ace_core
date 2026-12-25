@@ -608,3 +608,41 @@ The bounded GitHub code search found the production method definition and daemon
 - The 2026-10-18 governance decision explicitly withheld enablement because the index was stale/incomplete and the required independent labelled A/B query set had zero examples. No newer source evidence in this pass establishes that those gates have since been met.
 
 **Disposition:** Keep KnowledgeReuseGate disabled. The existence of a daemon call site is not proof of effective reuse; the current checked-in configuration and code defaults do not enable attachment. Reassess only after a governed index refresh path, current coverage evidence, the required labelled A/B set, and an observed canary benefit receipt exist.
+
+
+### 9.18 SemanticSeed, PersonaMatrixRouter and RuinSmelter: actual reachability is narrower than their names suggest
+
+**Source:** `core/semantic_seed.py`, `core/free_zone_model_shift.py`, `core/free_zone_autonomy.py`, `ops/run_free_zone_model_research.py`, `core/persona_matrix_router.py`, `core/observation_to_task.py`, `core/ruin_smelter.py`, `core/task_roles.py`, `core/memory_index.py`, `ops/test_semantic_seed.py`.
+
+#### SemanticSeed — real candidate intake, sandbox-bounded
+
+- `normalize_semantic_seed()` validates a versioned seed, source snapshot SHA-256 and required semantic fields, then forcibly normalizes it to `PENDING`, `sandbox_report_only`, `independent_evidence_status=NOT_ASSESSED`, and no TaskPool authority, automatic model call, production integration or automatic promotion.
+- Current consumers include FreeZone autonomy and FreeZone model-shift research. The daemon has dedicated FreeZone autonomy/model-shift stages; the model-shift path can call the existing MinerPool through `FreeZoneModelResearch`, but records the result and distillation inside `07_SANDBOX/free_research` with `production_integration=false`.
+- `ops/test_semantic_seed.py` asserts the pending/no-authority contract and verifies the tested FreeZone seed path does not create a TaskPool or Experience store.
+- This is a real, bounded candidate-ingestion and sandbox-research path. It is **not** yet a canonical production DIGEST_STATE pipeline, a verified Experience producer, or an automatic promotion path.
+
+#### PersonaMatrixRouter — production metadata routing, not yet a complete persona execution fabric
+
+- The daemon constructs `ObservationToTaskConverter` with the production TaskPool.
+- Its `persona_hint_for()` calls `semantic_route()` first, falls back to keyword `route()`, and returns a persona/capability/method hint. Observation conversion writes `persona:<id>` and `capability:<id>` tags and stores the hint in task outputs.
+- This proves that the R1 persona matrix influences task metadata on the observation-to-task path.
+- The inspected path does not prove that each persona is a separately loaded resident with its own persistent identity, memory capsule, independent worker runtime or model route. `route_to_capability()` exists as a helper, but a bounded code search did not surface a production caller outside the router/test surface.
+- Therefore the accurate current status is **PERSONA_HINT_CONNECTED**, not **PERSONA_RUNTIME_COMPLETE**. Do not equate a persona tag with a resident identity or an executed specialist.
+
+#### RuinSmelter — active failure/rework mechanism, not the whole R1 digestion engine
+
+- `Validator` calls `core.ruin_smelter.fuse(task)` when the unchanged-review threshold is reached, then records a compact `ruin_fuse` decision and state lineage in task outputs. The existing Validator/TaskPool path still owns the terminal disposition and state transition.
+- `MemoryIndex` calls `should_retrieve()` to suppress expired temporary errors while preserving audit records. Its import/use is wrapped in a broad exception handler, so a failure to load this helper falls back to returning the entry rather than blocking retrieval.
+- `memory_envelope_compat()` exists, but a bounded search did not surface a production consumer in this pass.
+- The current `RuinSmelter` implementation classifies non-convergence, checks whether evidence/method/hypothesis materially changed, and returns circuit-break/research/arbitration/fix-path advice. It is a useful operational failure-return mechanism.
+- It should **not** be treated as equivalent to the broader R1/ACE DIGEST_STATE process of absorbing external systems, slicing semantics, extracting invariants, preserving provenance, mounting reusable knowledge and proving second-task behavior. That broader mechanism is still a cross-component contract to be verified.
+
+**Integration status summary:**
+
+| Component | Proven current role | Not proven by this source pass |
+|---|---|---|
+| SemanticSeed | Versioned, provenance-bearing pending candidates consumed in FreeZone/sandbox research | Production DIGEST_STATE promotion or direct long-term learning |
+| PersonaMatrixRouter | Semantic/keyword persona hint attached to observation-derived Task metadata | Independent resident identity, memory capsule or specialist model execution |
+| RuinSmelter | Validator non-convergence classification and memory-retention helper | General-purpose external-knowledge digestion and reuse pipeline |
+
+These distinctions should guide the next integration pass: connect existing assets through their current owners and evidence gates; do not create a second semantic seed store, persona registry, failure engine or digestion runtime.
