@@ -294,3 +294,54 @@ Do not read ops/test_knowledge_writers_are_named.py as a test that governs those
 - **DiskScanner:** AceDaemon constructs DiskScanner with the shared Lexicon and exposes execute_disk_scan(), which calls scan_path(auto_index=True); the JSON analysis branch can call Lexicon.add_concept(). The code search found the daemon method, but did not establish the scheduler/config route that invokes it in the live runtime. Classify as a wired method path with invocation reachability still to be proven, not as confirmed periodic production traffic.
 
 These distinctions matter: a source-level writer inventory is not the same as an active production writer inventory. The audit now records both the insertion site and the strongest observed caller evidence, without inferring runtime frequency from constructor presence or a method definition.
+
+### 9.9 L0-L6 hierarchy is rule authority, not an execution-permission ladder
+
+The current normative hierarchy defines:
+
+- L0: root invariants and identity/continuity/safety boundaries.
+- L1: root governance, cognitive charter, architecture and recovery contracts.
+- L2: cognitive/execution protocols.
+- L3: runtime implementation.
+- L4: domain workflow protocols.
+- L5: memory, experience, governance receipts and current state.
+- L6: task text, windows, Skills, plugins, Providers, models and Workers.
+
+The hierarchy orders **which rule source prevails**, not which actor receives an execution privilege. Its conflict resolver is deliberately non-executing: `resolve_conflict()` returns `execution_authorized: false` for resolved, unresolved and reference-only outcomes. `validate_hierarchy_registry()` also returns `execution_authorized: false`; `assert_hierarchy_registry_ready()` is a fail-closed precondition, not a grant.
+
+The runtime implementation has a concrete model-context integrity role. `ensure_execution_contract()` validates the hierarchy registry and root precedence before building the prompt; `build_execution_system_prompt()` places the root authority lock last; `normalize_untrusted_messages()` downgrades caller-supplied system/developer messages to task data. Tests assert the hierarchy marker is present and that a corrupt registry prevents the tested model request from leaving. This protects rule ordering and prompt integrity. It does **not** decide whether a particular file, API, deployment, or external side effect is authorized.
+
+### 9.10 Capability-related components are several different contracts, not one universal authorization gateway
+
+| Component | What the inspected source actually does | What it does not establish |
+|---|---|---|
+| `core/miner_pool/task_profiles.py` | Maps task types to preferred/fallback models, traits, token limits, timeout and strategy; consumed as model-routing profile data | No resource-level grant, TaskPool lease, or external-action authorization |
+| `core/worker_router.py` | Selects enabled workers by declared capability labels and ranks model fallback order using verification/success/evidence/latency metadata | No policy evaluation, scope/subject/object authorization, lease issuance, or universal task routing |
+| `core/capability_contract.py` | Declares task quality dials (autonomy/evidence rigour/blast radius), bans and evidence-backed preflight; its module contract explicitly says it has no scheduler/router/prompt and never executes | A signed preflight is not sufficient to promote work or authorize an external side effect |
+| `core/model_task_admission.py` | Classifies model-work candidates as reasoning/strategic/execution or local-only based on evidence and required contract fields | The returned `eligible` flag is task-classification/admission evidence, not a capability token or permission grant |
+| `core/task.py::TaskPool` | Owns durable task creation/transitions and claim/lease semantics; `claim_task()` establishes task ownership under its lease/fencing rules | A task lease is not, by itself, authorization for arbitrary external resources or side effects |
+| Action-specific executors | Apply their own bounded checks (for example, delivery instruction gate, OpenCode read/edit permissions, resolved required-path containment and output verification) | These checks are scoped to that executor and must not be generalized to every Worker or every action |
+
+#### Reachability and scope observations
+
+1. **WorkerRouter is not the general MinerPool router.** The inspected daemon constructs it lazily through `_delivery_worker_runner()` → `_ensure_worker_router(worker)`. The registry is populated from the OpenCode CLI worker's model table, with static `structured_readonly` and `document` labels. The inspected production call is `_deliver_with_reduced_instructions()` → `self.worker_router.run("structured_readonly", ...)`. This is a delivery-specific worker fallback path, not evidence that all Researcher/Validator/Inquiry work uses WorkerRouter.
+2. **The delivery path has a narrower action boundary than its capability label alone expresses.** It stages the worker in a temporary workspace, grants repository read while denying repository edit in the generated OpenCode permission configuration, resolves the requested output path against the repository root, copies back only the declared artifact, and records delivery/verification metadata. This is concrete executor-level containment; it does not establish a repository-wide ACL.
+3. **CapabilityContract reachability is narrow.** Repository search found `contract_for_task("free_exploration")` in `core/free_zone_social_room.py`, plus tests. The contract module says it is consumed by Free Zone stages and verify tooling, and explicitly states that contract satisfaction is necessary for good work but never sufficient to promote it. It is not a universal production admission gateway.
+4. **Task profiles are routing hints and resource bounds.** They express preferred/fallback model lists, traits, temperature/token/time limits and strategy. The selected profile does not carry a verified lease or an authorization decision.
+5. **ModelTaskAdmission is a classification gate.** Strategic/execution candidates require additional structured fields (including impact/alternatives or approved parent, authorization scope, rollback and execution verification). The evaluator checks that those fields exist and returns eligibility/classification. The field `authorization_scope` is therefore a required declaration in the candidate contract, not proof that a separate policy engine evaluated the requested scope.
+6. **TaskPool remains the task lifecycle authority.** Its claim/lease/fencing semantics are the task-ownership control. Do not reinterpret WorkerRouter selection, task profile choice, capability contract preflight, or a model-task `eligible=true` result as a substitute for `TaskPool.claim_task()` or for action-specific authorization.
+
+#### Evidence boundary and current conclusion
+
+The source supports a **layered set of controls**: root-rule precedence and prompt integrity; task/model admission classification; task lifecycle claim/lease; worker/model selection; and action-specific execution containment. The inspected source does not establish one universal Capability Authorization Gateway that centrally evaluates every capability, principal, resource, scope, lease and side effect across all model/worker paths.
+
+This is a bounded source-audit conclusion, not proof that no such mechanism exists anywhere in every repository or external runtime. Search results and inspected callers are not a formal whole-repository AST proof. The next audit must inventory each side-effecting executor and its authorization source, then test the actual caller path; it must not create a new authorization layer merely to make the diagram look unified.
+
+### 9.11 Capability census and authority-catalog interpretation
+
+The existing capability census explicitly separates implementation existence, tests, historical execution and current production evidence. Its status vocabulary distinguishes `PRODUCTION_ACTIVE`, `TESTED_NOT_WIRED`, `IMPLEMENTED_UNVERIFIED`, `HISTORICAL_RUNTIME`, `DESIGN_ONLY`, `BLOCKED` and `DISABLED`; it warns that file existence, passing tests, historical runs and an `ACTIVE` label are not interchangeable.
+
+The P1 authority-relation audit separately records capability cards under `09_KNOWLEDGE/capability_cards/` as a candidate projection (`RESEARCH_READY_NOT_PROMOTED`), not as production capability authority or a provider route. This confirms that capability identity/description, runtime implementation, current availability, route selection and authorization must remain separately evidenced.
+
+**PR-C disposition:** no unified capability authorization surface is proven by this source pass. Keep PR-B integration blocked pending per-executor authorization mapping and the policy questions already listed in §10. No production code, permission model, capability registry or route was changed by this audit.
+
