@@ -640,3 +640,18 @@ Blob SHAs below pin the inspected file contents on the PR branch; they are not c
 | core/observation_to_task.py | f74a09b22a48b3d2a905f4dddccf99b303e2717c | Historical task-classification measurement and current evidence-based classifier. |
 
 This audit establishes the current static wiring and its gaps. It does not establish that the local runtime is mounted, that every provider path has been exercised, or that the proposed compiler or general sanitizer exists.
+
+
+## 20. Semantic Chip mounting — decision coordinates, not persona replay
+
+For any Cognitive Chip mounted during reconnection, use the contract in `04_PROTOCOLS/DIGEST_STATE.v1.md` §10. This section is a consumer-side pointer, not a second chip schema or registry.
+
+- Mount the minimum decision coordinates needed by the current task: conflict pattern, decision snapshot, trigger conditions, validity scope, constraints/priorities, counterexamples, rollback reference, provenance, and current eligibility/transfer status.
+- Do not mount only an invariant slogan or persona/role description. If mandatory context is missing, preserve UNKNOWN and do not auto-trigger.
+- A chip may inform reasoning but grants no task, Lease, write, routing, production, or promotion authority. `COGNITIVE_VALIDITY != EXECUTION_AUTHORITY`.
+- A new model or host must recompute the decision when relevant conditions change; it must not mechanically reproduce the historical verdict or its wording.
+- Transfer receipts must identify the chip version, T1/T2 task references, changed conditions, observed decision/method delta, counterexample handling, independent evaluator, and attribution limits.
+- Revoked and superseded versions remain auditable but are excluded from default active retrieval. Rollback withdraws current applicability; it never deletes the historical conflict or decision record.
+- Cross-host mounting is a context reconstruction experiment, not proof of model-weight learning or literal subjective-memory transfer.
+
+**Mounting outcome:** distinguish `CHIP_CONTEXT_LOADED`, `DECISION_STRUCTURE_APPLIED`, `TRANSFER_REVIEWED`, and `INCONCLUSIVE`. Loading a chip is not proof that it was understood; application is not proof of causal transfer; transfer review does not grant execution permission.
