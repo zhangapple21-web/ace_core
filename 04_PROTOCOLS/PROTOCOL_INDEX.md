@@ -129,6 +129,7 @@ ACE Runtime（当前层）
 - 现状：规范候选，文档基线见 `04_PROTOCOLS/DIGEST_STATE.v1.md`；尚不声明完整 Runtime 接线或自动晋升
 - 依赖：现有 SemanticSeed、RuinSmelter、ExperienceDeposition、ACE Lexicon、SkillGenerator、PersonaMatrixRouter、KnowledgeReuseGate 与既有 Admission/Governance 流程；逐项以真实调用链验证
 - 版本：1.0（protocol candidate）
+- **认知芯片验收契约：** 见 `04_PROTOCOLS/DIGEST_STATE.v1.md` §10。冲突驱动的决策快照、不变量提取、触发/反例/回滚/有效范围、跨任务行为迁移、撤销与替代语义均属于协议 012 的严格验收要求；不新增协议编号、芯片注册表或记忆通道。
 
 ### 013 — 认知重连接协议（Cognitive Reconnection）
 
