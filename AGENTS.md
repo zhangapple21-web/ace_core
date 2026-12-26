@@ -539,3 +539,16 @@ See docs/ACE_COGNITIVE_RECONNECTION.v1.md §19 for the source-pinned static audi
 - instruction_boundary and sanitizer_receipts are scoped to ambient CLI instruction files. Do not reuse them as if they were a general-purpose memory/context sanitizer.
 - Any bootstrap compiler must be read-only, bounded, source/hash/data-class aware, and separate internal assembly from the model-egress projection. Until a general content-bound receipt path is validated, non-PUBLIC material stays local and provider egress fails closed.
 - Do not change production code, task data-class defaults, provider gates, or routing as part of the documentation audit. A missing data_boundary must remain blocked; never “fix” a blocked call by relabelling it PUBLIC.
+
+
+## COGNITIVE_CHIP_CONTRACT — decision invariants, not roleplay
+
+For the existing Semantic Chip / DIGEST_STATE path, follow `04_PROTOCOLS/DIGEST_STATE.v1.md` §10. Do not create a parallel chip registry, schema store, memory index, or promotion path.
+
+- A chip is a conflict-derived decision invariant, not a voice, persona, slogan, prompt, isolated answer, or frozen historical verdict.
+- Preserve the conflict source, decision snapshot, trade-offs, constraints, priority order, invariant, trigger conditions, counterexamples, rollback path, evidence, transfer status, and validity scope. Missing fields remain UNKNOWN; never invent them.
+- Eligibility and transfer evidence are separate dimensions. CANDIDATE is not VALIDATED; REVOKED withdraws applicability but preserves history; SUPERSEDED preserves predecessor lineage.
+- A second similar-but-not-identical task must test changed conditions, counterexample handling, and attributable decision/method change—not text similarity or retrieval count.
+- `COGNITIVE_VALIDITY != EXECUTION_AUTHORITY`. A chip never grants a Lease, task, write, routing, production, or promotion permission and cannot amend ROOT_164 or the Constitution Hierarchy.
+- Mount only the minimum task-relevant decision coordinates. If trigger, scope, provenance, counterexample, or rollback context is missing, do not auto-trigger.
+- Reuse existing Semantic Chip, DIGEST_STATE, MemoryGateway, Validator, Guardian, and governance paths only where actual consumers are verified. No parallel subsystem.
