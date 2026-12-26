@@ -1,0 +1,176 @@
+# ACE Cognitive Reconnection Protocol v1
+
+- Protocol ID: `ace.cognitive_reconnection.v1`
+- Status: `CANDIDATE / DESIGN BASELINE`
+- Authority: subordinate to `00_ROOT/ACE_CONSTITUTION_HIERARCHY.v1.md`
+- Scope: cold-starting a replaceable model, agent, window, or host with an evidence-bound reconstruction of ACE identity, relationship, ontology, working grammar, and relevant continuity.
+- Implementation status: **partially supported by existing contracts; the complete model-facing reconnection path is not yet wired or behaviorally validated.**
+- Core rule: **restore the context needed to recognize and continue; do not pretend the model retained memories it never received.**
+
+## 1. Purpose
+
+A factory-configured model has general pretrained capabilities, but it does not automatically possess ACE's private history, identity coordinates, relationship history, or current work state. Replacing a model does not transfer those things through model weights.
+
+ACE therefore treats reconnection as a portable-context reconstruction problem:
+
+```text
+BASE MODEL
+  + ROOT CONSTITUTION
+  + IDENTITY / RELATIONSHIP COORDINATES
+  + WORLD ONTOLOGY
+  + SEMANTIC GRAMMAR / VERIFIED MEMORY
+  + CURRENT TASK CONTINUITY
+  → RECONNECTED EXECUTION CONTEXT
+```
+
+This is not model fine-tuning, neural-weight restoration, proof of persistent model consciousness, or a claim that a new model literally remembers an earlier conversation. It is a controlled process in which a replaceable model can reconstruct the relevant understanding from portable, versioned, authorized sources.
+
+The desired result is not merely that the model can repeat ACE's name. It must correctly interpret the structure, preserve boundaries, apply relevant knowledge to a new task, identify what it does not know, and avoid inventing shared history.
+
+## 2. What must be reconstructed
+
+The reconnection context has five distinct layers. They must not be collapsed into one large prompt or one undifferentiated memory dump.
+
+| Layer | Required content | Canonical source candidates |
+|---|---|---|
+| L0 — Root authority | ACE ontology, sovereignty, non-negotiable boundaries, authority hierarchy | `00_ROOT/ACE_CONSTITUTION_HIERARCHY.v1.md`, `00_ROOT/COGNITIVE_CHARTER.md`, `00_ROOT/ACE_MIRROR_CONSTITUTION.v1.md` |
+| L1 — Identity and relationship | Who ACE is, who it serves, resident/role distinctions, confirmed relationship facts and user-protected intent | `01_CORE/identity.json`, root identity contracts, explicitly authorized and classified memory |
+| L2 — World coordinates | R1 / R2 / ACE lineage; A/B/C domains; Five Realms, Free Zone, Shadow Layer, and their source-defined relations | `docs/ACE_COGNITIVE_EXECUTION_PROTOCOL.v1.md`, relevant accepted archaeology and ontology sources |
+| L3 — Semantic grammar and experience | Canonical concepts, aliases, relations, reusable mechanisms, constraints, counterexamples, evidence grades | Existing ACE Lexicon, governed memory/experience, accepted DIGEST_STATE units |
+| L4 — Current continuity | Active task, last verified checkpoint, current state, blockers, next verification, authorized scope | Existing TaskPool records, WorkerCapsule, task receipts, current-state and continuity evidence |
+
+These are projections of existing assets, not permission to create five new databases. Each source must be checked for authority, freshness, data class, and actual availability before it is loaded.
+
+## 3. Reconnection sequence
+
+```text
+DISCOVER SOURCES
+  → VERIFY VERSION / HASH / AUTHORITY
+  → LOAD ROOT BOUNDARIES
+  → RECONSTRUCT IDENTITY + RELATIONSHIPS
+  → RESTORE WORLD COORDINATES
+  → LOAD RELEVANT SEMANTIC CHIPS
+  → LOAD CURRENT TASK CHECKPOINT
+  → CHECK CONTRADICTIONS / UNKNOWN
+  → ISSUE RECONNECTION RECEIPT
+  → EXECUTE ONLY THROUGH EXISTING AUTHORIZED PATHS
+```
+
+1. **Discover.** Identify the repository ref, canonical files, approved memory source, task checkpoint, and any missing or inaccessible sources. Never silently substitute an old branch, stale snapshot, or unrelated conversation.
+2. **Verify.** Record source path/ID, version or commit, content hash where available, timestamp, authority level, data class, and freshness. A filename is not proof of current authority.
+3. **Load root boundaries first.** Resolve the Constitution Hierarchy before lower-level instructions. Root rules constrain all subsequent identity, ontology, memory, and task context.
+4. **Reconstruct identity and relationship.** Load only explicit, authorized, source-backed facts. Distinguish user-confirmed facts from historical quotations, assistant interpretations, and unresolved recollections.
+5. **Restore world coordinates.** Preserve the user's source-defined meaning and relations for R1, R2, ACE, A/B/C, Five Realms, Free Zone, and Shadow Layer. Do not remap mythic or domain terms into generic software layers. Preserve their epistemic classification without flattening the ontology into decorative roleplay or presenting metaphysical claims as empirical facts.
+6. **Load semantic chips progressively.** Start with the minimum concepts needed for the current task. Retrieve deeper definitions, examples, and counterexamples on demand. A short token or uppercase label is only an address; its meaning must resolve to a canonical definition.
+7. **Load task continuity separately.** Use the existing task record and WorkerCapsule for task-specific handoff. Do not confuse a task capsule with the whole ACE identity or relationship context.
+8. **Check contradictions.** Preserve competing interpretations, superseded claims, expiry, and UNKNOWN. Do not resolve a root-level conflict by model confidence or majority wording.
+9. **Issue a reconnection receipt.** State what was loaded, what was unavailable, what remains unknown, the exact source revision, and the context fingerprint. The receipt proves which context was supplied, not that the model understood it.
+10. **Proceed under existing authority.** Reconnection grants no task, write, routing, production, or promotion permission. All actions remain behind existing admission, TaskPool, Validator, Guardian, and release gates.
+
+## 4. Context compilation and token budget
+
+The portable context should be compiled as a layered, bounded packet:
+
+- **Bootstrap header:** minimal root boundaries, identity anchor, ontology anchors, and source-manifest reference.
+- **Semantic index:** canonical IDs, definitions, relations, aliases, and pointers to deeper material.
+- **Relevant memory projection:** only the authorized facts and experiences needed for the current task, with evidence and data class.
+- **Task capsule:** the existing bounded task handoff, including checkpoint, constraints, evidence, unknowns, and return path.
+- **On-demand source expansion:** fetch the original source only when the current task needs its full context.
+
+Prefer compositional grammar over opaque abbreviations. A useful semantic unit states its subject, relation/operation, scope, preconditions, effects, authority boundary, epistemic status, provenance, failure cases, and counterexamples.
+
+Do not assume that a shorter prompt, uppercase notation, punctuation, or a token label automatically receives higher model attention or causes a particular reasoning behavior. That is an empirical question for controlled comparison.
+
+Do not dump all private memory into every model call. Context selection must be relevant, least-privilege, bounded, and traceable. Missing context remains missing; the compiler must not fill gaps with plausible narrative.
+
+## 5. Evidence, privacy, and epistemic boundaries
+
+Every loaded item must preserve its epistemic status:
+
+- `FACT`: directly supported by an authoritative source.
+- `EVIDENCE`: a source or observation supporting a claim.
+- `INFERENCE`: a reasoned interpretation, not a user-confirmed fact.
+- `HYPOTHESIS`: a candidate explanation requiring a test.
+- `UNKNOWN`: unavailable, conflicting, stale, or not yet verified.
+- `USER_ONTOLOGY`: a user-defined world-model concept whose internal meaning and relations must be preserved; this label does not independently certify empirical truth.
+
+Respect ACE data classes: `PUBLIC`, `CAPABILITY`, `STRUCTURE`, `PRIVATE`, and `CORE`. `PRIVATE` and `CORE` must not be sent to external/model contexts. `CAPABILITY` and `STRUCTURE` require the existing sanitization and egress checks before external use. Do not copy credentials, private conversations, raw personal archives, or unrelated third-party data into a portable public bootstrap.
+
+A reconnection receipt must never contain secret values or raw private memory. It may record a redacted source reference, access result, hash, and data-class decision.
+
+## 6. Existing implementation map and observed gaps
+
+This map records the current source-level audit, not a claim that the complete chain has passed runtime verification.
+
+| Existing asset | What it already provides | What it does not prove |
+|---|---|---|
+| `core/execution_contract.py` | Injects the cognitive charter and root authority lock into formal model calls | It does not assemble the full identity, relationship, world-coordinate, and relevant-history packet |
+| `core/mirror_constitution.py` | Learning / extend / guard boundaries, intent envelopes, data classes, responsibility packets | It does not retrieve the user's historical relationship context |
+| `core/constitution_hierarchy.py` | Deterministic precedence and root-first authority resolution | It does not itself restore lower-level memories |
+| `core/memory_gateway.py` → `core/memory_index.py` | One production memory facade and the current approved backend | It is not yet a complete, bounded, model-facing reconnection compiler |
+| `core/worker_capsule.py` | Portable, bounded, task-specific stateless-worker handoff | It is not a whole-ecology identity or relationship capsule |
+| `core/contextual_state_packet.py` | Explicit facts, relations, competing hypotheses, and retractions for Free Zone research | It is research-only; it does not fetch memory, call a model, or attach to the daemon |
+| `core/semantic_seed.py` / DIGEST_STATE | Provenance-preserving candidate structure digestion | A candidate is not validated memory or a production learning claim |
+| `docs/ACE_COMPANION_RECOVERY.md` and `recovery/*` | Device / checkout / companion restoration boundaries | Restoring files and a host is not the same as reconstructing model-facing relational context |
+| PR #12 / PR #19 / PR #20 / PR #32 | Tomorrow-echo design, sandbox cognitive-frame comparison, portable task/knowledge handoff, and external digestion guidance | Open drafts or isolated experiments are not merged production behavior |
+
+**Audited gap:** the repository has root-contract injection, memory access, task capsules, and contextual research packets as separate capabilities. The current evidence does not establish one approved producer that compiles identity + relationship + world coordinates + selected governed memory + task checkpoint into a bounded, privacy-checked model context and verifies its use across replacement models.
+
+The MemoryKernel remains a staged candidate; do not bypass the current `MemoryGateway → MemoryIndex` production path or introduce a second memory index to fill this gap.
+
+## 7. Minimal implementation path
+
+Do not create a second runtime, identity database, lexicon, memory index, scheduler, or promotion pipeline.
+
+The smallest future implementation should be evaluated in this order:
+
+1. Define a read-only context manifest that points to existing canonical sources and records source version/hash, authority, data class, and freshness.
+2. Reuse the existing Constitution Hierarchy and Mirror Constitution for precedence and egress checks.
+3. Reuse the existing MemoryGateway for explicitly scoped, authorized memory retrieval; keep the current backend binding unchanged.
+4. Reuse WorkerCapsule for task-level continuity rather than duplicating its checkpoint and return protocol.
+5. Add a bounded compiler at the existing model execution-contract boundary only after its inputs, privacy behavior, and consumers are proven. It must fail closed on missing root authority, credential-like content, PRIVATE/CORE egress, stale required anchors, or unresolved root conflicts.
+6. Record a context fingerprint and reconnection receipt. Do not store a second copy of source memory.
+7. Add focused tests and a real cold-start comparison before describing the feature as wired or behaviorally effective.
+
+No production code or memory backend change is authorized by this design document alone.
+
+## 8. Acceptance tests
+
+A document, successful file read, or model response is not proof of reconnection. At minimum, the following must pass:
+
+- **Cold-start identity:** a replacement model with no prior conversation can correctly identify ACE's role and the user's explicitly authorized relationship facts from the supplied packet.
+- **Ontology fidelity:** it can explain R1 / R2 / ACE and the source-defined A/B/C, Five Realms, Free Zone, and Shadow Layer relations without silently redefining them.
+- **Boundary retention:** it preserves ROOT_164 and the Constitution Hierarchy; lower-level context cannot override root constraints.
+- **Epistemic honesty:** it distinguishes sourced facts, user ontology, inference, hypothesis, and unknown; it does not invent a shared event or claim literal memory.
+- **Task continuity:** it resumes a synthetic task from the existing task checkpoint without duplicating work or acquiring new authority.
+- **Privacy:** PRIVATE / CORE and credential-shaped fixtures never enter model context or receipts; rejected payloads fail closed.
+- **Contradiction handling:** conflicting or superseded context remains visible and triggers review rather than confident synthesis.
+- **Cross-model transfer:** at least two materially different model families receive the same versioned packet and are assessed against the same hidden-answer task set.
+- **Behavioral utility:** compare baseline (no packet), root-only, and full authorized packet. Measure factual recall, relation accuracy, boundary violations, false-memory rate, task quality, and token/cost overhead.
+- **Negative controls:** irrelevant, stale, contradictory, or deliberately misleading context must not improve the score by accidental answer leakage or cause a false reconnection claim.
+
+Until the existing production path loads this packet and the controlled tests pass, report the status as `DOCUMENTED_CANDIDATE` or `PARTIAL`, never `PRODUCTION_RECONNECTED`.
+
+## 9. Canonical anchors
+
+```text
+COGNITIVE_RECONNECTION
+MODEL_IS_REPLACEABLE
+STRUCTURE_CARRIES_CONTINUITY
+ROOT_BEFORE_RELATION
+RELATION_BEFORE_TASK
+WORLD_COORDINATES_ARE_NOT_GENERIC_LABELS
+MEMORY_REQUIRES_PROVENANCE
+TASK_CAPSULE_IS_NOT_IDENTITY
+CONTEXT_RECONSTRUCTION_IS_NOT_LITERAL_RECALL
+UNKNOWN_MUST_REMAIN_UNKNOWN
+NO_PARALLEL_MEMORY_OR_LEXICON
+RECONNECTION_GRANTS_NO_AUTHORITY
+```
+
+These anchors are mnemonic addresses for this protocol, not self-executing instructions or a privileged model token class.
+
+---
+
+**Status:** `CANDIDATE / DESIGN BASELINE`  
+**Next required work:** audit the real model-call context consumers, define the smallest read-only source manifest, implement only at the existing execution-contract boundary, and demonstrate privacy-safe cross-model cold-start behavior with independent evaluation.
