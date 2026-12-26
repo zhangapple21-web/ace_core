@@ -535,3 +535,108 @@ The following are Git blob object IDs returned by the file reads. They pin the e
 | ace_core PR #13 draft | docs/ACE_COGNITIVE_FIELD.v1.md | b4e333936b1c2118b22791474864cffe884d3a8c | Isolated numerical candidate and its explicit non-production / non-semantic-validation boundaries. |
 
 PR #13 was observed as Open / Draft / unmerged during this audit (head commit 0d03accc879d6f037ce3a289a960f390c17aaee3). Its draft artifacts are cited as draft archaeology inputs, not silently treated as mainline production facts.
+
+
+## 19. Model context entry audit — current runtime facts
+
+Audit date: 2026-12-26. This is a static source-path audit against the branch files listed in §19.6. It does not claim a local checkout, runtime execution, provider call, or production receipt.
+
+### 19.1 Formal task execution path
+
+The inspected formal path is:
+
+```text
+Task / Researcher / Validator
+  → core/task_roles.py::_record_model_execution
+  → core/execution_contract.py::build_execution_system_prompt
+  → core/miner_pool/miner_pool.py::MinerPool.chat
+  → core/miner_pool/model_router.py route selection
+  → Provider.chat
+  → core/execution_contract.py::govern_model_messages
+  → remote/local model adapter
+```
+
+The formal task call supplies a bounded routing context containing task ID, title, priority, tags, complexity, execution discipline, dependencies, and (when present) prior execution-feedback structure. It supplies the worker's already-built task prompt as the user message. The current call site does not pass a MemoryGateway handle or ask the execution contract to retrieve relationship history, semantic-map addresses, or Lexicon concepts.
+
+MinerPool.chat checks the caller-supplied data_boundary before initializing/selecting a provider. Missing classification blocks. It then ensures the execution contract, prepends the governed system message, normalizes task messages, routes the model, and passes the same data-class declaration to the provider. The OpenAI-compatible and OpenCode CLI adapters each check the boundary again and invoke govern_model_messages before dispatch.
+
+### 19.2 What the model currently receives
+
+The current build_execution_system_prompt assembles:
+
+1. BASE_CONTRACT and the cognitive-think charter;
+2. role, task type, and task ID;
+3. 00_ROOT/COGNITIVE_CHARTER.md, read from the checkout and truncated to 12,000 characters when available;
+4. caller role instruction, explicitly marked untrusted;
+5. the final authority lock, containing the Constitution Hierarchy context and MIRROR_CONTEXT.
+
+This is meaningful, real governance/context injection. However, it is not yet the minimal cognitive reconnection bootstrap described in this document. The runtime builder does not read this reconnection document, ROOT_STATE.md, the R1 map/ontology index, user relationship anchors, Lexicon, or MemoryGateway. The model receives task-specific prompt content supplied by the caller, but that is not equivalent to governed retrieval of long-term relationship and continuity context.
+
+### 19.3 Existing stores and routers are separate from model-context assembly
+
+- MemoryGateway is the single facade over MemoryIndex; it exposes bounded legacy-compatible search / concept / recent / graph methods. The daemon injects it into existing memory consumers. In the inspected execution-contract and MinerPool path, no gateway is passed to the model-context builder and no retrieval result is assembled there. Do not create another index or a second memory entry point.
+- Lexicon loads and maintains its own concept/category vocabulary. Its presence in the runtime does not establish that its definitions are injected into every model call. The inspected formal execution contract has no Lexicon dependency.
+- persona_matrix_router is used by the observation-to-task path to select a persona/capability hint for a task candidate. The inspected _record_model_execution path passes an operational task role and task context; it does not establish that a full Persona Window, user relationship state, or historical persona matrix is mounted into the system prompt.
+- Task.data_class defaults to PRIVATE when omitted. _record_model_execution passes that class to MinerPool.chat. The observation-to-task source records a historical measurement (2026-10-19) of 1,418 / 2,173 tasks labelled PRIVATE, none by explicit request, and zero model participation among 94 tasks that recorded participation. The same source now contains _declare_data_class() to classify a task from its admission evidence; this is a classification step, not permission to relabel quoted/private content as PUBLIC.
+
+### 19.4 Egress is the blocking dependency for a real bootstrap
+
+validate_data_boundary currently permits external model context for PUBLIC content, rejects PRIVATE / CORE, and rejects CAPABILITY / STRUCTURE with trusted_sanitization_receipt_required. Its generic API accepts a data-class record and payload; it does not accept or validate a general-purpose content-bound sanitizer receipt.
+
+There is a separate instruction_boundary / sanitizer-receipt path for files that an OpenCode CLI run may discover as ambient instruction files. It enumerates instruction files, resolves their registry class, verifies artifact/source hashes and reduction, and fails closed. This is a file-instruction staging boundary, not a general-purpose sanitizer for arbitrary memory records or model-context packets. The checked registry classifies ace_core/AGENTS.md as PRIVATE; the existing receipts describe two specific reduced AGENTS artifacts, not the current PR branch's changed AGENTS.md blob.
+
+The OpenCode CLI provider explicitly uses instruction_mode="off" for its chat route and sends a governed message envelope in a fresh temporary workspace. This avoids silently importing a second, ungoverned AGENTS instruction surface. Do not turn instruction staging on for general chat as a shortcut to cognitive reconnection.
+
+A static call-site issue also needs explicit follow-up: core/tg_companion.py::ace_responder calls MinerPool.chat without a data_boundary argument, while MinerPool.chat blocks a missing boundary record before provider initialization. Unless another wrapper supplies a class (none is visible at this call site), this path is expected to fail closed. This is a source-level finding, not a live Telegram test.
+
+### 19.5 Minimal bootstrap implementation boundary
+
+The next implementation should be a read-only, bounded context compiler at the existing execution-contract boundary, not a new memory service or a new model router. Its first version should have two separate products:
+
+1. Internal assembly result: may contain governed references and internal-only material for local inspection, but never leaves the ACE process. It carries source IDs, hashes, data classes, freshness, retrieval reason, truncation/omission reasons, and conflict/unknown states.
+2. Model-egress projection: contains only content independently reduced to PUBLIC and accepted by a trusted, content-bound receipt path. Until that path exists for general context packets, non-PUBLIC slices remain local and the compiler must return EGRESS_BLOCKED rather than downgrade a label or bypass validate_data_boundary.
+
+Proposed read-only packet shape (design candidate; not a runtime schema):
+
+```text
+bootstrap_version
+root_anchor_ref
+relationship_anchors[]       # explicit / scoped / sourced; no inferred identity claims
+world_map_refs[]             # canonical addresses, not a copied encyclopedia
+semantic_refs[]              # Lexicon / chip IDs resolved through existing sources
+continuity_refs[]            # MemoryGateway references, not a second memory copy
+current_task_checkpoint
+source_manifest[]            # path/id, hash, data_class, freshness, retrieval_reason
+omissions[]                  # missing, stale, private, conflicting, over-budget
+egress_receipt_ref            # required for any reduced non-PUBLIC source
+execution_authority = false
+```
+
+The compiler must not write MemoryGateway, promote a memory, mutate Lexicon, change routing, create a new queue, or acquire a Lease. It must never turn a tag into a fact, a model inference into user intent, a persona into a permission, or a successful prompt assembly into evidence of learning.
+
+Before any real provider call, the next engineering gate is to design and independently validate a general context-packet sanitizer / receipt contract against the existing data-class registry and egress rules. Reusing the instruction-file sanitizer as-is is insufficient because its section allowlist, source registry, and receipt semantics are scoped to instruction files. A synthetic PUBLIC fixture may be used for offline compiler tests; real user/ACE STRUCTURE or PRIVATE material must not be sent to a provider until the general receipt path is approved and verified.
+
+### 19.6 Source objects inspected
+
+Blob SHAs below pin the inspected file contents on the PR branch; they are not commit SHAs.
+
+| Path | Blob SHA | Audit use |
+|---|---|---|
+| core/execution_contract.py | 890788c21ff1d80d51b92ba1591d3748b02ff15e | Contract construction, charter loading, message governance. |
+| core/constitution_hierarchy.py | efd27b927813762dea7d7779b29e097a3ddd9591 | Final authority lock and hierarchy context. |
+| core/mirror_constitution.py | 635e424824173b783d4d1c6a91bb86c822b30888 | Data classes and model-egress validation. |
+| core/miner_pool/miner_pool.py | 0ab1f0955b78ee20dc118f5b3d6f222ea3e7ee70 | Main model pool boundary, contract injection, and routing. |
+| core/miner_pool/providers/openai_compatible.py | b004faefe75bfa4ce35ae8d2004333e7b4eeef22 | Provider-level boundary recheck and governed dispatch. |
+| core/miner_pool/providers/opencode_cli.py | ff36259085302cbd4e8fa6eaf284fae59f0dd9a3 | Local CLI boundary, governed messages, instruction_mode off. |
+| core/task_roles.py | 3285a973ee8c152e743c96171a71dd40f83b3e00 | Formal task execution prompt and routing context. |
+| core/task.py | 9a141073f116827c022afa9f7dc8348c2fb86180 | PRIVATE default for task data class. |
+| core/memory_gateway.py | 82127b3563290289f9d2eb29a900caf7898230ab | Single existing memory facade. |
+| core/lexicon.py | ba369015f0d8da95bd26bcd19e52e27330ab2977 | Existing local vocabulary store. |
+| core/instruction_boundary.py | 020c0023551773096158f26cd495764c61505e79 | Instruction-file-specific egress gate. |
+| ops/sanitize_instruction_file.py | 910859f1cf82381b7e8136f463f364be0a90694f | Instruction-file reduction and receipt writer. |
+| 08_GOVERNANCE/instruction_data_classes.json | 66a203ba9b4fe01c437558510e37d075cd8bc2eb | Current instruction-source classification. |
+| 08_GOVERNANCE/sanitizer_receipts.jsonl | 1fb99697c2cba8b9e3b48135200480bdd2bc637f | Existing AGENTS-specific reduced-artifact receipts. |
+| core/tg_companion.py | 8cec44629f027602bb5d696b9dc2f77728bb2661 | Static Telegram call-site boundary finding. |
+| core/observation_to_task.py | f74a09b22a48b3d2a905f4dddccf99b303e2717c | Historical task-classification measurement and current evidence-based classifier. |
+
+This audit establishes the current static wiring and its gaps. It does not establish that the local runtime is mounted, that every provider path has been exercised, or that the proposed compiler or general sanitizer exists.
