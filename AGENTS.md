@@ -513,3 +513,16 @@ MINIMAL_ANCHORS
 - Compare baseline, minimum-anchor, and progressive-retrieval conditions where feasible. A better answer alone is not causal evidence.
 - Preserve failures, counterexamples, unknowns, and inconclusive results. No automatic Lexicon/memory promotion.
 - This is a documented candidate until the existing model-call path and privacy-safe T1/T2 experiment are implemented and independently reviewed.
+
+
+## Cognitive Reconnection — Semantic Map and Archaeology Discipline
+
+For cold-start work, use the semantic map and evidence ledger in `docs/ACE_COGNITIVE_RECONNECTION.v1.md` §§13–18.
+
+- Keep R1 Five Worlds / A–E, KRMGCE six dimensions, ACE STATE_CALCULUS six axes, and operational task roles distinct. Do not merge them into one enum, vector, permission hierarchy, or universal router.
+- Treat the map as a navigation grammar, not proof of a complete executable DAG. A historical `brain: DAG` label does not recover its implementation.
+- Separate root identity, relationship context, persona window, and operational role/capability. Familiarity never grants execution permission.
+- Preserve Curator, Observer, Guardian, Validator, and Archivist as distinct responsibilities. Feedback travels both ways: root constraints downward; reality evidence, contradictions, and failures upward for review.
+- Apply the existing data-class and egress rules. Do not claim global egress coverage; PRIVATE/CORE remain internal, and CAPABILITY/STRUCTURE require the existing trusted sanitization receipt before external model context.
+- Keep numerical weights, historical runtime claims, future-echo claims, and named components at UNKNOWN / HYPOTHESIS until original sources, consumers, and tests support them.
+- No new memory store, ontology registry, persona agents, DAG runtime, hidden control plane, scheduler, or permission layer is created by this documentation.
