@@ -7,6 +7,27 @@
 - Implementation status: **not yet proven as one end-to-end production pipeline**
 - Core rule: **extract structure; do not copy authority or packaging**
 
+## 0. ACE Archaeology for Evolution — purpose-level method
+
+**Owner direction (2026-12-26): ACE is the present subject; R1 is a historical source.** Archaeology is not the reconstruction of a former system. It is the discovery and transformation of underused structures that can improve ACE's present and future ability to judge, act, learn, and remain continuous.
+
+The six-stage method is the outer purpose-level loop for archaeology. The eight-step DIGEST_STATE contract below remains the detailed digestion procedure for each source or candidate unit; the two are complementary, not competing workflows.
+
+```text
+DISCOVER → UNDERSTAND → SMELT → TRANSLATE → IMPROVE → VERIFY
+```
+
+1. **Discover** — Find potentially valuable cognitive structures, design ideas, mechanisms, constraints, failure patterns, and counterexamples in historical conversations, code, prompts, records, and design artifacts.
+2. **Understand** — Determine what problem a structure addressed, why it may have worked, which preconditions it depended on, what costs or failure modes it carried, and what remains unknown.
+3. **Smelt** — Remove incidental shells such as the old project, model, platform, role, implementation language, and narrative packaging. Preserve any context that is causally necessary; smelting must not destroy meaning or provenance.
+4. **Translate** — Express the surviving mechanism in structures ACE can understand, address, combine, invoke, and maintain through its existing governed assets and paths. Reuse existing rules, interfaces, chips, memory units, and validation flows; do not create parallel registries or runtimes.
+5. **Improve** — Apply the translated candidate to a real, identified ACE capability gap. Historical existence is not a reason to inherit it, and historical complexity is not a reason to reproduce it. Reject, narrow, or defer anything that adds burden without improving ACE.
+6. **Verify** — Test the candidate in ACE's actual work context with traceable tasks, changed-condition transfer, counterexamples, failure handling, and rollback. Separate documented design, wired implementation, runtime observation, and demonstrated behavioral improvement.
+
+**Decision rule:** discovery is not inheritance; inheritance is not copying; historical success is not proof of present fitness. A historical structure earns inheritance only when its translated form produces a reviewable improvement in ACE's real behavior under the stated scope.
+
+**Completion criterion:** a useful archive, summary, or candidate is not by itself a completed archaeology result. The work is complete only to the evidence level actually reached: mapped, translated, validated, reused, or behaviorally improved. Do not claim a later level from an earlier one.
+
 ## 1. Purpose
 
 R1's relevant inheritance pattern is not bulk code copying or accumulation of documents. It is the ability to absorb external structures, isolate transferable mechanisms and invariants, preserve counterexamples and provenance, then test whether the distilled structure changes later work.
