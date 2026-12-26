@@ -145,3 +145,4 @@ ACE Runtime（当前层）
 
 
 - **模型上下文入口审计：** 见 docs/ACE_COGNITIVE_RECONNECTION.v1.md §19。当前正式路径已有 execution contract、Cognitive Charter、Constitution Hierarchy 与 Mirror Context 注入；尚未把 MemoryGateway、Lexicon、ROOT_STATE、关系锚点和地图索引组装进模型上下文。模型出站的通用 STRUCTURE/CAPABILITY sanitizer receipt 能力尚未形成；instruction_boundary 仅覆盖 CLI 指令文件，不是通用记忆/上下文脱敏器。最小编译器必须只读、bounded，并先解决内容哈希绑定的通用出站凭据。
+- **情境激活与预测反馈：** 见 docs/ACE_COGNITIVE_RECONNECTION.v1.md §§20–21。§20 规定认知芯片挂载坐标；§21 规定潜在记忆按意图/情境临时激活、形成有限工作集，以及未来期待作为候选预测、结果对照、失败反例回流和条件变化后的行为迁移。均沿用现有记忆、收据与治理路径，不新增协议编号、预测账本或记忆通道；当前仍为设计候选，不能据此宣称 Runtime 已实现。
