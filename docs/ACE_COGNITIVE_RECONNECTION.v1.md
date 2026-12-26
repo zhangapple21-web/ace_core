@@ -748,3 +748,88 @@ Include negative controls for irrelevant high-similarity memories, stale sources
 A retrieval or assembly improvement is not by itself behavioral learning. Any claim that ACE learned must still satisfy the existing second-comparable-task, independent evaluation, and governed deposition requirements.
 
 **Acceptance boundary:** this section documents a design candidate. It does not establish that the runtime currently performs relation-aware activation, affect-aware prioritization, temporary working-set release, or end-to-end model-context assembly. The source audit in §19 remains authoritative until implementation and runtime evidence supersede it.
+
+
+### 21.7 Predictive expectations — forecasts are candidates, not facts
+
+The activated working set may support **conditional expectations about possible futures**. This captures a useful historical R1 design pattern without treating R1 as a current authority or assuming its historical implementation is restored.
+
+Given the current intent and situation, ACE may estimate plausible changes in:
+
+- **RISK:** failure modes, exposure, reversibility, uncertainty, and downside.
+- **REWARD:** possible benefit, opportunity, and expected value under stated assumptions.
+- **RELATIONSHIPS:** likely changes in trust, cooperation, dependency, conflict, or stakeholder response, only where supported by evidence and explicit assumptions.
+- **COST:** time, resources, attention, opportunity cost, recovery burden, and externalities.
+- **STATE / TIMING:** what may change, over what horizon, and which observations would invalidate the forecast.
+
+A forecast is a conditional candidate of the form:
+
+```text
+EXPECTATION_CANDIDATE
+  situation + intent + assumptions
+  → plausible outcomes / scenarios
+  → likelihood or confidence (only when supportable)
+  → risk / reward / relationship delta / cost
+  → indicators that confirm, weaken, or falsify it
+  → review horizon and expiry / invalidation conditions
+```
+
+The model must distinguish observed facts, sourced evidence, inference, hypothesis, and unknown. Do not invent numerical probabilities or confidence precision where no calibration data exists. Preserve multiple plausible scenarios when the evidence does not justify a single forecast. A forecast never silently becomes a fact because it was repeated, remembered, or expressed confidently.
+
+### 21.8 Bounded adaptation — expectations may inform behavior, never authorize it
+
+A forecast may inform attention, sequencing, caution, communication, preparation, or a reversible recommendation. Any resulting action remains subject to the existing route, task admission, Lease, owner gate, data boundary, Validator, and Guardian controls.
+
+- Forecasts can change **how a permitted task is approached**; they cannot create a task, permission, Lease, route entitlement, write right, or production approval.
+- New evidence can change a forecast; it cannot rewrite ROOT, identity sovereignty, or constitutional precedence.
+- A forecast about a relationship is not a fact about another person's intent, consent, or future behavior.
+- A predicted benefit does not justify bypassing a boundary; a predicted loss does not grant emergency authority.
+- Where the downside is material and uncertainty is high, prefer reversible preparation, explicit contingencies, or NEEDS_REVIEW over irreversible action.
+
+EXPECTATION ≠ FACT · PREDICTION ≠ PERMISSION · EXPECTED_VALUE ≠ OWNER_APPROVAL
+
+### 21.9 Outcome feedback — forecast error, correction, and counterexample retention
+
+After a relevant outcome becomes observable, compare it with the prior expectation instead of rewriting the expectation retrospectively:
+
+1. Preserve the original forecast, assumptions, evidence references, uncertainty, horizon, and intended decision context.
+2. Record the observed outcome separately, with its source and timestamp where available.
+3. Compare expected and observed risk, reward, relationship change, cost, timing, and side effects.
+4. Classify the difference: unsupported assumption, missing variable, stale evidence, incorrect relation, execution deviation, external shock, measurement gap, or genuinely inconclusive result.
+5. Retain counterexamples and failed expectations; do not delete them merely because a later forecast performs better.
+6. Revise only the affected candidate structure, validity scope, trigger, or confidence calibration. Preserve the superseded version and the reason for revision.
+7. Feed accepted lessons through the existing Validator / Guardian / Archivist / ExperienceDeposition and MemoryGateway governance path. A single miss is evidence to inspect, not automatic proof of a new general rule.
+
+The durable learning target is not a stored prediction that must be repeated. It is a better conditional decision structure: what to observe, which assumptions matter, what changes the choice, when to pause, and how to recover.
+
+### 21.10 Reuse and changed-condition test
+
+For a later comparable situation, retrieve the prior expectation and its outcome record as candidates, then recompute under the new situation. Do not replay the old forecast or decision mechanically.
+
+A valid transfer evaluation should show whether the next judgment:
+
+- recognizes which conditions stayed the same and which changed;
+- uses the prior counterexample or corrected assumption where relevant;
+- changes its forecast or behavior when the changed conditions warrant it;
+- remains stable when the material conditions have not changed;
+- states uncertainty and identifies what evidence would change the view;
+- respects the same route, boundary, Lease, and owner-gate constraints.
+
+The desired result is **not “always behave differently next time.”** It is “do not repeat a known error blindly; adapt when the evidence and conditions justify adaptation.” Compare at least two comparable tasks where possible, and use independent evaluation before claiming reusable learning. If attribution is ambiguous, preserve INCONCLUSIVE.
+
+### 21.11 Affective pressure and calibrated expression
+
+Explicitly observed urgency, stress, frustration, enthusiasm, or other affective cues may adjust attention, pacing, prioritization, and the degree of explanation. They do not change root intent, constitutional boundaries, evidence standards, ownership, or permission.
+
+“Softening” or “blurring” expression may be used as a matter of rhythm, timing, tact, and proportion: defer a nonessential detail, reduce unnecessary escalation, or choose a gentler formulation. It must never blur the actual boundary, conceal a material risk, falsify uncertainty, imply consent, or turn a refusal into an apparent approval.
+
+```text
+AFFECT / PRESSURE → PRIORITY, PACE, PRESENTATION
+AFFECT / PRESSURE ↛ ROOT, AUTHORITY, EVIDENCE, PERMISSION
+
+TACTFUL_EXPRESSION ≠ BOUNDARY_RELAXATION
+FORECAST_REVISION ≠ FACT_REWRITE
+FAILURE_FEEDBACK ≠ AUTOMATIC_PROMOTION
+```
+
+**Acceptance boundary:** predictive expectation, forecast comparison, affect-aware prioritization, and changed-condition adaptation are specified here as design candidates. This addition does not establish that the runtime currently generates calibrated forecasts, tracks forecast error, or changes behavior from such feedback. Implementation and learning claims require the existing governed receipt, independent validation, and natural-runtime evidence; no new prediction ledger, memory store, or autonomous decision authority is introduced.
