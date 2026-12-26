@@ -833,3 +833,86 @@ FAILURE_FEEDBACK ≠ AUTOMATIC_PROMOTION
 ```
 
 **Acceptance boundary:** predictive expectation, forecast comparison, affect-aware prioritization, and changed-condition adaptation are specified here as design candidates. This addition does not establish that the runtime currently generates calibrated forecasts, tracks forecast error, or changes behavior from such feedback. Implementation and learning claims require the existing governed receipt, independent validation, and natural-runtime evidence; no new prediction ledger, memory store, or autonomous decision authority is introduced.
+
+### 22. Runtime wiring audit — active mechanisms versus the proposed cognitive assembly
+
+**Audit status:** `STATIC_SOURCE_AUDIT / PARTIAL_WIRING`. This is a branch-pinned source inspection, not a live-daemon observation, provider test, or production acceptance. It records what the inspected call paths actually do and does not promote §21 from design candidate to implemented capability.
+
+#### 22.1 Existing mechanisms that can be reused
+
+| Function | Existing source / behavior | Current boundary |
+|---|---|---|
+| Responsibility routing | `PersonaMatrixRouter` selects a responsibility/capability from explicit text anchors and ambiguity/conflict rules. `WorkerRouter` selects registered workers and model fallback order. | Routing chooses a role or executor; neither assembles a cognitive working set or creates permission. |
+| Model route selection | `MinerPool.chat()` consumes `task_context` for route and complexity decisions. | It removes `task_context` before constructing provider messages; provider messages are the execution system prompt plus the caller-supplied messages. Routing metadata is not itself prompt context. |
+| Thinking boundary | `Cognitive Think Gate` bounds cognitive-hub thinking rounds and blocks non-convergent loops. | Think permission is not memory retrieval, context assembly, or execution permission. |
+| Memory access | The sole production facade remains `MemoryGateway → MemoryIndex`, exposing the established search/concept/recent/statistics/graph methods. | No second memory reader or index is justified. The existence of `get_concept_graph()` does not mean the current Researcher call path traverses it. |
+| Experience retrieval | Researcher and Guardian can query `ExperienceDeposition.find_related()`; reuse is recorded against the existing experience record. | The inspected retrieval is keyword-based and bounded, not a general relation-aware context compiler. |
+| Checkpoints and receipts | Existing task execution-discipline checkpoints and model-execution traces record lifecycle phase, actor, time, evidence counts, route details, provider/model result, and response hash. | They do not currently identify the assembled context by a context fingerprint or record all included/omitted retrieval candidates and omission reasons. |
+| Governed experience | `ExperienceDeposition` retains source task, evidence, constraints, related concepts, data class, verification and downgrade reason. Unverified long-term axiom/constraint requests are downgraded. | This is a governed deposition path, not proof of a forecast-error ledger or a T1/T2 cognitive-transfer evaluator. |
+
+#### 22.2 The current Researcher path is enrichment, not same-call cognitive assembly
+
+The inspected Researcher flow first prepares admitted task evidence and calls the model with the task title, hypothesis, role instructions, and that admitted evidence. Only after that model request does it perform optional enrichment:
+
+- Memory: up to five extracted title/hypothesis keywords; each search requests up to ten hits and takes at most two per keyword, excluding daily/cycle summaries.
+- Lexicon: up to five extracted keywords are passed to exact `get_concept()` lookups.
+- Experience: up to three keywords are passed to `find_related()`; at most two returned experiences per keyword are appended.
+- The resulting evidence is deduplicated, bounded by `max_evidence`, and attached to the task for its later lifecycle.
+
+Therefore these later memory/Lexicon/experience additions are **not injected into that initial Researcher model request** in the inspected path. They enrich the task's evidence record and may be available to subsequent lifecycle roles. This distinction prevents a retrieval count from being mistaken for a context actually seen by the model.
+
+The current trigger is primarily task type plus title/hypothesis keyword extraction. The inspected path does not assemble a single task-conditioned set of identity, world, relationship, persona, boundary, prior decision, counterexample, and continuity anchors before the model call.
+
+#### 22.3 What the proposed mechanism does not yet have in production
+
+| Proposed element | Audit result |
+|---|---|
+| SIMPLE JOS as six explicit, mounted anchors | **PARTIAL / NOT END-TO-END.** Role/task identity and root/boundary material exist in the execution contract; a complete identity/world/role/boundary/task/receipt packet is not assembled as one model-facing object. |
+| Context trigger | **PARTIAL.** Task type, title/hypothesis keywords, and route metadata trigger existing branches; no general relation-aware activation contract was found in the inspected production call path. |
+| Router + TensorContext assembly | **NOT ESTABLISHED.** `WorkerRouter`, `PersonaMatrixRouter`, and MinerPool routing exist, but no production `TensorContext` implementation or consumer was located in this audit. Do not treat the name as an existing runtime component. |
+| Bounded working set | **PARTIAL.** Researcher evidence enrichment is bounded and deduplicated, but it occurs after the initial model request and is not a unified, provenance-filtered model-context compiler. |
+| Relationship-aware activation | **NOT ESTABLISHED in the production path inspected.** Lexicon and memory APIs expose concept/graph operations, but the inspected Researcher enrichment uses keyword search and exact concept lookup rather than traversing a governed relation set. |
+| Explicit release / return | **NOT ESTABLISHED as a lifecycle operation.** Local temporary variables naturally leave function scope; no explicit working-set release receipt or context-return protocol was found. This is not evidence that canonical memory is deleted. |
+| Checkpoint of cognitive assembly | **PARTIAL.** Task checkpoints exist, but the inspected checkpoint contract does not bind the selected working set, its source versions, omissions, or a context fingerprint. |
+| Second-similar-task improvement | **NOT ESTABLISHED by this path.** Existing experience recall and reuse counters are not, by themselves, a controlled T1/T2 comparison proving faster, more accurate assembly or reduced irrelevant retrieval. |
+
+#### 22.4 The similarly named contextual packet is a separate Free Zone asset
+
+`core/contextual_state_packet.py` implements a deterministic, explicit-input packet with facts, relations, competing hypotheses, falsification, and a content hash. Its contract is deliberately `FREE_ZONE_RESEARCH_ONLY`: it does not infer minds, fetch memory, call a model, create tasks, or mutate the production runtime. Its only located runtime consumer is `FreeZoneAutonomy`.
+
+This is a useful structural reference for provenance, competing hypotheses, falsifiers, and deterministic packet identity. It is **not** a production TensorContext and must not be widened or relabelled as ACE Reality context by implication.
+
+#### 22.5 Data boundary and next verification gate
+
+The model-egress boundary remains controlling: PRIVATE / CORE stay internal; STRUCTURE / CAPABILITY require an approved content-bound sanitization receipt before external model-context use. The existing instruction-file sanitizer is not a general context-packet sanitizer. No context packet assembled from canonical memory, identity, relationship, or structure material may bypass this blocker.
+
+The next safe engineering gate is a focused, offline consumer-map and ablation design using existing contracts only:
+
+1. Identify the earliest existing model-call boundary where a bounded context could be supplied without creating a second route.
+2. Separate internal selection from any model-egress projection; retain source identity, authority, provenance, freshness, data class, and omission reasons.
+3. Use only already-authorized test fixtures for baseline / minimum anchors / activated evidence comparisons; include irrelevant, stale, conflicting, counterexample, and denied-data controls.
+4. Bind the resulting observation to the existing task receipt/checkpoint path only if its current schema and consumers can represent it without compatibility breakage.
+5. Require independent review and the existing owner gate before any production writer, provider egress, or recurring runtime behavior changes.
+
+**Decision:** reuse the existing Router, MinerPool, MemoryGateway, Lexicon, ExperienceDeposition, TaskPool checkpoint, Validator, and Guardian boundaries. Do not create a parallel TensorContext service, memory store, semantic graph, scheduler, or prediction ledger. Until the missing same-call assembly, egress proof, release/receipt semantics, and controlled second-task comparison are demonstrated, the overall mechanism remains `DOCUMENTED_CANDIDATE / PARTIAL_WIRING`.
+
+#### 22.6 Pinned source blobs
+
+The following blob SHAs pin the inspected source contents on this PR branch; they are blob identifiers, not commit IDs:
+
+| Path | Blob SHA |
+|---|---|
+| `core/task_roles.py` | `3285a973ee8c152e743c96171a71dd40f83b3e00` |
+| `core/miner_pool/miner_pool.py` | `0ab1f0955b78ee20dc118f5b3d6f222ea3e7ee70` |
+| `core/worker_router.py` | `781defff4cd0a37f259c96cb160069eeeab304f9` |
+| `core/persona_matrix_router.py` | `586c8dc1bb6c0743865ba7c206aadda488618ffb` |
+| `core/memory_gateway.py` | `82127b3563290289f9d2eb29a900caf7898230ab` |
+| `core/lexicon.py` | `ba369015f0d8da95bd26bcd19e52e27330ab2977` |
+| `core/experience_deposition.py` | `a123b7913f60134e803b379640c19025b7d26751` |
+| `core/execution_discipline.py` | `7dcbf42b1550e55c62dd52faa54a5faaebe5e993` |
+| `core/contextual_state_packet.py` | `6751747169b76531c6eebc1ea8db4cf26186862d` |
+| `core/free_zone_autonomy.py` | `4b2191ea9269c63616a6f57e037469a42b2d9834` |
+| `core/mirror_constitution.py` | `635e424824173b783d4d1c6a91bb86c822b30888` |
+
+**Verification limits:** static source inspection only; no local checkout, daemon mount, provider call, production data access, automated test, or runtime behavior change was performed for this audit.
+
