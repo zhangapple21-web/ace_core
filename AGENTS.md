@@ -494,3 +494,22 @@ ROOT_AUTHORITY >> WORLD_COORDINATES >> AUTHORIZED_RELATION_CONTEXT
 - Context assembly is not comprehension; teach-back is not task application; one task improvement is not proven learning. Behavioral inheritance requires a comparable later task, traceable consumption, independent evaluation, and an attributable behavior delta.
 - Use WorkerCapsule for one task handoff only; it is not whole-ecology memory or identity restoration.
 - Reuse existing Constitution Hierarchy, Execution Contract, MemoryGateway, Lexicon, PersonaMatrixRouter, WorkerCapsule, Validator, and Guardian. Do not create parallel memory, lexicon, scheduler, or promotion paths.
+
+### MINIMAL_COGNITIVE_BOOTSTRAP
+
+For cold-start reconnection, follow section 12 of `docs/ACE_COGNITIVE_RECONNECTION.v1.md`. Do not bulk-load the memory archive.
+
+```text
+MINIMAL_ANCHORS
+  >> TASK_JUSTIFIED_PROGRESSIVE_RETRIEVAL
+  >> T1_REAL_SCOPED_TASK
+  >> T2_SIMILAR_BUT_CHANGED_TASK
+  >> INDEPENDENT_VALIDATOR
+  >> CANDIDATE_CHIP_ONLY_AFTER_EVIDENCE
+```
+
+- Keep context assembly and behavior validation as separate outcome dimensions.
+- T1 must capture source use, decision trace, uncertainty, and a task receipt; T2 must change a meaningful condition and test transfer of the underlying method, not recall of T1's wording.
+- Compare baseline, minimum-anchor, and progressive-retrieval conditions where feasible. A better answer alone is not causal evidence.
+- Preserve failures, counterexamples, unknowns, and inconclusive results. No automatic Lexicon/memory promotion.
+- This is a documented candidate until the existing model-call path and privacy-safe T1/T2 experiment are implemented and independently reviewed.
