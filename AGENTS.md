@@ -473,3 +473,24 @@ SOURCE >> SLICE >> DECOUPLE >> ALIGN(root)
 - ACE-IR shorthand is descriptive until a parser, schema, tests, and runtime consumer enforce it. Uppercase or punctuation has no inherent model-level priority.
 - Ontology guardrail: A = reality domain; B = engineering/persona-bearing domain; C = conversational shadow/virtual dialogue domain. Do not redefine these as execution layers.
 - Do not create a parallel database, lexicon, runtime, or promotion path when existing ACE assets can be connected.
+
+## COGNITIVE_RECONNECTION — Replaceable Model Cold Start
+
+When a new model, provider, window, or stateless worker enters ACE, follow `04_PROTOCOLS/COGNITIVE_RECONNECTION.v1.md` after resolving the Constitution Hierarchy.
+
+**Cold-start reflex:**
+
+```text
+ROOT_AUTHORITY >> WORLD_COORDINATES >> AUTHORIZED_RELATION_CONTEXT
+  >> CANONICAL_MEMORY >> CURRENT_STATE >> LEXICON+CAPABILITIES
+  >> BOUNDED_CONTEXT >> TEACH_BACK >> SMALL_TASK >> VALIDATOR/GUARDIAN_RECEIPT
+```
+
+- Reconnection means evidence-backed reconstruction of working context, not model-weight training, literal transfer of subjective memory, or proof that the same model instance returned.
+- Keep identity, relationship/intent, world ontology, semantic lexicon, historical memory, current task state, and task capsule distinct.
+- Retrieve production memory only through the existing MemoryGateway → MemoryIndex path. MemoryKernel remains staged; do not create a second index or implicit dual read/write.
+- Load only authorized context. PRIVATE/CORE material must not be sent to external models; apply existing data-class and egress rules.
+- Missing, stale, conflicting, or inaccessible history remains UNKNOWN / PARTIAL; never invent a plausible shared memory.
+- Context assembly is not comprehension; teach-back is not task application; one task improvement is not proven learning. Behavioral inheritance requires a comparable later task, traceable consumption, independent evaluation, and an attributable behavior delta.
+- Use WorkerCapsule for one task handoff only; it is not whole-ecology memory or identity restoration.
+- Reuse existing Constitution Hierarchy, Execution Contract, MemoryGateway, Lexicon, PersonaMatrixRouter, WorkerCapsule, Validator, and Guardian. Do not create parallel memory, lexicon, scheduler, or promotion paths.
