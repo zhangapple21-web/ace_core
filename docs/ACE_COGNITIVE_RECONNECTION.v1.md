@@ -373,3 +373,143 @@ NO_NEW_MEMORY_STORE_OR_EXECUTION_ENTRY
 ```
 
 **Acceptance condition:** MINIMAL_COGNITIVE_BOOTSTRAP remains a documented candidate until the existing model-call path can assemble the minimum anchors and progressive retrieval receipts, and a privacy-safe T1/T2 experiment passes independent review. Documentation alone does not make the runtime capability live.
+
+
+## 13. Semantic map — a navigation grammar, not a second ontology
+
+The map analogy is an orientation aid for a replaceable model. It is **not** a claim that ACE already has one executable graph containing every world, persona, memory, route, and permission. Resolve every address to its canonical source and preserve the source's epistemic status.
+
+| Map element | ACE referent | Reconnection rule |
+|---|---|---|
+| Coordinate origin | ROOT authority and the user's explicitly confirmed protected intent | Establish authority before interpreting any lower layer. The origin is not a model-owned identity field. |
+| Map layers | A/B/C domains and source-defined R1/R2/ACE world coordinates | Keep ontology and access policy distinct. A layer name does not grant access. |
+| World labels | R1 FIVE WORLDS / A–E references and related Free Zone / Shadow / Underworld / Observer descriptions | Preserve the historical vocabulary and its source. Do not silently equate it with the six-axis KRMGCE vocabulary. |
+| Coordinate axes | The later K/R/M/G/C/E six-dimension vocabulary: Knowledge, Reality, Memory, Generation, Code/Execution, Experience | This is a separate dimensional description, not proof that the five worlds are six modules or mutually exclusive states. |
+| Places / POIs | Canonical concepts, semantic chips, persona/role definitions, and verified reusable mechanisms | A label is an address only. Fetch its canonical definition, provenance, limits, and counterexamples. |
+| Roads | Existing capability routing and task lifecycle paths | Reuse the actual registered route. Do not infer a universal DAG or a direct path from a conceptual diagram. |
+| Address index | Canonical IDs, Lexicon lookup, governed memory references, repository paths, and hashes | Tags and short symbols help locate material; they are not the memory or the evidence itself. |
+| Traffic / receipts | Observations, conflicts, task receipts, Validator findings, Guardian decisions, and verified feedback | Feed new evidence back into interpretation; never rewrite history silently. |
+| Navigation rules | Constitution Hierarchy, data classes, admission, task scope, lease, and release gates | A route being visible or a worker being selected is not authorization to travel it. |
+
+### 13.1 Keep coordinate systems separate
+
+The archaeology contains several related but non-identical structures:
+
+1. **R1 Five Worlds / A–E:** the historical source fragment contains FIVE WORLDS CORE and A/B/C/D/E boundary language. The exact complete coordinate algorithm and a production access-control mapping are not established by that fragment alone.
+2. **KRMGCE / K-R-M-G-C-E:** mine-seed/02_MEMORY/knowledge/five_realms_kernel.md decodes six dimensions (Knowledge, Reality, Memory, Gene/Generation, Code/Execution, Experience). The same report explicitly rejects the claim that KRMGCE is a proven mutually exclusive five-module router and marks that reading as HYPOTHESIS.
+3. **ACE STATE_CALCULUS:** 00_ROOT/STATE_CALCULUS.v1.md defines a six-axis calculus and frame discipline. Its own status statement says it had zero production consumers at the 2026-10-05 audit. A normative document and tests do not establish a live consumer path.
+4. **Operational roles:** Observer, Researcher, Validator, Archivist, and Guardian are task responsibilities in core/task_roles.py; they are not the five worlds, six axes, or five R1 personas.
+
+Never collapse these into one enum, one vector, one permission hierarchy, or one routing function. If a task needs a mapping between them, state the mapping as a scoped hypothesis and validate it independently.
+
+### 13.2 Graph and DAG claims
+
+The historical R1 material contains a brain: DAG label, but the archaeology register records that the DAG's internal structure, algorithm, inputs, outputs, and executable implementation were not recovered. The current WorkerRouter is an evidence-ranked capability router; it is not evidence that the historical DAG was reconstructed or that ACE has one universal executable knowledge DAG.
+
+Use graph language to explain relationships when useful. Do not claim DAG equivalence, graph completeness, automatic future prediction, or a production map runtime without a source path, consumer, and behavioral test.
+
+## 14. Identity, relationship, persona, and implicit grammar
+
+Reconnection must restore more than a list of facts, but it must not turn familiarity into authority.
+
+### 14.1 Four distinct objects
+
+- **Root identity and authority:** the stable constitutional origin and non-transferable governance boundaries.
+- **Relationship context:** source-backed facts about the user's stated intent, protected interests, corrections, and the scope of the current collaboration.
+- **Persona window:** a selectable presentation / cognitive work lens. It can change task framing and expression, but it does not create a new root identity or grant higher execution rights.
+- **Operational role / capability:** a concrete responsibility such as Researcher or Validator, selected through existing task and capability routes. It is not a personality or a sovereign actor.
+
+The R1 A09 archaeology describes a five-persona routing design (engineer, scholar, assistant, librarian, underworld judge), including triggers and shell-removal behavior. The current core/persona_matrix_router.py explicitly constrains its five definitions to capability labels and pure routing, not five independent agents. core/task_roles.py separately defines task lifecycle posts and states that they are jobs, not personas. Preserve this lineage without reviving retired persona counts or adding independent agents.
+
+### 14.2 Personal grammar and implicit contracts
+
+A user's repeated corrections, stable preferences, decision order, and protected boundaries may help explain an implicit working contract. They may enter a reconnection packet only when each item has:
+- an attributable source (explicit user statement, authorized project context, or independently verified evidence);
+- a scope (global, project, task, or presentation-only);
+- an epistemic label (FACT, USER_ONTOLOGY, INFERENCE, HYPOTHESIS, or UNKNOWN);
+- a freshness / supersession state and any known counterexample;
+- a statement of what it changes (interpretation, retrieval, presentation, proposal, or an already-authorized operation).
+
+Do not promote an assistant's pattern recognition into a user-confirmed preference. Do not infer a permanent rule from one task. When a current instruction conflicts with an older inferred default, surface the conflict and prefer the current explicit instruction within its lawful and constitutional scope.
+
+**Memory tags are retrieval addresses, not memory.** A tag can point to a relationship, episode, decision, or semantic unit; the canonical source and evidence remain authoritative. Shared background provides interpretive context, tags help retrieve it, and the current task supplies the trigger. None of these alone proves a learned behavior.
+
+## 15. Continuity roles and the two-way Guardian feedback loop
+
+Keep responsibility positions distinct even when one model temporarily performs more than one of them.
+
+| Responsibility | Primary question | Reconnection contribution | Boundary |
+|---|---|---|---|
+| Curator | What history, relationship, lineage, and structure must remain findable? | Maintains provenance, canonical references, supersession, and continuity summaries | Does not decide execution permission or rewrite source history. |
+| Observer | What changed, conflicts, drift, missing evidence, or unexpected consequences are visible? | Reports signals, uncertainty, and candidate questions back to the cognitive context | Observation is not a verdict or a task claim. |
+| Guardian | Does the proposed path preserve root, privacy, responsibility, and lifecycle boundaries? | Applies the existing data / authority / lifecycle gates and records a bounded decision | A Guardian result is not a general grant of permission; it cannot rewrite ROOT. |
+| Validator | What counterexample, contradiction, or failed acceptance criterion could invalidate this result? | Challenges the evidence and tests the claimed behavior change | Validation is not archival authority or execution authority. |
+| Archivist | What task result and receipt should be recorded in the existing lifecycle? | Preserves task-level evidence and handoff references | Task archiving is not the whole ecology's memory. |
+
+The intended feedback is two-way:
+
+```text
+ROOT / CURRENT AUTHORITY
+  → constrain interpretation, retrieval, and proposed action
+REALITY / TASK / MODEL OUTPUT
+  → observation, contradiction, failure, cost, and consequence
+  → Observer + Validator evidence
+  → Guardian boundary decision / escalation
+  → Curator preserves lineage and unresolved alternatives
+  → revised candidate understanding (never an automatic root rewrite)
+```
+
+The downward path preserves invariants before action. The upward path allows reality to challenge assumptions and return exceptions, damage, drift, and counterexamples for review. A block is not the end of feedback; it should retain the reason and the safe continuation path where one exists. A successful task is not permission to rewrite the rules.
+
+Historical phrases such as “attraction”, “conservation”, “rollback”, “repair”, “night guardian”, or “soul guard” must be tied to their exact source and mechanism. The current numeric cognitive-field candidate is not a Guardian implementation, and a vector retraction is not a file rollback or a permission repair. No guardian_night_ai production wiring is established by this audit.
+
+## 16. Local / external model context / boundary projection
+
+Use these terms to explain the data boundary, not to invent a hidden control plane:
+
+- **Local / internal authority:** the canonical repository, governed memory, local runtime, task records, and current authorization state. These remain the source of truth.
+- **External model context:** a least-privilege projection sent to a replaceable provider when the existing route and data policy permit it. The provider is a reasoning resource, not the authority that owns the source.
+- **Boundary projection (sometimes described as a “hidden layer”):** the explicit classification, sanitization evidence, minimization, egress decision, and responsibility linkage governing what may cross a boundary. It is not a secret second memory, covert controller, or independent sovereignty layer.
+
+The current core/mirror_constitution.py defines PUBLIC, CAPABILITY, STRUCTURE, PRIVATE, and CORE; it rejects PRIVATE / CORE outside INTERNAL and requires a trusted sanitization receipt before CAPABILITY / STRUCTURE can reach model or external targets. The Constitution Hierarchy audit also explicitly says egress coverage is path-specific and not proven globally complete. Therefore:
+- do not claim every outbound path is uniformly protected;
+- do not treat a caller's sanitized=true flag as proof of content transformation;
+- do not put PRIVATE / CORE in an external bootstrap;
+- preserve UNKNOWN and fail closed when classification or a trusted receipt is missing;
+- keep the local source and authorization decision authoritative even when an external model proposes an interpretation.
+
+“Cloud may understand, warn, and propose; it may not command Local” is a useful design shorthand only when read with these existing gates. It does not bypass applicable law, platform rules, or responsibilities to affected parties.
+
+## 17. Forward-looking synthesis and abstraction transfer
+
+Future-echo / oracle language may be used for scenario exploration only:
+
+- Inputs are current root intent, verified current state, unresolved tasks, and explicitly labeled assumptions.
+- Outputs are conditional scenarios, possible consequences, and observable trigger conditions.
+- A scenario is not a fact, forecast certainty, instruction, or authorization.
+- Any candidate that affects real work returns through current evidence, admission, validation, Guardian, and user-governance boundaries.
+
+Likewise, an abstract mechanism may transfer between domains only after its source structure, frame, purpose, role, boundary, risk, and counterexamples are restated. Similar wording is not proof of structural equivalence. Do not transplant a numeric weight, routing coefficient, or historical implementation merely because the metaphor fits.
+
+The map is therefore an orientation grammar for cold-starting a model: establish the origin, identify the relevant layer, resolve the address, inspect the route, check the navigation rules, and report unknown territory. The map itself does not move the model, authorize travel, or prove that the destination is reachable.
+
+## 18. Archaeology evidence ledger for this reconnection scope
+
+| Claim family from the external v1.1 summary | Current classification | Evidence / limitation |
+|---|---|---|
+| ACE continuity is independent of a single model or host | USER_ONTOLOGY + current design baseline | Consistent with the current Constitution Hierarchy and cognitive execution protocol; does not assert model consciousness. |
+| R1 Five Worlds / A–E vocabulary exists | FACT · historical source fragment | mine-seed/03_DATA/reference_r1_system_fragments.txt; exact full coordinate algorithm remains unknown. |
+| KRMGCE six dimensions exist as an archaeology interpretation | FACT · archaeology artifact | mine-seed/02_MEMORY/knowledge/five_realms_kernel.md; the same report marks mutual-exclusion logic as unsupported. |
+| One universal DAG brain was recovered | UNKNOWN / NOT_PROVEN | Historical brain: DAG label exists; dead_asset_registry.md says implementation details and code were not found. |
+| Five R1 persona-routing design exists | FACT · archaeology artifact | mine-seed/excavations/a09_persona_matrix_pc_v1.md; not proof of current independent-agent runtime. |
+| Current persona router is a capability route, not independent agents | FACT · current code | core/persona_matrix_router.py; source comment and definitions explicitly constrain the model. |
+| Current task roles are jobs, not personas | FACT · current code | core/task_roles.py; role contract states this directly. |
+| Guardian / Observer / Curator responsibilities are interchangeable | REJECTED | Their duties and current consumers differ; retain distinct responsibility boundaries. |
+| Exact historic five-realm algorithm, numeric weights (including 40/30/30), or unified selection function | UNKNOWN / NOT_PROVEN | No authoritative source and executable consumer established in this audit. Do not import these numbers. |
+| A complete bidirectional guardian_night_ai runtime is live | UNKNOWN / NOT_PROVEN | No end-to-end source/consumer/test receipt established here. |
+| Boundary projection is a universal, fully wired hidden layer | REJECTED AS CURRENT FACT | Data classes and checks exist, but the Constitution Hierarchy documents path-specific egress coverage and open gaps. |
+| Map/DAG analogy improves model orientation | INFERENCE / TESTABLE DESIGN | Useful navigation grammar; must be evaluated through cold-start teach-back and T1/T2 transfer. |
+| Future echo predicts actual future states | REJECTED AS FACT | Only conditional scenario exploration is permitted; no predictive certainty is established. |
+| Second similar task demonstrates reusable structure | ACCEPTANCE CRITERION | Must cite the same canonical structure, changed condition, independent evaluation, and attributable behavior delta. |
+
+This ledger is scoped to the sources actually inspected. It is not a claim that every external repository, private archive, or historical attachment has been exhaustively searched.
