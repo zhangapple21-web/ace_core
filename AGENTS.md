@@ -526,3 +526,16 @@ For cold-start work, use the semantic map and evidence ledger in `docs/ACE_COGNI
 - Apply the existing data-class and egress rules. Do not claim global egress coverage; PRIVATE/CORE remain internal, and CAPABILITY/STRUCTURE require the existing trusted sanitization receipt before external model context.
 - Keep numerical weights, historical runtime claims, future-echo claims, and named components at UNKNOWN / HYPOTHESIS until original sources, consumers, and tests support them.
 - No new memory store, ontology registry, persona agents, DAG runtime, hidden control plane, scheduler, or permission layer is created by this documentation.
+
+
+## Model Context Entry Audit — Do Not Bypass Egress
+
+See docs/ACE_COGNITIVE_RECONNECTION.v1.md §19 for the source-pinned static audit.
+
+- The existing formal route already injects the execution contract, Cognitive Charter, Constitution Hierarchy context, and Mirror Context. Do not duplicate these into a parallel prompt system.
+- The existing formal route does not yet assemble MemoryGateway retrieval, Lexicon concepts, ROOT_STATE, user relationship anchors, or semantic-map references into one governed model-context packet.
+- Reuse the one MemoryGateway → MemoryIndex path. Never add a second index or a parallel memory reader.
+- The generic model egress validator does not verify arbitrary content provenance from a caller-provided PUBLIC label. It blocks PRIVATE/CORE and STRUCTURE/CAPABILITY without the existing receipt path, and scans credential-like content; it is not a semantic sanitizer.
+- instruction_boundary and sanitizer_receipts are scoped to ambient CLI instruction files. Do not reuse them as if they were a general-purpose memory/context sanitizer.
+- Any bootstrap compiler must be read-only, bounded, source/hash/data-class aware, and separate internal assembly from the model-egress projection. Until a general content-bound receipt path is validated, non-PUBLIC material stays local and provider egress fails closed.
+- Do not change production code, task data-class defaults, provider gates, or routing as part of the documentation audit. A missing data_boundary must remain blocked; never “fix” a blocked call by relabelling it PUBLIC.
