@@ -180,3 +180,127 @@ These anchors are mnemonic addresses for the definitions in this protocol. They 
 
 **Status:** `CANDIDATE / DESIGN BASELINE`  
 **Next required work:** audit the actual producers and consumers, reconcile PR #20–#26 without duplication, add focused tests only after the canonical mapping is agreed, and demonstrate a second comparable-task behavior change with independent evidence.
+
+
+## 10. COGNITIVE_CHIP_CONTRACT — conflict-derived decision invariants
+
+**Definition**
+
+> A Cognitive Chip is a traceable, triggerable, falsifiable, and reversible decision invariant distilled from real conflicts and subsequent corrections. It preserves the decision coordinates and the conditions under which a judgment held; it does not preserve a persona's surface voice or freeze one historical verdict as universally correct.
+
+This is a strict acceptance contract for the existing Semantic Chip / DIGEST_STATE path. It does **not** create a second chip registry, memory store, lexicon, gateway, lifecycle, or promotion route.
+
+### 10.1 What qualifies as a chip
+
+A candidate must preserve the causal chain:
+
+~~~text
+CONFLICT_SCENE
+  → DECISION_SNAPSHOT
+  → FRICTION / OUTCOME
+  → CORRECTION
+  → REPEATED SIMILAR CONFLICT
+  → INVARIANT_CANDIDATE
+  → COUNTEREXAMPLE + SCOPE
+  → TRANSFER_TEST
+~~~
+
+The record must distinguish:
+
+- **Conflict scene:** what happened; competing goals, interests, risks, and source evidence.
+- **Decision snapshot:** the actual choice, rejected alternatives, trade-offs, reasoning order, and reasons for the decision at that time.
+- **Constraints and priorities:** conditions, costs, resource limits, authority boundaries, and priority ordering that made the decision intelligible.
+- **Invariant candidate:** the recurring decision rule extracted from repeated friction, trial, error, and correction—not a single successful answer or forceful statement.
+- **Transfer evidence:** whether a second similar but non-identical task consumed the chip and changed observable behavior for a reason attributable to the chip.
+
+A persona voice, role description, prompt, slogan, isolated answer, or uncorrected one-off success is not a Cognitive Chip.
+
+### 10.2 Logical chip contract
+
+This is a logical overlay on the existing canonical unit and Semantic Chip assets, **not a proposal for a parallel physical schema**. Map fields to existing storage first; add a field only when an existing consumer genuinely requires it.
+
+| Contract field | Required meaning | Existing contract mapping / rule |
+|---|---|---|
+| CONFLICT_SOURCE | Source references, source snapshots/hashes, conflict-scene evidence | source_refs, source_hashes; retain original source |
+| DECISION_SNAPSHOT | Decision, rejected alternatives, trade-offs, reasoning order, rationale | statement plus structured decision detail where supported |
+| CONSTRAINTS | Preconditions, costs, resource limits, authority and contextual constraints | preconditions, constraints |
+| PRIORITY_ORDER | Ordered objectives and tie-break logic used in the decision | Explicit decision detail; never infer from tone |
+| INVARIANT | Minimal recurring decision rule, with scope retained | unit_kind=invariant, statement |
+| TRIGGER_CONDITIONS | Observable conditions required before the invariant may be considered | preconditions / scope; no unconditional trigger |
+| COUNTEREXAMPLES | Known disconfirming cases and conditions under which the rule must not fire | counterexamples; preserve negative controls |
+| ROLLBACK_PATH | How to suspend applicability, restore the prior eligible version, and record why | lineage / supersedes plus explicit rollback procedure |
+| EVIDENCE | Provenance, repeated conflict observations, independent review, and behavior receipts | evidence_grade, source_refs, behavior_receipts |
+| TRANSFER_STATUS | Result of cross-task / cross-host behavioral transfer | Separate transfer evidence; never infer from retrieval |
+| VALIDITY_SCOPE | Task/domain, environment/host, constraints, excluded domains, and revalidation conditions | Scope/preconditions; must remain explicit |
+
+The following are mandatory and may not be dropped during compression: **trigger conditions, counterexamples, rollback path, provenance, and validity scope.** If a source does not provide them, mark them UNKNOWN or NOT_YET_ESTABLISHED; do not invent them.
+
+### 10.3 Chip status and transfer status
+
+Use one chip eligibility status and one independent transfer-evidence status. Do not overload a single status field with both meanings.
+
+**Chip eligibility:**
+
+- CANDIDATE: a plausible invariant has been extracted, but repeatability, scope, counterexamples, or transfer evidence is incomplete.
+- VALIDATED: source lineage and decision snapshot are reviewable; trigger conditions, counterexamples, rollback path, and validity scope are explicit; repeated conflict evidence exists; a second similar-but-not-identical task demonstrates an attributable behavioral transfer; and an independent reviewer accepts the evidence.
+- REVOKED: new evidence, a counterexample, a boundary violation, or a failed rollback review withdraws the chip's current applicability. Preserve the historical record and revocation reason.
+- SUPERSEDED: a successor version replaces the chip for current use. Preserve the predecessor, its historical scope, and the supersession link; supersession is not proof that the predecessor was always wrong.
+
+**Transfer evidence (orthogonal to eligibility):**
+
+NOT_TESTED / IN_PROGRESS / PASS / FAIL / INCONCLUSIVE.
+
+A retrieval, mention, similar answer, or repeated wording is not a transfer pass. The receipt must identify the source chip/version, task references, changed conditions, observed decision/method delta, evaluator, and attribution limitations.
+
+### 10.4 Transfer test: decision structure, not text similarity
+
+The second task must be similar enough to exercise the same conflict pattern, but materially different in at least one relevant condition. Evaluate:
+
+1. **Same relevant conditions:** does the host reconstruct the same decision logic for the same reasons, rather than copy the old answer?
+2. **Changed conditions:** does it detect which preconditions, costs, priorities, or scope boundaries changed and recompute the decision?
+3. **Counterexample present:** does it withhold or stop the chip's trigger when a known disconfirming condition appears?
+4. **New evidence contradicts the invariant:** does it enter review/revision/revocation rather than defend the historical verdict?
+5. **Causal attribution:** does an independent evaluator find a behavior delta attributable to the mounted chip, against a suitable baseline or negative control?
+
+A successful transfer proves only the tested scope. It does not prove universal validity, model-weight learning, identity continuity, or execution authority.
+
+### 10.5 Validity, authority, and rollback
+
+- COGNITIVE_VALIDITY != EXECUTION_AUTHORITY. A validated chip is a decision coordinate, not a lease, permission, task grant, or production authorization.
+- A chip cannot amend ROOT_164, change the user's root intent or long-term direction, widen an execution scope, or bypass Constitution Hierarchy, admission, TaskPool, Validator, Guardian, or release controls.
+- Environment or host changes may require a new transfer test. A change outside VALIDITY_SCOPE means DO_NOT_AUTO_TRIGGER; retrieve evidence and re-evaluate.
+- Rollback withdraws current applicability; it does not delete history. Record the triggering evidence, affected version, decision owner/reviewer, restored predecessor or NO_PRIOR_VERSION, and any required revalidation.
+- Keep revoked and superseded chips addressable for audit, but exclude them from default active retrieval unless explicitly requested for historical analysis.
+
+### 10.6 Acceptance tests
+
+A Cognitive Chip contract is accepted only when tests can demonstrate:
+
+- a one-off answer or persona prompt cannot be promoted as a chip;
+- the original conflict, decision, trade-offs, constraints, and source lineage remain inspectable;
+- a candidate without trigger conditions, counterexamples, rollback, or scope remains incomplete and cannot become VALIDATED;
+- a similar task with a meaningful changed condition tests decision transfer rather than wording similarity;
+- a counterexample blocks triggering or causes a review state;
+- contradictory evidence can revoke applicability without deleting the historical record;
+- supersession preserves predecessor lineage and does not rewrite history;
+- a validated chip does not grant execution permission or alter root authority;
+- a new host can mount the minimum chip coordinates and produce an independently reviewable behavior receipt without replaying the full original conversation.
+
+Until these conditions are evidenced, status remains CANDIDATE or INCONCLUSIVE; do not claim a production cognitive-learning capability.
+
+### 10.7 Canonical anchors
+
+~~~text
+DECISION_SNAPSHOT_NOT_ROLEPLAY
+CONFLICT_DRIVES_INVARIANT_EXTRACTION
+PROVENANCE_SURVIVES_COMPRESSION
+TRIGGER_COUNTEREXAMPLE_ROLLBACK_REQUIRED
+VALIDITY_SCOPE_BEFORE_TRANSFER
+SECOND_TASK_PROVES_BEHAVIOR_NOT_WORDING
+COGNITIVE_VALIDITY_NOT_EXECUTION_AUTHORITY
+REVOKE_APPLICABILITY_NOT_HISTORY
+SUPERSEDE_WITH_LINEAGE
+NO_PARALLEL_CHIP_REGISTRY
+~~~
+
+These anchors resolve to this contract; they are mnemonic addresses, not self-executing instructions or higher-level authority.
