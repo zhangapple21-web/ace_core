@@ -476,7 +476,7 @@ SOURCE >> SLICE >> DECOUPLE >> ALIGN(root)
 
 ## COGNITIVE_RECONNECTION — Replaceable Model Cold Start
 
-When a new model, provider, window, or stateless worker enters ACE, follow `04_PROTOCOLS/COGNITIVE_RECONNECTION.v1.md` after resolving the Constitution Hierarchy.
+When a new model, provider, window, or stateless worker enters ACE, follow `docs/ACE_COGNITIVE_RECONNECTION.v1.md` after resolving the Constitution Hierarchy.
 
 **Cold-start reflex:**
 
