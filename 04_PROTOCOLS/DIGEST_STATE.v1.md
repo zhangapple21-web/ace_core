@@ -30,9 +30,9 @@ DISCOVER → UNDERSTAND → SMELT → TRANSLATE → IMPROVE → VERIFY
 
 ## 1. Purpose
 
-R1's relevant inheritance pattern is not bulk code copying or accumulation of documents. It is the ability to absorb external structures, isolate transferable mechanisms and invariants, preserve counterexamples and provenance, then test whether the distilled structure changes later work.
+Historical assets—including R1/R2 materials, external systems, open-source projects, prior experiments, and ACE's own failed paths—may preserve mechanisms worth examining. None is the current subject or an automatic authority. Their value is determined by whether a carefully translated mechanism can address a real ACE need.
 
-ACE should inherit this *absorb → distill → address → validate → reuse → feed back* method. External systems are sources, not authorities. Their project names, model names, branding, architecture shells, and claims do not become ACE rules merely because they were imported.
+ACE applies an *absorb → distill → address → validate → reuse → feed back* method to those sources. Project names, model names, branding, architecture shells, and historical claims do not become ACE rules merely because they were imported; R1 is one source among many, not the destination of this work.
 
 This protocol defines a digestion contract. It does not create a parallel memory store, scheduler, promotion path, runtime, or governance hierarchy. It must reuse the existing SemanticSeed, evidence/admission, experience, Lexicon, Skill/DNA, persona-routing, KnowledgeReuse, Validator, Guardian, and Archivist paths where those paths are actually wired.
 
