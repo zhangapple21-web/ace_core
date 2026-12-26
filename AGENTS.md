@@ -67,6 +67,10 @@ governed acceptance path.
 **Environment First Protocol (EFP)** — Scan the environment before starting work.
 Build asset index, identify README, discover associated assets, recover what can be recovered.
 
+**Mandatory Pre-Action Work Protocol (OPS-001/002/004 + Protocol 010)** — Before any ACE work or repository action, follow the pre-action gate in `docs/ACE_START_PROTOCOL_V2.md`. Read this manual, the Constitution Hierarchy, and the applicable domain protocol first; inspect recovery state, canonical assets, code/consumers, history, failures, open PRs, and existing decisions before changing anything. Research external sources when a technical choice or adoption depends on them, and distinguish evidence from inference and trend hypotheses. Apply long-horizon analysis in proportion to risk: ordinary reversible work gets a bounded impact/rollback check; major, architectural, security, identity, permission, data, or migration decisions require 1–3 year and 3–5 year scenario analysis, dependency/lock-in review, compatibility, migration and rollback plans, independent validation, and the existing owner gate. Reuse or adapt before creating; do not add a parallel framework. Record the decision and verification in existing checkpoints/evidence ledgers; no receipt, no completion claim.
+
+**Pre-action anchors:** `NO_PROTOCOL_NO_ACTION` · `CHECK_HOME_DRAWER_FIRST` · `THEN_EXTERNAL_REFERENCE` · `THEN_MINIMAL_CURRENT_LOOP` · `THEN_FUTURE_INTERFACE_AND_ROLLBACK` · `NO_MAP_NO_ACTION` · `NO_LOOKUP_NO_ACTION` · `NO_RECEIPT_NO_DONE`.
+
 **Work Discovery (OPS-007)** — When idle, run one bounded, evidence-driven discovery window without waiting for the user. Discovery may produce valuable Work or `NO_VALUABLE_WORK`; the latter enters Idle / Watch until the next observation window.
 
 **Work Conservation** — Work is discovered, assessed, and accepted, not manufactured merely to satisfy activity quotas. ACE may propose incomplete Candidates; only admitted Work enters the TaskPool. Available models, tools, workers, APIs, or budget never create demand by themselves.
@@ -446,3 +450,109 @@ mine-seed (R2 HQ, everything starts here)
 
 *This file is the long-term memory of ACE. Update when core principles or architecture change.
 For daily status, see CURRENT_STATE.md.*
+
+---
+
+## DIGEST_STATE — External Structure Ingestion
+
+Before importing an external system, method, codebase, corpus, or historical artifact, follow `04_PROTOCOLS/DIGEST_STATE.v1.md`.
+
+**Cold-start reflex:**
+
+```text
+SOURCE >> SLICE >> DECOUPLE >> ALIGN(root)
+      >> CANONICALIZE >> ADDRESS+PROVENANCE
+      >> CANDIDATE >> VERIFY >> REUSE_TEST(SECOND_SIMILAR_TASK)
+      >> PROMOTION_REVIEW
+```
+
+- Extract mechanisms, invariants, constraints, relations, and counterexamples; do not copy project shells or vendor/model identity.
+- Preserve source references, hashes, context needed to interpret claims, evidence grades, and transformation lineage.
+- Align against `00_ROOT/ACE_CONSTITUTION_HIERARCHY.v1.md`. Record `ALIGNED`, `PENDING`, `CONFLICT`, or `REJECTED`; never silently resolve conflict.
+- Reuse existing SemanticSeed, RuinSmelter, ExperienceDeposition, ACE Lexicon, SkillGenerator, PersonaMatrixRouter, KnowledgeReuseGate, and admission paths where their actual schemas and call sites support the work. Search and trace before building.
+- A symbol or document is not proof of runtime integration. Verify producers, consumers, flags, tests, and real execution.
+- Candidate is not fact; validation is not automatic promotion. Keep unverified material sandbox/candidate-only.
+- Learning requires a controlled second similar task showing actual retrieval and a causally relevant behavior change. Calls, mentions, or self-reports are not proof.
+- Preserve failures and counterexamples. Report PASS / FAIL / INCONCLUSIVE / BLOCKED / UNVERIFIED precisely.
+- ACE-IR shorthand is descriptive until a parser, schema, tests, and runtime consumer enforce it. Uppercase or punctuation has no inherent model-level priority.
+- Ontology guardrail: A = reality domain; B = engineering/persona-bearing domain; C = conversational shadow/virtual dialogue domain. Do not redefine these as execution layers.
+- Do not create a parallel database, lexicon, runtime, or promotion path when existing ACE assets can be connected.
+
+## COGNITIVE_RECONNECTION — Replaceable Model Cold Start
+
+When a new model, provider, window, or stateless worker enters ACE, follow `docs/ACE_COGNITIVE_RECONNECTION.v1.md` after resolving the Constitution Hierarchy.
+
+**Cold-start reflex:**
+
+```text
+ROOT_AUTHORITY >> WORLD_COORDINATES >> AUTHORIZED_RELATION_CONTEXT
+  >> CANONICAL_MEMORY >> CURRENT_STATE >> LEXICON+CAPABILITIES
+  >> BOUNDED_CONTEXT >> TEACH_BACK >> SMALL_TASK >> VALIDATOR/GUARDIAN_RECEIPT
+```
+
+- Reconnection means evidence-backed reconstruction of working context, not model-weight training, literal transfer of subjective memory, or proof that the same model instance returned.
+- Keep identity, relationship/intent, world ontology, semantic lexicon, historical memory, current task state, and task capsule distinct.
+- Retrieve production memory only through the existing MemoryGateway → MemoryIndex path. MemoryKernel remains staged; do not create a second index or implicit dual read/write.
+- Load only authorized context. PRIVATE/CORE material must not be sent to external models; apply existing data-class and egress rules.
+- Missing, stale, conflicting, or inaccessible history remains UNKNOWN / PARTIAL; never invent a plausible shared memory.
+- Context assembly is not comprehension; teach-back is not task application; one task improvement is not proven learning. Behavioral inheritance requires a comparable later task, traceable consumption, independent evaluation, and an attributable behavior delta.
+- Use WorkerCapsule for one task handoff only; it is not whole-ecology memory or identity restoration.
+- Reuse existing Constitution Hierarchy, Execution Contract, MemoryGateway, Lexicon, PersonaMatrixRouter, WorkerCapsule, Validator, and Guardian. Do not create parallel memory, lexicon, scheduler, or promotion paths.
+
+### MINIMAL_COGNITIVE_BOOTSTRAP
+
+For cold-start reconnection, follow section 12 of `docs/ACE_COGNITIVE_RECONNECTION.v1.md`. Do not bulk-load the memory archive.
+
+```text
+MINIMAL_ANCHORS
+  >> TASK_JUSTIFIED_PROGRESSIVE_RETRIEVAL
+  >> T1_REAL_SCOPED_TASK
+  >> T2_SIMILAR_BUT_CHANGED_TASK
+  >> INDEPENDENT_VALIDATOR
+  >> CANDIDATE_CHIP_ONLY_AFTER_EVIDENCE
+```
+
+- Keep context assembly and behavior validation as separate outcome dimensions.
+- T1 must capture source use, decision trace, uncertainty, and a task receipt; T2 must change a meaningful condition and test transfer of the underlying method, not recall of T1's wording.
+- Compare baseline, minimum-anchor, and progressive-retrieval conditions where feasible. A better answer alone is not causal evidence.
+- Preserve failures, counterexamples, unknowns, and inconclusive results. No automatic Lexicon/memory promotion.
+- This is a documented candidate until the existing model-call path and privacy-safe T1/T2 experiment are implemented and independently reviewed.
+
+
+## Cognitive Reconnection — Semantic Map and Archaeology Discipline
+
+For cold-start work, use the semantic map and evidence ledger in `docs/ACE_COGNITIVE_RECONNECTION.v1.md` §§13–18.
+
+- Keep R1 Five Worlds / A–E, KRMGCE six dimensions, ACE STATE_CALCULUS six axes, and operational task roles distinct. Do not merge them into one enum, vector, permission hierarchy, or universal router.
+- Treat the map as a navigation grammar, not proof of a complete executable DAG. A historical `brain: DAG` label does not recover its implementation.
+- Separate root identity, relationship context, persona window, and operational role/capability. Familiarity never grants execution permission.
+- Preserve Curator, Observer, Guardian, Validator, and Archivist as distinct responsibilities. Feedback travels both ways: root constraints downward; reality evidence, contradictions, and failures upward for review.
+- Apply the existing data-class and egress rules. Do not claim global egress coverage; PRIVATE/CORE remain internal, and CAPABILITY/STRUCTURE require the existing trusted sanitization receipt before external model context.
+- Keep numerical weights, historical runtime claims, future-echo claims, and named components at UNKNOWN / HYPOTHESIS until original sources, consumers, and tests support them.
+- No new memory store, ontology registry, persona agents, DAG runtime, hidden control plane, scheduler, or permission layer is created by this documentation.
+
+
+## Model Context Entry Audit — Do Not Bypass Egress
+
+See docs/ACE_COGNITIVE_RECONNECTION.v1.md §19 for the source-pinned static audit.
+
+- The existing formal route already injects the execution contract, Cognitive Charter, Constitution Hierarchy context, and Mirror Context. Do not duplicate these into a parallel prompt system.
+- The existing formal route does not yet assemble MemoryGateway retrieval, Lexicon concepts, ROOT_STATE, user relationship anchors, or semantic-map references into one governed model-context packet.
+- Reuse the one MemoryGateway → MemoryIndex path. Never add a second index or a parallel memory reader.
+- The generic model egress validator does not verify arbitrary content provenance from a caller-provided PUBLIC label. It blocks PRIVATE/CORE and STRUCTURE/CAPABILITY without the existing receipt path, and scans credential-like content; it is not a semantic sanitizer.
+- instruction_boundary and sanitizer_receipts are scoped to ambient CLI instruction files. Do not reuse them as if they were a general-purpose memory/context sanitizer.
+- Any bootstrap compiler must be read-only, bounded, source/hash/data-class aware, and separate internal assembly from the model-egress projection. Until a general content-bound receipt path is validated, non-PUBLIC material stays local and provider egress fails closed.
+- Do not change production code, task data-class defaults, provider gates, or routing as part of the documentation audit. A missing data_boundary must remain blocked; never “fix” a blocked call by relabelling it PUBLIC.
+
+
+## COGNITIVE_CHIP_CONTRACT — decision invariants, not roleplay
+
+For the existing Semantic Chip / DIGEST_STATE path, follow `04_PROTOCOLS/DIGEST_STATE.v1.md` §10. Do not create a parallel chip registry, schema store, memory index, or promotion path.
+
+- A chip is a conflict-derived decision invariant, not a voice, persona, slogan, prompt, isolated answer, or frozen historical verdict.
+- Preserve the conflict source, decision snapshot, trade-offs, constraints, priority order, invariant, trigger conditions, counterexamples, rollback path, evidence, transfer status, and validity scope. Missing fields remain UNKNOWN; never invent them.
+- Eligibility and transfer evidence are separate dimensions. CANDIDATE is not VALIDATED; REVOKED withdraws applicability but preserves history; SUPERSEDED preserves predecessor lineage.
+- A second similar-but-not-identical task must test changed conditions, counterexample handling, and attributable decision/method change—not text similarity or retrieval count.
+- `COGNITIVE_VALIDITY != EXECUTION_AUTHORITY`. A chip never grants a Lease, task, write, routing, production, or promotion permission and cannot amend ROOT_164 or the Constitution Hierarchy.
+- Mount only the minimum task-relevant decision coordinates. If trigger, scope, provenance, counterexample, or rollback context is missing, do not auto-trigger.
+- Reuse existing Semantic Chip, DIGEST_STATE, MemoryGateway, Validator, Guardian, and governance paths only where actual consumers are verified. No parallel subsystem.

@@ -120,3 +120,29 @@ ACE Runtime（当前层）
 建立日期：2026-06-27
 更新日期：2026-09-05
 来源：老张164锚点考古 + R2 MVP设计考古 + ACE代码结构对齐
+
+### 012 — 外部结构吞噬与熔炼协议（DIGEST_STATE）
+
+- 来源：R1 吞噬—熔炼—自用模式；外部系统、方法、代码与历史资产的结构化消化需求
+- 核心：接收 → 切片 → 解耦 → 根意志对齐 → canonical unit → 编址与溯源 → 候选验证 → 第二次相似任务行为复用测试
+- 原则：提取机制、不变量、约束与反例，不搬运项目外壳；候选不冒充事实；来源和失败不可丢失
+- 现状：规范候选，文档基线见 `04_PROTOCOLS/DIGEST_STATE.v1.md`；尚不声明完整 Runtime 接线或自动晋升
+- 依赖：现有 SemanticSeed、RuinSmelter、ExperienceDeposition、ACE Lexicon、SkillGenerator、PersonaMatrixRouter、KnowledgeReuseGate 与既有 Admission/Governance 流程；逐项以真实调用链验证
+- 版本：1.0（protocol candidate）
+- **认知芯片验收契约：** 见 `04_PROTOCOLS/DIGEST_STATE.v1.md` §10。冲突驱动的决策快照、不变量提取、触发/反例/回滚/有效范围、跨任务行为迁移、撤销与替代语义均属于协议 012 的严格验收要求；不新增协议编号、芯片注册表或记忆通道。
+
+### 013 — 认知重连接协议（Cognitive Reconnection）
+
+- 来源：跨模型、跨窗口与无状态执行节点的连续性恢复需求
+- 核心：最小锚点启动 → 按任务渐进检索 → T1 真实任务应用 → T2 相似但条件变化的迁移验证 → 独立 Validator/Guardian 收据；不一次性倾倒记忆
+- 原则：让可替换模型通过最小锚点和渐进检索重建对 ACE 的证据化理解；以 T1/T2 行为迁移验证结构是否被运用；不宣称模型权重被训练、不把任务胶囊当作整体记忆、不把熟悉感当作授权
+- 现状：规范候选，正文见 `docs/ACE_COGNITIVE_RECONNECTION.v1.md`；现有组件已存在，完整跨模型链路尚未端到端验证
+- 依赖：Constitution Hierarchy、Execution Contract、MemoryGateway → MemoryIndex、Lexicon、PersonaMatrixRouter、WorkerCapsule、Validator/Guardian；禁止平行记忆库或第二入口
+- 版本：1.0（protocol candidate）
+
+
+- **认知重连接补充边界：** 见正文 §13–18。R1 Five Worlds / A–E、KRMGCE 六维、STATE_CALCULUS 六轴和任务岗位角色彼此不可混同；历史 DAG 只有标签证据，内部机制未恢复。人格窗口不等于根身份或授权；Curator / Observer / Guardian / Validator / Archivist 保持职责分离。Local / external model context 的边界投影遵守既有数据分级，当前出站覆盖仍是路径级、非全局完成。
+
+
+- **模型上下文入口审计：** 见 docs/ACE_COGNITIVE_RECONNECTION.v1.md §19。当前正式路径已有 execution contract、Cognitive Charter、Constitution Hierarchy 与 Mirror Context 注入；尚未把 MemoryGateway、Lexicon、ROOT_STATE、关系锚点和地图索引组装进模型上下文。模型出站的通用 STRUCTURE/CAPABILITY sanitizer receipt 能力尚未形成；instruction_boundary 仅覆盖 CLI 指令文件，不是通用记忆/上下文脱敏器。最小编译器必须只读、bounded，并先解决内容哈希绑定的通用出站凭据。
+- **情境激活与预测反馈：** 见 docs/ACE_COGNITIVE_RECONNECTION.v1.md §§20–21。§20 规定认知芯片挂载坐标；§21 规定潜在记忆按意图/情境临时激活、形成有限工作集，以及未来期待作为候选预测、结果对照、失败反例回流和条件变化后的行为迁移。均沿用现有记忆、收据与治理路径，不新增协议编号、预测账本或记忆通道；当前仍为设计候选，不能据此宣称 Runtime 已实现。
