@@ -108,11 +108,24 @@ ACE Runtime（当前层）
 
 ---
 
+> 编号说明：并行 Draft PR #32 已提出 012 — DIGEST_STATE 与 013 — Cognitive Reconnection。本条顺延为 014，避免与 PR #32 的 013 冲突；合并前仍须在最终集成时核对唯一编号与索引顺序。
+
+### 014 — Local–Cloud 共享边界协议（Local–Cloud Shared Boundary）
+
+- 来源：Local 现实接触层、Cloud 认知与守护层、Hidden Layer 最小信任边界设计
+- 核心：认知可以跨越边界，主权不能因认知或委托而转移；Local 最小披露；每个外部副作用可追溯到授权主体
+- 原则：理解不等于授权；能力不等于主权；委托不等于主权转移；Hidden Layer 是可审查的共享协议，不是秘密控制层
+- 现状：规范候选，正文见 `04_PROTOCOLS/LOCAL_CLOUD_SHARED_BOUNDARY.v1.md`；尚未证明实际执行路径已强制执行
+- 依赖：宪章层级、Egress Boundary、Capability Lease、WorkSlice、Outcome Receipt 与既有副作用执行门；逐项以真实调用链验证
+- 版本：1.0（protocol candidate）
+
+
 ## 协议状态
 
 - 存活协议：11个
 - 死亡协议：0个
 - 新建协议：6个（存活协议、最小认知内核、词库演化、外部 Runtime 适配边界、执行纪律、关键节点交付）
+
 
 ---
 
