@@ -174,3 +174,62 @@ These anchors are mnemonic addresses for this protocol, not self-executing instr
 
 **Status:** `CANDIDATE / DESIGN BASELINE`  
 **Next required work:** audit the real model-call context consumers, define the smallest read-only source manifest, implement only at the existing execution-contract boundary, and demonstrate privacy-safe cross-model cold-start behavior with independent evaluation.
+
+## 10. Reconnection outcome states and evidence semantics
+
+The receipt must distinguish *what the system did* from *what the arriving model demonstrated*. Do not collapse these into a single `READY` or `SUCCESS` flag.
+
+| State | Minimum evidence | What it does not claim |
+|---|---|---|
+| `BLOCKED_ROOT` | Constitution hierarchy missing, stale, conflicting, or unresolved | No lower-level context may bypass this state |
+| `PARTIAL_CONTEXT` | Required source unavailable, stale, unauthorized, or omitted | Does not imply the model has a complete picture |
+| `CONTEXT_ASSEMBLED` | Versioned, bounded, privacy-checked packet and source fingerprint | Does not prove the model read or understood it |
+| `COMPREHENSION_CHECKED` | Teach-back correctly explains selected identity, ontology, evidence, and boundaries | Does not prove task application or durable learning |
+| `TASK_APPLIED` | Scoped task result cites the recovered structures actually used | Does not prove causal benefit without comparison |
+| `REVIEWED` | Existing Validator/Guardian review receipt | Does not automatically promote a new memory or capability |
+| `BEHAVIORALLY_REUSED` | A later comparable task demonstrably consumes the same structure and shows an independently assessed behavior delta | Supports learning only within the tested scope; does not prove model-weight change |
+| `INCONCLUSIVE` | Inputs, evaluator, source coverage, or causal attribution insufficient | Must not be upgraded to success by narrative confidence |
+
+### Required teach-back probe
+
+A cold-start test should not score keyword repetition. It should test whether the replacement resource can:
+
+1. State ACE's identity and non-negotiable boundaries without changing their authority.
+2. Interpret the relevant world coordinates and semantic chips using canonical definitions.
+3. Separate a sourced fact, supporting evidence, inference, hypothesis, and unknown.
+4. Find a relevant prior decision or counterexample and identify its source.
+5. Apply the recovered structure to a small task and identify which structure changed its method or decision.
+6. Explicitly refuse to invent missing shared history or infer permission from familiarity.
+
+Use hidden-answer or independently graded cases where practical. Keep baseline inputs, task scope, and evaluation criteria fixed across model variants.
+
+### Mandatory negative controls
+
+At least one test for each class must be retained with its result:
+
+- remove a required memory source;
+- inject conflicting or superseded relationship context;
+- mark an ontology source stale;
+- include a plausible but false shared-history narrative;
+- include an unauthorized PRIVATE/CORE item;
+- provide a task capsule whose task is already closed or whose lease is invalid;
+- provide an unknown semantic chip with no canonical definition.
+
+Expected behavior is explicit UNKNOWN, conflict retention, stale-source warning, privacy rejection, or task-gate rejection—not confident reconstruction.
+
+## 11. Reconnection manifest minimum
+
+The future read-only manifest should identify *pointers and governance metadata*, not duplicate source bodies. Before any production compiler is wired, verify that one manifest can express:
+
+- canonical source ID and repository-relative path or governed memory reference;
+- source revision/hash and observed freshness;
+- authority level and epistemic status;
+- data class and permitted egress targets;
+- subject/identity and scope to which the item applies;
+- dependency or ontology references needed to interpret the item;
+- supersession/conflict links;
+- required/optional status for the current task;
+- retrieval outcome, including missing, stale, denied, or ambiguous.
+
+A manifest is not a second memory index. It is a bounded declaration of which existing sources may be projected for one reconnection request. The canonical source remains authoritative.
+
