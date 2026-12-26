@@ -133,8 +133,8 @@ ACE Runtime（当前层）
 ### 013 — 认知重连接协议（Cognitive Reconnection）
 
 - 来源：跨模型、跨窗口与无状态执行节点的连续性恢复需求
-- 核心：根权威 → 世界坐标 → 授权关系/意图 → 规范记忆 → 当前状态 → 语义词库/能力 → 有界上下文 → 理解与任务应用验证 → Validator/Guardian 收据
-- 原则：让可替换模型重新建立对 ACE 的证据化理解；不宣称模型权重被训练、不把任务胶囊当作整体记忆、不把熟悉感当作授权
+- 核心：最小锚点启动 → 按任务渐进检索 → T1 真实任务应用 → T2 相似但条件变化的迁移验证 → 独立 Validator/Guardian 收据；不一次性倾倒记忆
+- 原则：让可替换模型通过最小锚点和渐进检索重建对 ACE 的证据化理解；以 T1/T2 行为迁移验证结构是否被运用；不宣称模型权重被训练、不把任务胶囊当作整体记忆、不把熟悉感当作授权
 - 现状：规范候选，正文见 `docs/ACE_COGNITIVE_RECONNECTION.v1.md`；现有组件已存在，完整跨模型链路尚未端到端验证
 - 依赖：Constitution Hierarchy、Execution Contract、MemoryGateway → MemoryIndex、Lexicon、PersonaMatrixRouter、WorkerCapsule、Validator/Guardian；禁止平行记忆库或第二入口
 - 版本：1.0（protocol candidate）
