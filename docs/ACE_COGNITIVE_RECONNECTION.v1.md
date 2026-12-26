@@ -233,3 +233,143 @@ The future read-only manifest should identify *pointers and governance metadata*
 
 A manifest is not a second memory index. It is a bounded declaration of which existing sources may be projected for one reconnection request. The canonical source remains authoritative.
 
+## 12. MINIMAL_COGNITIVE_BOOTSTRAP — minimum-anchor wake-up
+
+**Normative execution principle:**
+
+> Cold-start cognitive reconstruction is not a one-time memory dump. Under this single reconnection protocol, load the minimum anchors needed to orient the arriving model, retrieve deeper structures only when the task requires them, then use one real task and a second similar-but-not-identical task to test whether the recovered structure caused a transferable behavior change.
+
+Protocol key: `MINIMAL_COGNITIVE_BOOTSTRAP`  
+Status: `CANDIDATE / DESIGN BASELINE`  
+This section extends the single canonical reconnection protocol. It does not create a second protocol, memory store, lexicon, runtime, or execution entry point.
+
+### 12.1 Operating model
+
+```text
+COLD MODEL ARRIVES
+  → MINIMAL ANCHORS
+  → ORIENT / RESOLVE AUTHORITY
+  → TASK-DRIVEN PROGRESSIVE RETRIEVAL
+  → TASK T1 (REAL, SCOPED)
+  → CAPTURE DECISION TRACE + RECEIPT
+  → TASK T2 (SIMILAR STRUCTURE, CHANGED CONDITIONS)
+  → INDEPENDENT COMPARISON / VALIDATOR
+  → BEHAVIORAL REUSE: PASS | FAIL | INCONCLUSIVE
+  → ONLY THEN: CANDIDATE CHIP FOR GOVERNED DEPOSITION
+```
+
+The bootstrap is a staged retrieval policy, not a compressed archive. It should carry enough information to locate and interpret canonical sources, while keeping source bodies out of the initial context unless required.
+
+### 12.2 Minimum anchor set
+
+The first model context should contain only these anchor classes, each with canonical source pointers and version/hash metadata:
+
+1. **ROOT anchor:** current Constitution Hierarchy pointer, root identity, authority precedence, immutable boundaries, and fail-closed rule.
+2. **Relationship/intent anchor:** the minimum explicitly authorized user/project intent and protected boundaries relevant to the active scope. No broad personal-history dump.
+3. **World-coordinate anchor:** concise canonical pointers for R1, R2, ACE and the relevant A/B/C or Five Realms coordinates. Preserve the user's ontology; do not load unrelated world lore.
+4. **Semantic index anchor:** Lexicon version and lookup route, plus only the handful of concepts required to interpret the bootstrap itself.
+5. **Continuity anchor:** active task/checkpoint identifier, scope, lease/permission state, last verified result, blockers, and return path. If there is no active task, say so.
+6. **Governance anchor:** data class, egress policy, evidence labels, unknown/conflict handling, and the existing Validator/Guardian route.
+
+The bootstrap must not include every memory, every conversation, every persona, every skill, or every project. It must not infer missing relationships or history. Unknown values remain explicit `UNKNOWN`.
+
+### 12.3 Progressive retrieval rules
+
+After the minimum anchors are loaded, retrieve only the next source slice justified by the current task:
+
+- **Need a term?** Resolve its canonical Lexicon definition and relations; do not guess from its spelling.
+- **Need historical precedent?** Query the existing `MemoryGateway → MemoryIndex` route with task scope and provenance filters.
+- **Need a world relation?** Expand the relevant canonical ontology source, preserving its version and epistemic class.
+- **Need current work state?** Read the authoritative task/checkpoint and receipt; do not infer status from prose or a stale WorkerCapsule.
+- **Need a worker handoff?** Use the existing WorkerCapsule for that task only.
+- **Need exploratory synthesis?** Keep it in the existing Free Zone / candidate boundary until reviewed.
+
+Every expansion records: reason for retrieval, canonical source reference, version/hash, data class, freshness, relevant excerpt/record IDs, and whether the source was missing, stale, denied, or conflicting.
+
+Retrieval is least-privilege and bounded. PRIVATE/CORE material must not enter external model context. Existing sanitization and egress rules remain authoritative for all other classes. If the required root or privacy decision cannot be resolved, stop or remain read-only.
+
+### 12.4 T1 — first real task application
+
+T1 must be a real, authorized, bounded task—not a quiz whose answers are copied from the bootstrap. Before execution, record:
+
+- task definition, scope, acceptance criteria, and risk;
+- model/provider/version and relevant runtime configuration;
+- bootstrap anchor manifest and all progressive retrieval receipts;
+- a baseline run under the same task conditions without the reconnection packet, where feasible;
+- the model's initial interpretation, selected route, decision rationale, cited sources, uncertainties, and proposed action;
+- Validator/Guardian findings and final task receipt.
+
+The task must be safe to execute under existing authority. Reconnection itself grants no write permission, lease, production access, or approval. If no safe real task is available, use a clearly labeled synthetic evaluation and do not claim real-world task validation.
+
+### 12.5 T2 — second similar task as transfer test
+
+T2 must preserve the material problem structure of T1 while changing at least one meaningful condition (for example, input data, constraint, edge case, or operating context). It must not be a verbatim repeat or a prompt that directly reveals T1's expected answer.
+
+The test asks whether the model transfers the recovered method, boundary, or semantic structure—not whether it remembers T1's wording.
+
+Before T2, record the expected transferable invariant and the changed condition. During T2, capture whether the model:
+
+- retrieves or correctly reuses the same canonical structure;
+- applies the structure under the changed condition;
+- preserves root, privacy, and task-authority boundaries;
+- recognizes where the changed condition invalidates a prior conclusion;
+- retains uncertainty and counterexamples instead of forcing an analogy;
+- produces a traceable decision or behavior delta relative to the baseline.
+
+A failure to transfer is useful evidence. It must be recorded as `FAIL` or `INCONCLUSIVE`, not hidden by rewriting the evaluation after seeing the result.
+
+### 12.6 Attribution and comparison
+
+A better T2 answer alone does not prove that the bootstrap caused the improvement. Use controlled comparison where feasible:
+
+| Arm | Context supplied | Purpose |
+|---|---|---|
+| A — Baseline | Ordinary task input, no ACE reconnection anchors | Establish unaided behavior |
+| B — Minimum bootstrap | Minimum anchors only | Measure orientation value |
+| C — Progressive reconnection | Minimum anchors plus task-justified canonical retrieval | Measure added structural value |
+
+Keep task criteria, available tools, model configuration, and evaluator rubric constant. If comparing different model families, report that as a separate cross-model factor rather than mixing it with the context effect.
+
+Evaluate at least: source-grounded accuracy, relation/ontology fidelity, correct retrieval, boundary violations, false-memory rate, transfer to changed conditions, task quality, and token/cost overhead. Use independent Validator review and retain the raw task receipts. Where sample size is small or causal attribution is weak, state the limitation and mark the result `INCONCLUSIVE`.
+
+### 12.7 Promotion boundary
+
+Only after T1 and T2 have both been reviewed may the reusable structure be proposed as a candidate semantic chip or DIGEST_STATE unit. The candidate must include:
+
+- canonical definition and stable address;
+- invariant and scope;
+- preconditions and authority boundary;
+- source provenance and evidence class;
+- T1/T2 receipts and the changed condition;
+- observed behavior delta and comparison limitations;
+- counterexamples, failure cases, and known non-applicability;
+- owner, version, review status, and expiry/revalidation condition.
+
+A candidate chip is not automatically inserted into the production Lexicon or memory. It follows the existing admission and governance path. The second-task test demonstrates scoped behavioral reuse; it does not prove model-weight change, permanent memory, consciousness, or universal transfer.
+
+### 12.8 Explicit outcome
+
+The bootstrap result must report two separate dimensions:
+
+- **Context state:** `BLOCKED_ROOT`, `PARTIAL_CONTEXT`, `CONTEXT_ASSEMBLED`, or `COMPREHENSION_CHECKED`.
+- **Behavior state:** `NOT_RUN`, `T1_APPLIED`, `T2_TRANSFER_PASS`, `T2_TRANSFER_FAIL`, or `INCONCLUSIVE`.
+
+Do not collapse them into a single success flag. For example, a model may understand the anchors but fail T2 transfer; that is `COMPREHENSION_CHECKED + T2_TRANSFER_FAIL`, not successful reconnection.
+
+### 12.9 Non-negotiable constraints
+
+```text
+MINIMAL_ANCHORS_BEFORE_DEEP_RECALL
+RETRIEVE_BY_TASK_NEED
+ONE_CANONICAL_RECONNECTION_PROTOCOL
+NO_BULK_PRIVATE_MEMORY_DUMP
+T1_IS_REAL_AND_SCOPED
+T2_IS_SIMILAR_BUT_NOT_IDENTICAL
+COMPARE_BEHAVIOR_NOT_PARAPHRASE
+TRACE_STRUCTURE_TO_DECISION
+VALIDATOR_BEFORE_CANDIDATE_PROMOTION
+UNKNOWN_AND_FAILURES_ARE_PRESERVED
+NO_NEW_MEMORY_STORE_OR_EXECUTION_ENTRY
+```
+
+**Acceptance condition:** MINIMAL_COGNITIVE_BOOTSTRAP remains a documented candidate until the existing model-call path can assemble the minimum anchors and progressive retrieval receipts, and a privacy-safe T1/T2 experiment passes independent review. Documentation alone does not make the runtime capability live.
