@@ -138,3 +138,6 @@ ACE Runtime（当前层）
 - 现状：规范候选，正文见 `docs/ACE_COGNITIVE_RECONNECTION.v1.md`；现有组件已存在，完整跨模型链路尚未端到端验证
 - 依赖：Constitution Hierarchy、Execution Contract、MemoryGateway → MemoryIndex、Lexicon、PersonaMatrixRouter、WorkerCapsule、Validator/Guardian；禁止平行记忆库或第二入口
 - 版本：1.0（protocol candidate）
+
+
+- **认知重连接补充边界：** 见正文 §13–18。R1 Five Worlds / A–E、KRMGCE 六维、STATE_CALCULUS 六轴和任务岗位角色彼此不可混同；历史 DAG 只有标签证据，内部机制未恢复。人格窗口不等于根身份或授权；Curator / Observer / Guardian / Validator / Archivist 保持职责分离。Local / external model context 的边界投影遵守既有数据分级，当前出站覆盖仍是路径级、非全局完成。
