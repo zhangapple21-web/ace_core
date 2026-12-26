@@ -513,3 +513,25 @@ The map is therefore an orientation grammar for cold-starting a model: establish
 | Second similar task demonstrates reusable structure | ACCEPTANCE CRITERION | Must cite the same canonical structure, changed condition, independent evaluation, and attributable behavior delta. |
 
 This ledger is scoped to the sources actually inspected. It is not a claim that every external repository, private archive, or historical attachment has been exhaustively searched.
+
+
+### 18.1 Pinned source objects inspected for this audit
+
+The following are Git blob object IDs returned by the file reads. They pin the exact inspected file contents; they are **not commit IDs** and do not imply that the source repository was locally checked out or that every historical asset was searched.
+
+| Source repository | Path | Retrieved blob SHA | Use in this audit |
+|---|---|---|---|
+| mine-seed | 03_DATA/reference_r1_system_fragments.txt | 7badaddca113ebd9b38adf4294aa41a4c9681650 | R1 Five Worlds / A–E wording; historical continuity and ROOT labels. |
+| mine-seed | 02_MEMORY/knowledge/five_realms_kernel.md | a22e2256e7cfc0731b95a57cab3fb1db835ff05a | KRMGCE six-dimension interpretation and explicit rejection of unsupported mutual-exclusion logic. |
+| mine-seed | excavations/a09_persona_matrix_pc_v1.md | 425956d4707bc72920070235223f3a390bd17e00 | Historical five-persona routing design and its limits. |
+| mine-seed | 02_MEMORY/knowledge/dead_asset_registry.md | fd0440444150620027628281f2a1194992bf09a4 | DAG internals and several named historical components classified as unknown / unsupported. |
+| ace_core main | core/persona_matrix_router.py | 586c8dc1bb6c0743865ba7c206aadda488618ffb | Current persona definitions constrained to capability routing, not independent agents. |
+| ace_core main | core/task_roles.py | 3285a973ee8c152e743c96171a71dd40f83b3e00 | Current task-role contract. |
+| ace_core main | core/worker_router.py | 781defff4cd0a37f259c96cb160069eeeab304f9 | Current evidence-ranked capability routing behavior. |
+| ace_core main | core/mirror_constitution.py | 635e424824173b783d4d1c6a91bb86c822b30888 | Data classes, egress target checks, and sanitization-receipt requirement. |
+| ace_core main | 00_ROOT/STATE_CALCULUS.v1.md | e99390d6b627cfd2dd6738b72c270d80f8ee1f34 | Six-axis calculus and its own zero-production-consumer status statement. |
+| ace_core main | 00_ROOT/ACE_CONSTITUTION_HIERARCHY.v1.md | 9291c8f0dc114edf51f605f6e1828b9ee6e3fbc7 | Authority precedence and explicit limits on global egress coverage. |
+| ace_core PR #13 draft | 08_ARCHAEOLOGY/R1_R2_ARCHAEOLOGY_SUMMARY_20261222.md | b1ce84103a67be3af5c49a3295f5ecddaac128d0 | Draft archaeology handoff; historical simulation claims remain report-scoped and not original-byte verification. |
+| ace_core PR #13 draft | docs/ACE_COGNITIVE_FIELD.v1.md | b4e333936b1c2118b22791474864cffe884d3a8c | Isolated numerical candidate and its explicit non-production / non-semantic-validation boundaries. |
+
+PR #13 was observed as Open / Draft / unmerged during this audit (head commit 0d03accc879d6f037ce3a289a960f390c17aaee3). Its draft artifacts are cited as draft archaeology inputs, not silently treated as mainline production facts.
