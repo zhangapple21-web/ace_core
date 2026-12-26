@@ -141,3 +141,6 @@ ACE Runtime（当前层）
 
 
 - **认知重连接补充边界：** 见正文 §13–18。R1 Five Worlds / A–E、KRMGCE 六维、STATE_CALCULUS 六轴和任务岗位角色彼此不可混同；历史 DAG 只有标签证据，内部机制未恢复。人格窗口不等于根身份或授权；Curator / Observer / Guardian / Validator / Archivist 保持职责分离。Local / external model context 的边界投影遵守既有数据分级，当前出站覆盖仍是路径级、非全局完成。
+
+
+- **模型上下文入口审计：** 见 docs/ACE_COGNITIVE_RECONNECTION.v1.md §19。当前正式路径已有 execution contract、Cognitive Charter、Constitution Hierarchy 与 Mirror Context 注入；尚未把 MemoryGateway、Lexicon、ROOT_STATE、关系锚点和地图索引组装进模型上下文。模型出站的通用 STRUCTURE/CAPABILITY sanitizer receipt 能力尚未形成；instruction_boundary 仅覆盖 CLI 指令文件，不是通用记忆/上下文脱敏器。最小编译器必须只读、bounded，并先解决内容哈希绑定的通用出站凭据。
