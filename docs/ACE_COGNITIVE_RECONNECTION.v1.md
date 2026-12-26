@@ -581,7 +581,7 @@ This is meaningful, real governance/context injection. However, it is not yet th
 
 ### 19.4 Egress is the blocking dependency for a real bootstrap
 
-validate_data_boundary currently permits external model context for PUBLIC content, rejects PRIVATE / CORE, and rejects CAPABILITY / STRUCTURE with trusted_sanitization_receipt_required. Its generic API accepts a data-class record and payload; it does not accept or validate a general-purpose content-bound sanitizer receipt.
+validate_data_boundary currently permits external model context for PUBLIC content, rejects PRIVATE / CORE, and rejects CAPABILITY / STRUCTURE with trusted_sanitization_receipt_required. Its generic API accepts a data-class record and payload; it does not accept or validate a general-purpose content-bound sanitizer receipt. It also cannot infer the provenance/classification of arbitrary prose inside a mixed prompt: a caller-provided PUBLIC label is checked for known credential patterns, not proven by content lineage. Therefore the compiler must not treat a PUBLIC label alone as proof that every assembled source slice is egressable.
 
 There is a separate instruction_boundary / sanitizer-receipt path for files that an OpenCode CLI run may discover as ambient instruction files. It enumerates instruction files, resolves their registry class, verifies artifact/source hashes and reduction, and fails closed. This is a file-instruction staging boundary, not a general-purpose sanitizer for arbitrary memory records or model-context packets. The checked registry classifies ace_core/AGENTS.md as PRIVATE; the existing receipts describe two specific reduced AGENTS artifacts, not the current PR branch's changed AGENTS.md blob.
 
