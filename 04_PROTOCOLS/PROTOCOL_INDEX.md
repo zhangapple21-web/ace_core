@@ -129,3 +129,12 @@ ACE Runtime（当前层）
 - 现状：规范候选，文档基线见 `04_PROTOCOLS/DIGEST_STATE.v1.md`；尚不声明完整 Runtime 接线或自动晋升
 - 依赖：现有 SemanticSeed、RuinSmelter、ExperienceDeposition、ACE Lexicon、SkillGenerator、PersonaMatrixRouter、KnowledgeReuseGate 与既有 Admission/Governance 流程；逐项以真实调用链验证
 - 版本：1.0（protocol candidate）
+
+### 013 — 认知重连接协议（Cognitive Reconnection）
+
+- 来源：跨模型、跨窗口与无状态执行节点的连续性恢复需求
+- 核心：根权威 → 世界坐标 → 授权关系/意图 → 规范记忆 → 当前状态 → 语义词库/能力 → 有界上下文 → 理解与任务应用验证 → Validator/Guardian 收据
+- 原则：让可替换模型重新建立对 ACE 的证据化理解；不宣称模型权重被训练、不把任务胶囊当作整体记忆、不把熟悉感当作授权
+- 现状：规范候选，正文见 `04_PROTOCOLS/COGNITIVE_RECONNECTION.v1.md`；现有组件已存在，完整跨模型链路尚未端到端验证
+- 依赖：Constitution Hierarchy、Execution Contract、MemoryGateway → MemoryIndex、Lexicon、PersonaMatrixRouter、WorkerCapsule、Validator/Guardian；禁止平行记忆库或第二入口
+- 版本：1.0（protocol candidate）
