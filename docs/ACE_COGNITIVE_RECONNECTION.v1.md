@@ -846,7 +846,7 @@ FAILURE_FEEDBACK ≠ AUTOMATIC_PROMOTION
 | Model route selection | `MinerPool.chat()` consumes `task_context` for route and complexity decisions. | It removes `task_context` before constructing provider messages; provider messages are the execution system prompt plus the caller-supplied messages. Routing metadata is not itself prompt context. |
 | Thinking boundary | `Cognitive Think Gate` bounds cognitive-hub thinking rounds and blocks non-convergent loops. | Think permission is not memory retrieval, context assembly, or execution permission. |
 | Memory access | The sole production facade remains `MemoryGateway → MemoryIndex`, exposing the established search/concept/recent/statistics/graph methods. | No second memory reader or index is justified. The existence of `get_concept_graph()` does not mean the current Researcher call path traverses it. |
-| Experience retrieval | Researcher and Guardian can query `ExperienceDeposition.find_related()`; reuse is recorded against the existing experience record. | The inspected retrieval is keyword-based and bounded, not a general relation-aware context compiler. |
+| Experience retrieval | Guardian is wired to `ExperienceDeposition` and can query historical lessons. Researcher has an optional `experience_deposition` code path, but the inspected daemon constructor does not inject it. | Do not count the Researcher optional branch as a live production consumer. Guardian retrieval is keyword-based and bounded, not a general relation-aware context compiler. |
 | Checkpoints and receipts | Existing task execution-discipline checkpoints and model-execution traces record lifecycle phase, actor, time, evidence counts, route details, provider/model result, and response hash. | They do not currently identify the assembled context by a context fingerprint or record all included/omitted retrieval candidates and omission reasons. |
 | Governed experience | `ExperienceDeposition` retains source task, evidence, constraints, related concepts, data class, verification and downgrade reason. Unverified long-term axiom/constraint requests are downgraded. | This is a governed deposition path, not proof of a forecast-error ledger or a T1/T2 cognitive-transfer evaluator. |
 
@@ -856,7 +856,7 @@ The inspected Researcher flow first prepares admitted task evidence and calls th
 
 - Memory: up to five extracted title/hypothesis keywords; each search requests up to ten hits and takes at most two per keyword, excluding daily/cycle summaries.
 - Lexicon: up to five extracted keywords are passed to exact `get_concept()` lookups.
-- Experience: up to three keywords are passed to `find_related()`; at most two returned experiences per keyword are appended.
+- Experience: Researcher source contains an optional path (up to three keywords, at most two returned experiences per keyword), but the inspected `ace_daemon.py` constructor does **not** pass `experience_deposition` to Researcher. Treat this as dormant optional code, not live Researcher retrieval. Guardian is separately wired to the deposition store.
 - The resulting evidence is deduplicated, bounded by `max_evidence`, and attached to the task for its later lifecycle.
 
 Therefore these later memory/Lexicon/experience additions are **not injected into that initial Researcher model request** in the inspected path. They enrich the task's evidence record and may be available to subsequent lifecycle roles. This distinction prevents a retrieval count from being mistaken for a context actually seen by the model.
@@ -913,6 +913,7 @@ The following blob SHAs pin the inspected source contents on this PR branch; the
 | `core/contextual_state_packet.py` | `6751747169b76531c6eebc1ea8db4cf26186862d` |
 | `core/free_zone_autonomy.py` | `4b2191ea9269c63616a6f57e037469a42b2d9834` |
 | `core/mirror_constitution.py` | `635e424824173b783d4d1c6a91bb86c822b30888` |
+| `ace_daemon.py` | `575384ae7713802dabb0d47e5408c99e131c0549` |
 
 **Verification limits:** static source inspection only; no local checkout, daemon mount, provider call, production data access, automated test, or runtime behavior change was performed for this audit.
 
