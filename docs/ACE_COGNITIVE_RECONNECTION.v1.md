@@ -655,3 +655,96 @@ For any Cognitive Chip mounted during reconnection, use the contract in `04_PROT
 - Cross-host mounting is a context reconstruction experiment, not proof of model-weight learning or literal subjective-memory transfer.
 
 **Mounting outcome:** distinguish `CHIP_CONTEXT_LOADED`, `DECISION_STRUCTURE_APPLIED`, `TRANSFER_REVIEWED`, and `INCONCLUSIVE`. Loading a chip is not proof that it was understood; application is not proof of causal transfer; transfer review does not grant execution permission.
+
+
+## 21. Activation-conditioned cognition — latent sources, temporary working set
+
+**Design status:** `CANDIDATE / DESIGN REFINEMENT`. This section extends the existing progressive-retrieval and reconnection contract. It creates no new memory store, semantic graph, router, scheduler, activation daemon, or persistent cognitive-state database.
+
+### 21.1 Core model
+
+ACE should not keep every memory, experience, judgment, relationship, and concept fully expanded in every model/window context. Canonical sources remain available in their existing governed locations; most are dormant with respect to the current task until a relevant cue justifies retrieval.
+
+A useful analogy is a distributed field of potential associations that becomes a bounded, task-specific working structure when activated. “Probability cloud” and “collapse” are metaphors for retrieval and temporary context assembly only. They are not claims about quantum mechanics, literal neurons, model consciousness, or an independently existing subjective state.
+
+```text
+LATENT / DISTRIBUTED SOURCES
+  identity · relationships · memories · experiences · concepts
+  decisions · constraints · counterexamples · world coordinates
+                 │
+                 │ current intent + situation + relation cues
+                 │ affective signals + authority / boundary
+                 ▼
+       TASK-CONDITIONED RETRIEVAL
+                 ▼
+     RELATION-AWARE CANDIDATE ASSEMBLY
+                 ▼
+  AUTHORITY / PROVENANCE / FRESHNESS / DATA-CLASS FILTER
+                 ▼
+      TEMPORARY COGNITIVE WORKING SET
+                 ▼
+        LOCAL JUDGMENT / EXPRESSION
+                 ▼
+       EXISTING RECEIPT + VALIDATION PATH
+                 ▼
+   RELEASE TRANSIENT CONTEXT; GOVERNED FACTS MAY SEDIMENT
+```
+
+### 21.2 Activation inputs
+
+The activation request is conditioned on the combined situation, not a keyword alone:
+
+- **CURRENT_INTENT:** what the user or task is trying to achieve now.
+- **SITUATION:** domain, entities, constraints, time, state, and relevant changes.
+- **RELATIONSHIP_CONTEXT:** only source-backed relationship and collaboration facts relevant to this intent.
+- **AFFECTIVE_CUES:** explicitly expressed urgency, frustration, uncertainty, enthusiasm, or other interaction signals when relevant. These are contextual observations, not claims that the model has subjective emotions. They may influence prioritization or communication strategy but never override root authority, evidence, or permission.
+- **BOUNDARY:** Constitution Hierarchy, data class, privacy/egress policy, task scope, lease, and known prohibitions.
+- **CURRENT_STATE:** active task, checkpoint, prior result, unresolved conflict, and freshness.
+
+A cue can activate a source only as a retrieval candidate. A trigger is not proof that the source is true, current, authorized, or applicable.
+
+### 21.3 Bounded activation sequence
+
+1. **Orient with SIMPLE JOS.** Mount the minimum entry anchors: identity reference, world coordinate, current role, boundary, task, and receipt destination. JOS is a compact pointer set, not a full biography or memory dump.
+2. **Interpret the current trigger.** Extract intent, situation, relationship relevance, affective cues, and constraints. Preserve ambiguity rather than forcing a single interpretation.
+3. **Retrieve candidates through existing sources.** Reuse the canonical Lexicon and the sole production `MemoryGateway → MemoryIndex` path, plus authoritative task/checkpoint and ontology references. Do not introduce a parallel semantic graph or memory reader.
+4. **Expand by relation, not just lexical match.** Where supported by existing sources, include relevant aliases, linked concepts, prior decision snapshots, preconditions, consequences, counterexamples, and conflicting evidence. Similarity alone is insufficient; preserve why a relation is relevant.
+5. **Filter before assembly.** Check source authority, provenance, hash/version, freshness, scope, epistemic status, conflict/supersession, data class, egress permission, and task justification. Root constraints apply before lower-level associations.
+6. **Assemble a temporary working set.** Include only the smallest sufficient set of source-backed material needed for the current judgment. Keep references and evidence labels attached; distinguish facts from inference, hypothesis, user ontology, and unknown.
+7. **Reason locally and produce the task result.** The window may combine the selected material for its local judgment. The assembled context does not grant execution authority; actions still require the existing authorized path.
+8. **Record through the existing receipt path.** Preserve the trigger rationale, canonical source references, source versions/hashes, included and omitted candidates with reasons, conflict/unknown states, data-class decisions, and the context fingerprint where the existing receipt supports them.
+9. **Release transient assembly.** The working set is not automatically a new durable memory. Persist only task outcomes, corrections, evidence, or reusable structures through existing governed deposition and validation paths.
+
+### 21.4 Activation boundaries
+
+- **LATENT_AVAILABILITY ≠ ACTIVE_CONTEXT.** A source may exist and be retrievable without being loaded into the current window.
+- **RETRIEVAL ≠ UNDERSTANDING.** Finding a relevant record does not prove the model interpreted it correctly.
+- **ACTIVATION ≠ TRUTH.** Relevance does not upgrade evidence grade or resolve conflict.
+- **WORKING_SET ≠ IDENTITY.** A temporary assembly does not become the resident's identity or the ecology's whole memory.
+- **COGNITIVE_ACTIVATION ≠ EXECUTION_AUTHORITY.** No activation event creates a Lease, permission, task admission, write right, or production approval.
+- **AFFECTIVE_CUE ≠ GOVERNANCE_SIGNAL.** Emotion or urgency may affect attention and presentation, never root precedence or authorization.
+- **CONTEXT_RELEASE ≠ MEMORY_DELETION.** Releasing a transient packet does not delete canonical sources or history.
+- **NO_TRIGGER ≠ NO_MEMORY.** Not activating a source does not imply that it is absent or invalid.
+- **NO_PARALLEL_RETRIEVAL_PATH.** Use existing Lexicon, MemoryGateway, task records, and source manifests only where their actual consumers and data contracts support the request.
+
+PRIVATE / CORE material remains internal. CAPABILITY / STRUCTURE material may cross an external model boundary only through the existing approved, content-bound sanitization and egress route. The current general-purpose context-packet sanitizer gap documented in §19.4–§19.5 remains a hard blocker; this design does not relax it.
+
+### 21.5 Selection and resource discipline
+
+The working set should be selected by task relevance, authority, provenance quality, freshness, applicability, counterexample value, data-class permission, and context cost. Do not invent universal numeric weights or fixed top-k values before a controlled evaluation. Prefer a small set that explains the decision over a large set that merely resembles the query.
+
+When sources conflict, include the conflict and its authority levels or stop for review; do not average incompatible claims into a synthetic fact. When required sources are missing, stale, denied, or ambiguous, preserve `UNKNOWN` / `PARTIAL_CONTEXT` and continue only if the remaining task is safe and meaningful.
+
+### 21.6 Evaluation requirements
+
+A future implementation or experiment must reuse the existing reconnection receipt and T1/T2 evaluation framework. It should compare, where feasible:
+
+- **Baseline:** ordinary task context without ACE retrieval.
+- **Minimum JOS:** minimum anchors only.
+- **Activated working set:** minimum JOS plus bounded, task-triggered, relation-aware retrieval.
+
+Include negative controls for irrelevant high-similarity memories, stale sources, contradictory relationships, known counterexamples, missing trigger conditions, and unauthorized PRIVATE / CORE material. Evaluate decision quality, source attribution, relation accuracy, boundary violations, false-memory rate, counterexample handling, changed-condition transfer, context/token cost, and whether irrelevant memories were correctly left dormant.
+
+A retrieval or assembly improvement is not by itself behavioral learning. Any claim that ACE learned must still satisfy the existing second-comparable-task, independent evaluation, and governed deposition requirements.
+
+**Acceptance boundary:** this section documents a design candidate. It does not establish that the runtime currently performs relation-aware activation, affect-aware prioritization, temporary working-set release, or end-to-end model-context assembly. The source audit in §19 remains authoritative until implementation and runtime evidence supersede it.
