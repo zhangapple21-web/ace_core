@@ -67,6 +67,10 @@ governed acceptance path.
 **Environment First Protocol (EFP)** — Scan the environment before starting work.
 Build asset index, identify README, discover associated assets, recover what can be recovered.
 
+**Mandatory Pre-Action Work Protocol (OPS-001/002/004 + Protocol 010)** — Before any ACE work or repository action, follow the pre-action gate in `docs/ACE_START_PROTOCOL_V2.md`. Read this manual, the Constitution Hierarchy, and the applicable domain protocol first; inspect recovery state, canonical assets, code/consumers, history, failures, open PRs, and existing decisions before changing anything. Research external sources when a technical choice or adoption depends on them, and distinguish evidence from inference and trend hypotheses. Apply long-horizon analysis in proportion to risk: ordinary reversible work gets a bounded impact/rollback check; major, architectural, security, identity, permission, data, or migration decisions require 1–3 year and 3–5 year scenario analysis, dependency/lock-in review, compatibility, migration and rollback plans, independent validation, and the existing owner gate. Reuse or adapt before creating; do not add a parallel framework. Record the decision and verification in existing checkpoints/evidence ledgers; no receipt, no completion claim.
+
+**Pre-action anchors:** `NO_PROTOCOL_NO_ACTION` · `CHECK_HOME_DRAWER_FIRST` · `THEN_EXTERNAL_REFERENCE` · `THEN_MINIMAL_CURRENT_LOOP` · `THEN_FUTURE_INTERFACE_AND_ROLLBACK` · `NO_MAP_NO_ACTION` · `NO_LOOKUP_NO_ACTION` · `NO_RECEIPT_NO_DONE`.
+
 **Work Discovery (OPS-007)** — When idle, run one bounded, evidence-driven discovery window without waiting for the user. Discovery may produce valuable Work or `NO_VALUABLE_WORK`; the latter enters Idle / Watch until the next observation window.
 
 **Work Conservation** — Work is discovered, assessed, and accepted, not manufactured merely to satisfy activity quotas. ACE may propose incomplete Candidates; only admitted Work enters the TaskPool. Available models, tools, workers, APIs, or budget never create demand by themselves.
