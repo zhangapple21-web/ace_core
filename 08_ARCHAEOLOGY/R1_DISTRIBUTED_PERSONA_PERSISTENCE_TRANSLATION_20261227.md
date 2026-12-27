@@ -714,3 +714,23 @@ This mapping must reuse the existing `FreeZoneRealityBridge`, Admission/Experien
 | Carry vs use | A permitted knowledge return does not by itself grant write, execution, recommendation or promotion authority. | `NOT_RUN` |
 
 **Current conclusion:** the owner's Library–envoy–Mengpo design is now source-mapped against ACE's existing bridge, data-boundary and memory-governance assets. Its complete permissioned, destination-aware cross-world exchange loop remains `DESIGN_MAPPED / NOT_IMPLEMENTED_END_TO_END`. No production code, daemon wiring, data deletion, permission change or root rule was changed in this archaeology pass.
+
+
+### 12.7 Deeper R1 lineage: Library asset catalog vs cross-world exchange; Mengpo distillation vs return gate
+
+A second historical source cluster in `zhangapple21-web/mine-seed` clarifies the lineage, but does not supply the missing C-tier matrix:
+
+- `02_MEMORY/archaeology/processing_civilization.md` describes the Processing Civilization and defines historical Mengpo as a Distillation Factory: wash pollution, extract patterns, compress rules and rebirth a Seed. It says the raw source evidence must not be directly deleted; “forget details, retain patterns.” The same document depicts the Library as fragment recombination after the battlefield and before Curator/Mengpo/production.
+- `04_PROTOCOLS/distillation_factory.py` contains the corresponding code shape: five pollution classes (noise, drift, contamination, conflict, decay), a Wash→Distill→Compress→Reborn flow, and seed output. The implementation is deliberately simple: pollution is read from metadata flags; pattern extraction reads `core_features`; rule compression uses a template. This is evidence of a concrete historical implementation attempt, not proof of a complete or robust semantic distillation system.
+- `06_RUNTIME/free_zone/daemon.py` explicitly imports the Distillation Factory and calls `process(experience)` before writing an Observation; contamination is routed to the Smelter Gate. This is a source-level producer→consumer path in the historical repository. The repository's README describes a 24-hour daemon, but the inspected source snapshot alone does not prove that the daemon was continuously deployed or that every described run completed.
+- `02_MEMORY/civilization_map.md` describes a **Civilization Asset Library** organized into Axiom, Principle, Processing Civilization, Governance, Capability and Protocol asset categories. This is useful evidence of an organized asset-library concept, but it is not the owner's newly clarified C1/C2/C3 permission matrix and does not by itself prove the cross-world envoy/return process.
+- `excavations/persona_decoupling_architecture.md` describes the Librarian as managing Library/Shadow/shared-area materials and pointing to documents/versions; it does not specify cross-realm carry authorization.
+
+**Two Mengpo meanings must remain distinguishable:**
+
+1. `MENGPO_DISTILLATION`: historical experience processing — identify pollution, preserve raw evidence, extract reusable pattern/rule and create a new Seed.
+2. `MENGPO_RETURN_GATE`: the owner's 2026-12-27 clarified cross-world responsibility — decide whether a knowledge slice may return to a particular receiving realm under its permission and current bearability.
+
+The owner may intend these to cooperate as one governance role, but the inspected historical source does not show that they were already one implemented mechanism. The current translation records both lineages without collapsing them.
+
+**Library archive lead:** mine-seed's `03_DATA/raw_sources/FILE_INDEX.md` lists `R1_Core_Library_Pack_v11.zip` as an archived core-library pack, and `03_DATA/raw_sources/docs/ACE_BACKUP_RECOVERY_README.md` says it is contained in the optional Part 3 R1 archive. That binary is not present in either of the two ZIPs supplied for this archaeology pass and was not found as a tracked binary in the inspected mine-seed repository. It is therefore a concrete next source target, not an inspected source. The exact C1/C2/C3 grant matrix remains `UNKNOWN` until that archive or another authoritative source is available.
