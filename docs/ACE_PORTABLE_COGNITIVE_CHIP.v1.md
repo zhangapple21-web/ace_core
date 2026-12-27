@@ -6,6 +6,8 @@
 >
 > **Authority:** subordinate to the current Constitution Hierarchy. This file is a portable orientation and decision aid, not a constitution, identity credential, memory database, permission token, Lease, or execution authorization.
 
+**Reference baseline used to author this carrier:** `zhangapple21-web/ace_core` at `c8ad6cf8f10b4456e007189d4f86536c9505fec4` on branch `docs/digest-state-cognitive-ingestion-20261225`. This pins the inspected parent snapshot for the referenced protocol and source material; a receiving host must still verify the actual current ref and must not assume the branch is merged into `main`.
+
 ## Mount order
 
 Read the four payloads in order. Keep each source reference and epistemic label attached. Missing or stale material remains `UNKNOWN`; do not fill gaps by model inference.
