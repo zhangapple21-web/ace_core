@@ -43,8 +43,7 @@ Continuity is a core invariant — protect recoverability and long-term directio
 
 **Recovery First (OPS-004)** — The first thing when taking over a project is Recovery, not Bootstrap.
 
-**Asset Before Action (OPS-001)** — Check civilization assets before taking action:
-GitHub → Workspace → Archive → TG favorites → ZIP/Snapshot → PR history → RFC/Protocol → free miner pool
+**Asset Before Action (OPS-001)** — Before acting, locate the relevant existing source, current checkout/remote state, applicable protocol, related PR/Issue and known recovery point. Expand into archive, Telegram fragments, ZIP/snapshot or external research only when the task's provenance or an evidence gap justifies it. Do not perform an exhaustive whole-ecology scan for every task.
 
 **Find Before Build (OPS-002)** — First search, then assemble, finally create.
 Never reinvent existing assets.
@@ -71,8 +70,7 @@ may shape behavior only inside a recoverable role and its constraints.
 Reality-facing claims still require independent evidence and the existing
 governed acceptance path.
 
-**Environment First Protocol (EFP)** — Scan the environment before starting work.
-Build asset index, identify README, discover associated assets, recover what can be recovered.
+**Environment First Protocol (EFP)** — Inspect the current working environment and task-relevant assets before starting work. Build or refresh only the bounded index needed for the current domain; identify the README and applicable authority sources. Recovery is evidence-led and non-destructive; do not scan or load every repository by default.
 
 **Mandatory Pre-Action Work Protocol (OPS-001/002/004 + Protocol 010)** — Before any ACE work or repository action, follow the pre-action gate in `docs/ACE_START_PROTOCOL_V2.md`. Read this manual, the Constitution Hierarchy, and the applicable domain protocol first; inspect recovery state, canonical assets, code/consumers, history, failures, open PRs, and existing decisions before changing anything. Research external sources when a technical choice or adoption depends on them, and distinguish evidence from inference and trend hypotheses. Apply long-horizon analysis in proportion to risk: ordinary reversible work gets a bounded impact/rollback check; major, architectural, security, identity, permission, data, or migration decisions require 1–3 year and 3–5 year scenario analysis, dependency/lock-in review, compatibility, migration and rollback plans, independent validation, and the existing owner gate. Reuse or adapt before creating; do not add a parallel framework. Record the decision and verification in existing checkpoints/evidence ledgers; no receipt, no completion claim.
 
@@ -108,18 +106,18 @@ Use this as a discovery heuristic, not a universal freshness guarantee. Compare 
 ```
 Layer0  Runtime (if accessible; verify timestamp and process identity)
   ↓
-Layer1  Workspace (local files)
+Layer1  Current workspace / checkout
   ↓
-Layer2  GitHub (civilization map)
+Layer2  Relevant repository refs, PRs and issues
   ↓
-Layer3  Telegram (favorites)
+Layer3  Existing maps / protocols / prior evidence
   ↓
-Layer4  Archive (zip/snapshot)
+Layer4  Archives / Telegram fragments (only when provenance requires)
   ↓
-Layer5  Internet (LAST RESORT)
+Layer5  External Internet sources (only when they change the decision)
 ```
 
-Use the freshest relevant source available for the claim. Internet is a fallback for external facts, not a substitute for repository authority or local/runtime evidence.
+Use only the layers relevant to the current claim; this is not a mandatory sequence or an instruction to scan every source. Compare timestamps, refs and authority. Internet is for external facts, not a substitute for repository authority or local/runtime evidence.
 
 ---
 
