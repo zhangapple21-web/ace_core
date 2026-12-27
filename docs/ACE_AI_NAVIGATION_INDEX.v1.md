@@ -32,9 +32,10 @@ This is the owner's current semantic direction, not a silent amendment to the L0
 | 4 | `core/constitution_hierarchy.py` | Runtime implementation of the constitution hierarchy | Check implementation and its tests before claiming enforcement. |
 | 5 | `00_ROOT/ACE_MIRROR_CONSTITUTION.v1.md`, `00_ROOT/COGNITIVE_CHARTER.md`, `00_ROOT/ARCHITECTURE.md` | Root governance and cognitive/architecture descriptions | Normative sources according to the hierarchy, but check dates and known semantic drift. |
 | 6 | `04_PROTOCOLS/PROTOCOL_INDEX.md` and the cited protocol | Protocol definitions and lineage | An index entry is not proof of production wiring. Follow its implementation pointer and consumer. |
-| 7 | `SOURCE_OF_TRUTH.md`, `CURRENT_STATE.md`, `recovery/REPOSITORY_MAP.md` | Dated state, runtime ownership and recovery notes | Treat as snapshots with dates, not timeless facts. Verify refs and current call sites. |
-| 8 | `docs/`, `08_ARCHAEOLOGY/`, `00_ROOT/PRINCIPLES.md` | Design rationale, archaeology, historical material | Distinguish historical reference from current authority and implementation. |
-| 9 | PR branches, issue text, task/window text, model output | Proposed changes and working evidence | Candidate material only until reviewed and admitted through the repository's existing process. |
+| 7 | `SOURCE_OF_TRUTH.md`, `CURRENT_STATE.md`, `recovery/REPOSITORY_MAP.md`, `recovery/ACE_RECOVERY_MAP.md`, `recovery/MISSING_HUMAN_REQUIRED.md` | Dated state, runtime ownership, recovery pins and required human inputs | Treat as snapshots with dates, not timeless facts. Verify refs and current call sites; never overwrite a non-empty checkout. |
+| 8 | `docs/REPOSITORY_ASSET_GOVERNANCE_BASELINE.v1.md`, `ACE_USABLE_CAPABILITIES.md` | Asset keep/merge/archive/delete evidence and capability-status catalog | Governance baseline is the pre-cleanup reference; capability labels are dated and must be checked against current source/consumers. |
+| 9 | `docs/`, `08_ARCHAEOLOGY/`, `00_ROOT/PRINCIPLES.md` | Design rationale, archaeology, historical material | Distinguish historical reference from current authority and implementation. |
+| 10 | PR branches, issue text, task/window text, model output | Proposed changes and working evidence | Candidate material only until reviewed and admitted through the repository's existing process. |
 
 The current hierarchy defines L0-L6 as: root invariants; root governance/cognitive charter/architecture/recovery contracts; cognition-execution and startup protocols; runtime implementation; domain protocols; memory/state/receipts; and ephemeral tasks/windows/models/tools. Read the hierarchy itself for exact precedence and current registry entries.
 
@@ -149,11 +150,11 @@ Use explicit labels when describing claims:
 - `LOCAL_ONLY` — depends on a local file, secret, machine or runtime not visible through this remote repository.
 - `UNKNOWN` — evidence is missing or inaccessible; do not fill the gap by inference.
 
-## 10. Known entry-point drift recorded on 2026-12-25
+## 10. Known entry-point and map drift recorded on 2026-12-27
 
 The previous `README.md` was titled `ACE Runtime v0.1` and advertised commands that the current CLI explicitly rejects. The recovery guide also pins the older `core/daemon-lifecycle-resilience-20260912` ref while `main` is the current default branch and is five commits ahead.
 
-The navigation refresh consolidates the repository's first-read route and preserves the old README text as an explicitly historical snapshot. It does **not** resolve the recovery-ref choice, rewrite root governance, claim the local machine is running, or claim that the Lexicon is already a complete encyclopedia.
+The navigation refresh consolidates the repository's first-read route and preserves the old README text as an explicitly historical snapshot. It also removes the stale R2-era repository directory from AGENTS.md, replacing it with pointers to the existing civilization maps, cross-repository survey, steward relationship map and the 2026-12-27 remote-visible census. It does **not** resolve the recovery-ref choice, rewrite root governance, claim the local machine is running, or claim that the Lexicon is already a complete encyclopedia.
 
 
 ## 11. Global awareness is a pointer/control plane, not a full prompt
