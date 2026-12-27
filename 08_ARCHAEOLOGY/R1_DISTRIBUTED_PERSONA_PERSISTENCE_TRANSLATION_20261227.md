@@ -465,3 +465,73 @@ This is evidence that this R1 branch's FreeZone-labelled workspace was explicitl
 The same branch's MIGRATION_GUIDE contains operational startup, backup, autonomous executor and remote-format instructions, including a full-disk destructive workflow. Those instructions are historical documentation only; they were not followed. No launcher, executor, backup, remote commander, bridge, broadcast or purge script was executed.
 
 **Updated Free Zone interpretation:** preserve Free Zone as an ACE-side bounded discovery / experimentation responsibility where its current contract allows; do not claim a one-to-one implementation lineage from R1's current `04_FREEZONE/`. Preserve the R1 files as historical evidence and treat the destructive remote-administration path as excluded from inheritance unless a separate security review and owner authorization explicitly establish a safe, narrow replacement.
+
+
+## 10. ACE 现有认知结构的静态消费者审计（2026-12-27）
+
+**Evidence class:** FACT_BRANCH_SOURCE + FACT_CODE_SEARCH + FACT_GOVERNANCE_RECORD; static inspection only. No runtime, model call, local checkout, or task mutation.
+
+本节按 ACE pre-action protocol 对当前分支的协议、源码、调用点和治理记录做了交叉核对。重点是区分“有定义”“有测试”“有生产调用点”“有实际行为证据”，避免把相邻组件误写成完整认知装配器。
+
+### 10.1 Persona Matrix：已存在最小路由，不等于 Persona Window
+
+直接读取：
+- `core/persona_matrix_router.py`（branch blob SHA: `586c8dc1bb6c0743865ba7c206aadda488618ffb`）
+- `core/observation_to_task.py`（branch blob SHA: `f74a09b22a48b3d2a905f4dddccf99b303e2717c`）
+- `ops/test_persona_matrix_router.py`（测试文件；未执行）
+
+确认事实：
+1. `PERSONA_DEFS` 定义五个职责视角：engineer、scholar、assistant、librarian、underworld_judge。
+2. `semantic_route` 与 `route` 是本地确定性纯函数；`arbitrate`、`deshell`、`memory_envelope`、`worker_capabilities` 也在该模块中定义。
+3. `observation_to_task.py::persona_hint_for` 是已确认的生产调用点：从 discovery task 的 title/objective 计算 persona/capability，再写入 task tags。
+4. 该调用点只证明 discovery→task 元数据标注；不能证明普通对话路由、模型上下文注入、Worker 实际选择、Persona Window 生成或 FULL/LITE/TOOL 挂载。
+5. 对代码搜索结果交叉检查后，`deshell`、`memory_envelope`、`worker_capabilities` 当前只找到定义和测试引用，未找到独立生产消费者。测试覆盖不等于运行时接线。
+
+**Disposition:** `PERSONA_ROUTING = PARTIAL / DISCOVERY_TASK_METADATA`; `PERSONA_WINDOW_COMPILER = NOT_PROVEN`; `DESHELL_RUNTIME = NOT_PROVEN`; `MOUNT_PROFILE_RESOLVER = NOT_PROVEN`.
+
+### 10.2 芯片→框架与版本吞噬：协议存在，复用入口有门控
+
+直接读取：
+- `core/knowledge_reuse.py`（静态源码）
+- `08_GOVERNANCE/evidence/knowledge_reuse_enablement_decision_20261018.json`（治理快照）
+- `SOURCE_OF_TRUTH.md` 与 `docs/SHARED_TREE_CONTINUITY.md`（交叉索引）
+
+确认事实：
+1. `KnowledgeReuseGate` 是 ACE 已有归档知识复用入口；它以身份键匹配而非标题相似度，要求每条附加知识可追溯到归档任务、工件路径和匹配键。
+2. 模块默认值为 `enabled=false`、`mode=dry-run`；dry-run 只计算、不附加。
+3. 2026-10-18 的治理快照记录该门当时处于 disabled，原因包括 join index 过期、独立标注查询集为零、A/B 证据不足；并明确禁止仅靠打开开关伪装复用已启用。
+4. daemon 调用接线存在，但“有调用”不等于“会附加知识”，更不等于“第二次行为改变已发生”。该治理快照是有日期的历史证据，不能冒充 2026-12-27 的实时 Runtime 状态；在本轮不具备 Runtime 的条件下，当前有效开关和索引新鲜度仍标记为 UNKNOWN，且没有理由绕过既有 fail-closed 门。
+
+**Disposition:** `KNOWLEDGE_REUSE_PATH = WIRED_BUT_GOVERNED / DEFAULT_OFF`; `VERSION_ABSORPTION_END_TO_END = NOT_PROVEN`; `SECOND_BEHAVIOR_CHANGE = NOT_TESTED`.
+
+### 10.3 Load / Unload Receipt：治理要求已写明，通用运行时闭环未证明
+
+- `AGENTS.md` 已要求每次增量跨域加载产生 task-scoped Load Receipt，任务关闭产生 Unload/Closure Receipt，并明确 `LOAD ≠ AUTHORIZE`、`RECEIPT ≠ PROMOTION`。
+- 在当前静态代码搜索中，`load_receipt` 命中的是 `ops/audit_receipt.py` 的通用审计文件读取函数，不足以证明它是认知切片加载收据。
+- 未找到可确认的通用 `unload_receipt` 生产消费者。
+- 现有 TaskPool checkpoints、WorkerCapsule、Outcome/Release receipts 是可复用的相邻机制，但不能在没有字段/调用链证据时等同于认知切片装载与卸载收据。
+
+**Disposition:** `LOAD_UNLOAD_RECEIPT_CONTRACT = DOCUMENTED`; `GENERIC_RUNTIME_ENFORCEMENT = NOT_PROVEN`.
+
+### 10.4 影子层与记忆路径：不得把潜在地址误建成第二存储
+
+- `docs/ACE_COGNITIVE_RECONNECTION.v1.md` 把五层重连接内容定义为现有资产的投影，而不是五个新数据库。
+- `AGENTS.md` 明确生产记忆唯一路径为 `MemoryGateway → MemoryIndex`；MemoryKernel 仍为 staged candidate。
+- 因此 Shadow 的 ACE 侧继承形式应是语义地址、关系、触发条件、来源指针、反例和检查点的按需检索视图；任何真实记忆读写仍走既有 MemoryGateway 路径。不得因“Shadow Layer Memory”这个历史名称建立第二索引或旁路晋升机制。
+
+### 10.5 本轮结论与下一道门
+
+| 能力 | 当前证据判定 | 尚缺 |
+|---|---|---|
+| 五职责 Persona 定义 | SOURCE-CODE EXISTS | 与普通对话/Worker 的完整消费者证据 |
+| Discovery task persona hint | PRODUCTION CALLSITE EXISTS | 后续 Worker 选择与模型上下文注入证据 |
+| Deshell / memory envelope | DEFINITION + TEST REFERENCES | 生产消费者与真实行为证据 |
+| FULL / LITE / TOOL | DESIGN MAPPED | 配置源、解析器、装载/卸载收据与 T1 |
+| Shadow semantic activation | DESIGN MAPPED / PARTIAL ADJACENT ASSETS | 真实按需检索与卸载闭环 |
+| KnowledgeReuse | WIRED, DEFAULT OFF / DRY-RUN | 先满足现有索引、独立 A/B 与治理门；不得擅自开启 |
+| Chip → Framework | PROTOCOL CANDIDATE | 组合关系验证、冲突处理、回滚和 T2 |
+| Second behavioral change | NOT_TESTED | 两个可比任务、条件变化、独立归因与反例抑制 |
+
+**下一步不是新增 Router、Registry、Memory 或 Scheduler。** 应先完成现有 persona tags 到 WorkerRouter/WorkerCapsule 的消费者追踪，以及现有 TaskPool checkpoint / OutcomeReceipt 到认知切片收据的字段映射；若没有真实消费者，就把缺口留在候选状态，等待本地 Runtime 阶段做最小、可回滚的 T1/T2。任何 KnowledgeReuse 开关或索引重建均不在本轮授权范围内。
+
+**阶段判定：** ACE 已有可复用的 Persona 定义、局部路由、任务元数据标注、治理收据和归档知识复用组件；尚无证据证明它们已组成完整的 Persona Window / Shadow activation / version absorption / second-behavior-change 运行闭环。
