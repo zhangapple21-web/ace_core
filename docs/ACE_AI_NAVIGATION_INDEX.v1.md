@@ -221,7 +221,7 @@ The control plane should point to these maps and their source refs. It should no
 
 ## 14. Cold-start procedure for a newly cloned repository
 
-**Portable-chip-first orientation:** when a Cognitive Chip carrier is supplied independently of the checkout, mount its four payloads first as a provisional cognitive orientation: ROOT_AND_EXCLUSIONS, DECISION_SNAPSHOT, TRIGGERS_AND_ROUTING, and BEHAVIORAL_ACCEPTANCE. This does not make the carrier an authority source, verify its freshness, or authorize any action. Keep unresolved source references as UNKNOWN. Then establish Git reality and resolve the carrier against canonical sources. The chip contract and new-host T1/T2 procedure are defined in `docs/ACE_COGNITIVE_RECONNECTION.v1.md` §§20.1–20.3 and `04_PROTOCOLS/DIGEST_STATE.v1.md` §10.
+**Portable-chip-first orientation:** when a Cognitive Chip carrier is supplied independently of the checkout, mount [`docs/ACE_PORTABLE_COGNITIVE_CHIP.v1.md`](ACE_PORTABLE_COGNITIVE_CHIP.v1.md) first as a provisional cognitive orientation: ROOT_AND_EXCLUSIONS, DECISION_SNAPSHOT, TRIGGERS_AND_ROUTING, and BEHAVIORAL_ACCEPTANCE. This does not make the carrier an authority source, verify its freshness, or authorize any action. Keep unresolved source references as UNKNOWN. Then establish Git reality and resolve the carrier against canonical sources. The detailed chip contract and new-host T1/T2 procedure are defined in `docs/ACE_COGNITIVE_RECONNECTION.v1.md` §§20.1–20.3 and `04_PROTOCOLS/DIGEST_STATE.v1.md` §10.
 
 If no checkout exists, clone the repository into a new, empty destination:
 
