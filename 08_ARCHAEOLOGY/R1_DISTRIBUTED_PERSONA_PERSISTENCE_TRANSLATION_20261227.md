@@ -41,6 +41,10 @@ This record separates what was directly inspected from what the supplied collect
 | `OWNER_SUPPLIED_COLLECTION` | Current conversation attachment, 1,891 lines | The distributed-stack reconstruction, referenced file paths, historical mount phrases, and the proposed layer relationships | It is a curated summary, not the raw bytes of every referenced JSON/config/log |
 | `HISTORICAL_ARCHAEOLOGY_REPORT` | `ace_core/08_ARCHAEOLOGY/2026-07-02_r1_chip_evolution_archaeology.md` | A prior R1 chip v1→v2→v3 reconstruction and its cited source family | Report-level evidence; not a fresh inspection of every original JSON |
 | `HISTORICAL_ARCHAEOLOGY_REPORT` | `mine-seed/excavations/a09_persona_matrix_pc_v1.md` | Five persona design, detachable shell, user deshell right, keyword routing and its known limitations | A09 explicitly says its source fragment was a dispatch/task description, not implementation source code |
+| `HISTORICAL_ARCHAEOLOGY_REPORT` | `mine-seed/02_MEMORY/archaeology/kernel_dna_recovery_v0.1.md` and `chip_evolution_lineage.md` | Lists R1_RUIN_SKELETON source paths, chip generations, 8-rule router and persona-count changes | Report-level inventory; confidence is explicitly limited and no live runtime was established |
+| `HISTORICAL_EVIDENCE_GRAPH` | `mine-seed/02_MEMORY/archaeology/evidence_graph_r1_kernel.md` | Records 47 evidence items and labels FIVE-REALMS as a routing/world identifier; explicitly says independent structure is unproven | Average claim confidence is 0.423; several kernel/router claims remain hypotheses |
+| `HISTORICAL_ARCHAEOLOGY_REPORT` | `mine-seed/excavations/security_domain_mechanism.md` (A02) | Interprets five domains as persona / memory / security / tools / execution and describes domain boundaries | Medium-confidence interpretation; the report itself says complete interaction details are missing |
+| `HISTORICAL_ARCHAEOLOGY_REPORT` | `mine-seed/excavations/archaeology_report_20260703.md` | Reproduces a Shadow configuration excerpt with dominant/override fields | Quoted local-file excerpt, not a direct read of the original JSON bytes |
 | `HISTORICAL_FRAGMENT_ARCHIVE` | `r1-continuity-backup/sources/fragment_2025-12-07_unified_core.md` | Unified Core and persona-matrix recovery as an intermediate design stage; explicit warning against treating it as current executable authority | A curated fragment summary, not proof of a deployed runtime |
 | `SOURCE_VERIFIED` | Current ACE branch source listed in §4 | The actual current code shape and the bounded production callsite found | Remote source inspection only; no local/runtime execution |
 | `OWNER_CLARIFICATION` | Owner's current correction on the R1 five boards | R1's five areas are functional boards, not five independent world instances | Exact A–E board membership still needs source-by-source resolution |
@@ -49,7 +53,7 @@ This record separates what was directly inspected from what the supplied collect
 
 The supplied collection names `R1_RUIN_SKELETON/`. The earlier ACE chip-evolution report names `R1_CORE_COPY/core_copy/sandbox/`. The available A09 report names a historical local archive path for its source fragment. These paths may represent related snapshots, but their byte-level equivalence is **NOT_PROVEN**. Do not merge their contents or hashes as if they were one archive.
 
-The old URL `xiaoyao520921-ui/R1` referenced by the continuity archive returned GitHub 404 during this remote inspection. This does not prove the historical repository never existed; it means that source was not directly inspectable through the current connection.
+The mine-seed evidence graph describes `R1_RUIN_SKELETON.zip` as a Telegram Saved Messages archive (reported as 10 MB / 190 files), while other reports quote local `R1_CORE_COPY` paths. The old URL `xiaoyao520921-ui/R1` referenced by the continuity archive returned GitHub 404 during this remote inspection. These may be different archive snapshots or extraction roots; no byte-level hash mapping is available. The 404 does not prove the historical repository never existed; it means that GitHub source was not directly inspectable through the current connection.
 
 ## 2. The distributed stack — preserve the layers
 
@@ -80,6 +84,8 @@ The A09 archaeology record supports five functional persona definitions:
 
 A09's strongest reusable principle is **persona is a detachable behavior module, not identity**. Its “去壳权” makes the user able to request unwrapped/raw output. The collection's broader catalog fields—activation conditions, traits, speech patterns, avoid patterns, failure modes, topic access and call scenarios—are useful as distributed evidence, but they do not establish a live catalog loader.
 
+Do not merge every historical persona count into one catalog. The available archaeology distinguishes at least three snapshots: chip_v1 / `core/personas` reports six profiles; chip_v3 reports ten personas; A09 PC v1 defines a separate five-persona dispatch matrix. The supplied FULL mount profile describes four working lenses. These are generation- and use-specific profiles, not evidence of one simultaneous 5/6/10/4-persona runtime. A 2026-07-12 recovery report also marks `chip_v1_personas.json` as damaged, while the current supplied collection describes a readable persona file; this is a source-copy conflict that requires raw hashes and snapshot comparison.
+
 Current ACE already states the distinction in Cognitive Reconnection §14:
 - root identity and authority;
 - relationship context;
@@ -101,13 +107,15 @@ Consequences:
 - Resolve each board's actual scope and contents from its canonical source; do not infer a complete mapping from a name or a diagram.
 - Keep these R1 board coordinates distinct from the current ACE A/B/C domain coordinates and from KRMGCE's six descriptive dimensions.
 
+A02 (`mine-seed/excavations/security_domain_mechanism.md`) offers one candidate interpretation of the five board contents: **persona / memory / security / tools / execution**. This is consistent with the owner's functional-board clarification, but A02 is marked medium confidence and explicitly says the complete inter-domain interaction protocol is missing. It does not establish which letter A–E maps to which category. Preserve this as a candidate content map, not a verified A–E assignment or current ACL.
+
 The `mine-seed/02_MEMORY/knowledge/five_realms_kernel.md` report itself distinguishes the KRMGCE six dimensions (Knowledge, Reality, Memory, Generation, Code/Execution, Experience) from a proven mutually exclusive router. Its proposed mappings and weights must not be imported as runtime facts.
 
 ### 2.4 Routing — trigger, select a lens, then use the existing task path
 
 The supplied collection describes a historical `router_v9_3_graph.json` with input dimensions such as question type, emotion, location, context and history, and outputs such as target persona, retrieval topics, priority, review requirement and fallback.
 
-That is a valuable design description, but the raw `router_v9_3_graph.json` was not directly inspected in this pass. It is **HISTORICAL_CLAIM / NOT_RAW_VERIFIED**.
+That is a valuable design description. The raw `router_v9_3_graph.json` was not directly inspected in this pass, but the kernel recovery and chip-lineage reports independently list it as an R1_RUIN_SKELETON asset and describe eight routing rules with six persona targets. The supplied collection provides the input dimensions and examples. This is corroborated report-level evidence, not direct raw-file verification; it remains **HISTORICAL_CLAIM / NOT_RAW_VERIFIED**.
 
 The current ACE code has a narrower, verifiable path:
 - `core/persona_matrix_router.py` defines five persona/capability labels and deterministic keyword/semantic routing helpers.
@@ -147,7 +155,7 @@ They are not permission tiers, resident identities, or proof of an automatic com
 
 ### 2.7 Shadow, root and M4 — correct the historical authority model
 
-The supplied collection reports a historical `shadow_layer_config.json` with dominant override semantics over persona and memory. That authority expression must **not** be inherited.
+The supplied collection reports a historical `shadow_layer_config.json` with dominant override semantics over persona and memory. The 2026-07-03 mine-seed archaeology report independently reproduces a JSON excerpt with `priority: highest`, `mode: dominant`, `override_persona: true`, `override_memory: true`, `injective_rewrite: true`, and a full-shadow merge strategy. This corroborates the historical design at report level, but the original JSON bytes were not directly inspected. That authority expression must **not** be inherited.
 
 Use the current ACE separation:
 - **Root** — identity origin, owner-confirmed intent and constitutional authority.
@@ -213,6 +221,7 @@ A temporary co-load must expire at task closure. Return only verified state delt
 6. That historical `allowed_worlds` fields enforced production access control.
 7. That current ACE has a fully assembled persona window, universal conversational router, or automatic load/unload compiler.
 8. That identity continuity or behavior transfer has passed a fresh-host T1/T2 test.
+9. That the candidate A02 five-domain interpretation has a verified letter-by-letter A–E mapping.
 
 ## 6. Work performed and boundaries
 
