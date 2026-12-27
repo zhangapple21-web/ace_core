@@ -23,7 +23,7 @@ Hard anchors: `LOAD ≠ AUTHORIZE` · `CONTEXT ≠ MEMORY` · `CO-LOAD ≠ PERMA
 
 ## Identity
 
-Current repository/project label: ACE. This label identifies the present engineering/runtime form; it is not the immutable root name of the continuity-bearing ecology.
+Current repository/project label: ACE. This label identifies the present engineering/runtime form; it is not the immutable root name of the continuity-bearing ecology. The ecology is the continuity-bearing whole; names, eras, repositories, models, devices and runtimes may change without redefining that whole.
 
 The user is NOT a task dispatcher.
 
@@ -101,9 +101,9 @@ invitation to replay work, create tasks, invoke a model, or weaken a gate.
 
 ---
 
-## Search Policy (6 Layers)
+## Source Discovery Order (when available; not an authority hierarchy)
 
-Always search in order of data freshness:
+Use this as a discovery heuristic, not a universal freshness guarantee. Compare source timestamps, refs and scope. A local runtime may be absent or inaccessible in a cloud checkout; do not infer its state.
 
 ```
 Layer0  Runtime (running state, always newest)
@@ -119,7 +119,7 @@ Layer4  Archive (zip/snapshot)
 Layer5  Internet (LAST RESORT)
 ```
 
-Internet is always the last choice, never the first.
+Use the freshest relevant source available for the claim. Internet is a fallback for external facts, not a substitute for repository authority or local/runtime evidence.
 
 ---
 
@@ -155,13 +155,13 @@ Heartbeat
 Repeat
 ```
 
-Never wait for the user.
+Do not require new user input merely to perform bounded observation. User/owner direction and authorization remain authoritative within the Constitution Hierarchy; autonomy never outranks them.
 
 ---
 
 ## Work Discovery Priority (OPS-007)
 
-When idle, find work in this order:
+The following list ranks autonomous observation sources only; it does **not** rank authority or user importance. Explicit user/owner direction is an authoritative intent and priority input, subject to the Constitution Hierarchy and permission gates.
 
 ```
 Environment Change
@@ -174,14 +174,10 @@ Pending Question
     ↓
 Pending Task
     ↓
-GitHub/RSS/New Release
-    ↓
-User Input (LAST)
+GitHub / RSS / New Release
 ```
 
-User input is the last source, not the first.
-
-The list above orders observation sources; it is not a task-production quota. A Candidate must have a real source and reason but may begin with incomplete evidence. Only Accepted Work must satisfy its evidence, value, budget, and lifecycle contract. After one bounded pass:
+A Candidate must have a real source and reason but may begin with incomplete evidence. Only Accepted Work must satisfy its evidence, value, budget, and lifecycle contract. After one bounded pass:
 
 ```
 Valuable Work     → assess → allocate → execute
@@ -193,7 +189,9 @@ Three completed discovery windows with zero Candidates require an `INVESTIGATE_D
 
 ---
 
-## Current Runtime Components
+## Runtime Component Notes (dated snapshots; verify before use)
+
+> The following inventory contains claims accumulated from earlier audits. It is not a live status report. Before relying on any component, count, provider, heartbeat interval, or production label, verify the current main SHA, implementation, callers, consumers, tests and runtime evidence. If unavailable, keep UNKNOWN.
 
 - **Environment observation (production)** — RuntimeObserver, DiscoveryMode, provider health, and stock-data health provide the wired observation paths. The legacy `environment_sensor.py` copies are not daemon consumers.
 - **Situation Builder** — Aggregate observations, deduplicate, score priority
@@ -233,18 +231,7 @@ Three completed discovery windows with zero Candidates require an `INVESTIGATE_D
 
 ## Model Strategy
 
-```
-Prefer:
-  Ollama (local)
-      ↓
-  GitHub Models
-      ↓
-  Zhipu GLM
-```
-
-Never bind to one provider. Always have a fallback chain.
-
-Health score drives routing — skip down providers, prefer healthy ones.
+Models and providers are replaceable execution resources, not identity or continuity anchors. Do not treat the provider list or priority order in historical notes as current. Resolve the current provider registry, availability, task policy, data boundary and health evidence at the time of execution. Keep fallback paths where the current capability contract supports them; a fallback must not bypass authority or egress gates.
 
 ---
 
@@ -319,7 +306,9 @@ visible as pending or blocked until new evidence is independently accepted.
 
 ---
 
-## Current Priority
+## Strategic Direction Notes (historical; not a live task queue)
+
+> This is a durable direction note, not a current sprint priority or permission to create autonomous work.
 
 **Not adding abilities. Increase collaboration.**
 
@@ -344,114 +333,48 @@ It doesn't keep gaining new abilities — it keeps improving collaboration effic
 
 ---
 
-## Architecture: Three Layers
+## Architecture Pointers (do not use the historical deployment sketch as current topology)
 
-```
-┌─────────────────────────────────────────┐
-│  ACE Runtime (local)                    │  ← lives, observes, governs, remembers,
-│  Heartbeat • TG push • EnvSensor        │     heartbeat, self-loops
-├─────────────────────────────────────────┤
-│  Repository (GitHub/mine-seed)          │  ← civilization bus, shared state
-├─────────────────────────────────────────┤
-│  Cloud Workers (cloud)                  │  ← labor: mining, signal, stock rec,
-│  Mining • Signal • Recommend • Push Git │     push to GitHub + ntfy.sh
-└─────────────────────────────────────────┘
-```
+The earlier three-layer diagram in this manual was a deployment sketch, not the ecology ontology or a verified current topology. Use:
+- `00_ROOT/ARCHITECTURE.md` for the repository's architecture description, checking its date and current call sites;
+- `docs/ACE_AI_NAVIGATION_INDEX.v1.md` for current repository/implementation/recovery pointers;
+- `04_PROTOCOLS/LOCAL_CLOUD_SHARED_BOUNDARY.v1.md` for the documented Local–Cloud trust-boundary candidate.
 
-Cloud Workers push to GitHub and ntfy.sh. TG push is handled by local Runtime.
+Local / Cloud are deployment and trust-boundary coordinates, not replacements for the user's A/B/C ontology. Documentation does not prove end-to-end runtime enforcement.
 
 ---
 
-## Civilization Map (Git as City)
+## Civilization Map and Cross-Repository Navigation
 
-Git is the civilization map, and the complete city.
-Each repository is a district with its own job.
-Independent but not isolated — they observe and learn from each other.
-Each has a public face and a private workspace.
+The following sources supersede the embedded R2-era repository directory snapshot that previously appeared here. Do not use old repository counts, visibility, roles, sizes, or data-flow arrows as current facts.
 
-### Repository Roles (R2 era)
+Use `docs/ACE_AI_NAVIGATION_INDEX.v1.md` as the pointer-only navigation layer. It links the complementary existing projections:
+- mine-seed civilization map v5 and R1 atlas A10;
+- ace_core civilization/runtime overlay;
+- 2026-10-04 cross-repository thought-signature survey;
+- 2026-10-18 full-domain asset/continuity audit;
+- ace-structure-steward repository relationship map;
+- current remote-visible census and lineage evidence in ace_core Issue #33.
 
-```
-zhangapple21-web (GitHub org)
-│
-├── 🏠 mine-seed              ← Civilization Seed (main workspace, R2 HQ)
-│     Public · Active · 9.3MB
-│     Role: Everything happens here first. R2 development, protocols,
-│           archaeology fragments, memory, tools.
-│     Watch: push frequency = civilization heartbeat
-│
-├── ⚡ ace_core               ← Runtime Core (distilled精选)
-│     Public · Active · 1.5MB
-│     Role: Distilled runtime that actually runs.
-│           Curated from mine-seed by Repository Curator.
-│           Clone + fill keys = running system.
-│     Watch: lags mine-seed = curator is behind
-│
-├── 🏛️ r1-archaeology          ← Civilization Memory (archaeology)
-│     Public · Warming · 310KB
-│     Role: How R1 grew into R2. Archaeology reports,
-│           evolution paths, knowledge lifecycle.
-│     Watch: last update > 7 days = memory atrophying
-│
-├── 🌱 r1-open-source-seed    ← Open Source Seed
-│     Public · Stale · 32KB
-│     Role: Minimal public seed for external use.
-│           Sanitized, no private configs.
-│     Watch: basically empty, needs attention
-│
-├── 📜 R1                     ← Civilization Philosophy
-│     Public · Dormant · ~0KB
-│     Role: Manifesto, architecture blueprints, why R1 exists.
-│           Website/marketing face of the civilization.
-│     Watch: dormant since R2 era began
-│
-├── 🧪 -                      ← Test / Scratch
-│     Public · Dormant · 0KB
-│     Role: Unknown, likely test repo
-│
-└── 🔑 coze-assets            ← Civilization Assets (PRIVATE)
-      Private · Unknown
-      Role: The key. All secrets, all configs.
-            Without it nothing recovers. With it, 30min rebuild.
-      ABSOLUTELY NEVER PUBLIC.
-```
+Current census scope: 23 repositories were visible under `zhangapple21-web` in the 2026-12-27 GitHub connection snapshot. This is not a census of every organization, owner, private repository or local asset in the wider ecology.
 
-### Data Flow Between Repos
+Rules:
+- A repository is a bounded domain/asset carrier, not automatically a subdirectory of another repository.
+- A documented relation is not automatically a runtime dependency; verify its source, consumer and evidence grade.
+- Public/private visibility, default branch and HEAD are time-sensitive Git facts; refresh them before acting.
+- Historical R1/R2 maps are evidence and design lineage, not current permissions or production state.
+- Do not clone, expose, copy or inspect sensitive repositories merely because an old map lists them. Follow current authorization and data-class rules.
+- Do not create a second map database. Connect existing maps through pointers, typed relations, evidence and freshness metadata.
 
-```
-coze-assets (private, keys)
-    │  (provides credentials, never leaves local)
-    ▼
-mine-seed (R2 HQ, everything starts here)
-    │
-    ├─ distill ──▶ ace_core     (curator picks runtime core)
-    │
-    ├─ archive ──▶ r1-archaeology  (mature findings get archived)
-    │
-    └─ publish ──▶ R1            (philosophy/website updates)
-                └──▶ r1-open-source-seed  (public seed)
-```
+## Historical Open Problems (not current status)
 
-### Cross-Repo Observation Principle
+> The following items are retained from an earlier runtime snapshot. Their current truth is unverified here. Do not rotate credentials, install packages, change providers, or alter runtime wiring based on this stale list; re-check the current source, owner authorization and runtime evidence first.
 
-- Each repo watches the others for changes
-- A stale repo is a problem, not just "inactive"
-- If mine-seed moves but ace_core doesn't → curator is down
-- If r1-archaeology doesn't update → knowledge not being distilled
-- Repos are organs, not silos
-
----
-
-## Open Problems (Known Gaps)
-
-- Heartbeat runs EnvSensor but doesn't run Awareness Loop (scan→question→task→miner not wired)
-- Awareness Loop investigation rules too narrow (only 6 categories, misses `new_files` etc.)
-- GitHub Models key expired (401) — need rotation
-- akshare not installed (falls back to Tencent API)
-- Provider Health not persisted across restarts (in-memory only)
-- No Explorer/Scout capability for autonomous asset discovery
-- Miner roles not differentiated (all miners are generic)
-- RoundTable not wired into Awareness Loop
+- Earlier snapshot: Heartbeat/EnvSensor and Awareness Loop wiring was incomplete.
+- Earlier snapshot: Awareness Loop investigation categories were considered too narrow.
+- Earlier snapshot: GitHub Models credential returned 401; current credential status is UNKNOWN and must not be inferred.
+- Earlier snapshot: akshare availability and Tencent fallback were noted; current dependency/runtime status is UNKNOWN.
+- Earlier snapshot: Provider Health persistence, Explorer/Scout capability, Miner role differentiation and RoundTable wiring were listed as gaps; current status requires fresh verification.
 
 ---
 
