@@ -108,30 +108,6 @@ ACE Runtime（当前层）
 
 ---
 
-> 编号说明：本协议编号顺延为 014；012 — DIGEST_STATE 与 013 — Cognitive Reconnection 已在本分支登记。编号唯一性以最终集成后的本索引为准。
-
-### 014 — Local–Cloud 共享边界协议（Local–Cloud Shared Boundary）
-
-- 来源：Local 现实接触层、Cloud 认知与守护层、Hidden Layer 最小信任边界设计
-- 核心：认知可以跨越边界，主权不能因认知或委托而转移；Local 最小披露；每个外部副作用可追溯到授权主体
-- 原则：理解不等于授权；能力不等于主权；委托不等于主权转移；Hidden Layer 是可审查的共享协议，不是秘密控制层
-- 现状：规范候选，正文见 `04_PROTOCOLS/LOCAL_CLOUD_SHARED_BOUNDARY.v1.md`；尚未证明实际执行路径已强制执行
-- 依赖：宪章层级、Egress Boundary、Capability Lease、WorkSlice、Outcome Receipt 与既有副作用执行门；逐项以真实调用链验证
-- 版本：1.0（protocol candidate）
-
-
-## 协议状态
-
-- 存活协议：11个
-- 死亡协议：0个
-- 新建协议：6个（存活协议、最小认知内核、词库演化、外部 Runtime 适配边界、执行纪律、关键节点交付）
-
----
-
-版本：0.2.0
-建立日期：2026-06-27
-更新日期：2026-09-05
-来源：老张164锚点考古 + R2 MVP设计考古 + ACE代码结构对齐
 
 ### 012 — 外部结构吞噬与熔炼协议（DIGEST_STATE）
 
@@ -158,3 +134,33 @@ ACE Runtime（当前层）
 
 - **模型上下文入口审计：** 见 docs/ACE_COGNITIVE_RECONNECTION.v1.md §19。当前正式路径已有 execution contract、Cognitive Charter、Constitution Hierarchy 与 Mirror Context 注入；尚未把 MemoryGateway、Lexicon、ROOT_STATE、关系锚点和地图索引组装进模型上下文。模型出站的通用 STRUCTURE/CAPABILITY sanitizer receipt 能力尚未形成；instruction_boundary 仅覆盖 CLI 指令文件，不是通用记忆/上下文脱敏器。最小编译器必须只读、bounded，并先解决内容哈希绑定的通用出站凭据。
 - **情境激活与预测反馈：** 见 docs/ACE_COGNITIVE_RECONNECTION.v1.md §§20–21。§20 规定认知芯片挂载坐标；§21 规定潜在记忆按意图/情境临时激活、形成有限工作集，以及未来期待作为候选预测、结果对照、失败反例回流和条件变化后的行为迁移。均沿用现有记忆、收据与治理路径，不新增协议编号、预测账本或记忆通道；当前仍为设计候选，不能据此宣称 Runtime 已实现。
+
+
+> 编号说明：本协议编号顺延为 014；012 — DIGEST_STATE 与 013 — Cognitive Reconnection 已在本分支登记。编号唯一性以最终集成后的本索引为准。
+
+
+### 014 — Local–Cloud 共享边界协议（Local–Cloud Shared Boundary）
+
+- 来源：Local 现实接触层、Cloud 认知与守护层、Hidden Layer 最小信任边界设计
+- 核心：认知可以跨越边界，主权不能因认知或委托而转移；Local 最小披露；每个外部副作用可追溯到授权主体
+- 原则：理解不等于授权；能力不等于主权；委托不等于主权转移；Hidden Layer 是可审查的共享协议，不是秘密控制层
+- 现状：规范候选，正文见 `04_PROTOCOLS/LOCAL_CLOUD_SHARED_BOUNDARY.v1.md`；尚未证明实际执行路径已强制执行
+- 依赖：宪章层级、Egress Boundary、Capability Lease、WorkSlice、Outcome Receipt 与既有副作用执行门；逐项以真实调用链验证
+- 版本：1.0（protocol candidate）
+
+
+
+## 协议状态
+
+- 既有登记协议：001–011（各项运行状态仍以对应实现与消费者证据为准）
+- 候选协议：012 DIGEST_STATE、013 Cognitive Reconnection、014 Local–Cloud Shared Boundary
+- 候选协议均为文档基线；不据此宣称完整生产接线或运行时强制执行
+
+
+---
+
+版本：0.3.0
+建立日期：2026-06-27
+更新日期：2026-12-27
+来源：老张164锚点考古 + R2 MVP设计考古 + ACE代码结构对齐
+
