@@ -53,7 +53,28 @@ This record separates what was directly inspected from what the supplied collect
 
 The supplied collection names `R1_RUIN_SKELETON/`. The earlier ACE chip-evolution report names `R1_CORE_COPY/core_copy/sandbox/`. The available A09 report names a historical local archive path for its source fragment. These paths may represent related snapshots, but their byte-level equivalence is **NOT_PROVEN**. Do not merge their contents or hashes as if they were one archive.
 
-The mine-seed evidence graph describes `R1_RUIN_SKELETON.zip` as a Telegram Saved Messages archive (reported as 10 MB / 190 files), while other reports quote local `R1_CORE_COPY` paths. The old URL `xiaoyao520921-ui/R1` referenced by the continuity archive returned GitHub 404 during this remote inspection. These may be different archive snapshots or extraction roots; no byte-level hash mapping is available. The 404 does not prove the historical repository never existed; it means that GitHub source was not directly inspectable through the current connection.
+The mine-seed evidence graph describes `R1_RUIN_SKELETON.zip` as a Telegram Saved Messages archive (reported as 10 MB / 190 files), while other reports quote local `R1_CORE_COPY` paths. The historical GitHub repository `xiaoyao520921-ui/R1` has now been directly confirmed and is readable through the current GitHub connection. Its public `main` branch contains an R1 LOCK SYSTEM tree with `00_ROOT_LINK/`, `01_KERNEL_MOUNT/`, `02_EXECUTOR/`, `03_PERSONA_MATRIX/`, `04_FREEZONE/`, and `05_LINKS/`; see §1.2. This is an additional concrete repository source, but it does not yet prove byte-level equivalence with `R1_RUIN_SKELETON.zip` or local `R1_CORE_COPY`. The earlier 404 statement was incorrect and is superseded by this direct inspection.
+
+### 1.2 Direct inspection of the historical R1 GitHub repository
+
+Repository: `xiaoyao520921-ui/R1`  
+URL: https://github.com/xiaoyao520921-ui/R1  
+Visibility: public · Default branch: `main` · Current connected permission: read-only  
+Repository ID: `1115573947`
+
+Directly inspected files on `main`:
+
+| Path | Observed content | Evidence boundary |
+|---|---|---|
+| `MIGRATION_GUIDE.md` | Describes R1 LOCK SYSTEM and the six directory layers: root link, kernel mount, executor, persona matrix, freezone and external links; includes Win/Mac/GPT/TG mount/alignment vocabulary | Repository-authored architecture/migration claims, not proof every described service was deployed |
+| `01_KERNEL_MOUNT/five_realms.loader.js` | Loads `00_ROOT_LINK/world_identity.token`, falling back to `config.example.json`, and parses JSON | Direct source code; no execution performed |
+| `01_KERNEL_MOUNT/security_policy.js` | Implements blacklist-first identity and universe checks, followed by optional whitelist admission | Direct source code; no security test or runtime validation performed |
+| `02_EXECUTOR/R1_Gateway.js` | Express/GraphQL gateway; loads config, security guard and file indexer; has narrator-state checks, relay ports and an admin execution endpoint | Direct source code; no server started and no endpoint invoked |
+| `02_EXECUTOR/R1_Executor.ps1` | Periodic health check, launcher/junction repair, log rotation, identity snapshot and reindex pulse loop | Direct source code; not executed |
+
+The latest visible commit inspected is `0c412b4d1ccb23ecc1d53333214f4f4fa9de9f53` (2026-01-15), titled “feat: align with B-Class intranet (172.20.0.0/16) and update network config”. The repository exposes `main` and several `codex/*` branches. This is direct confirmation that the repository exists and has a structured R1 implementation lineage; it is not proof that the old local runtime was healthy or that all assets in the supplied collection are present here.
+
+**Critical safety finding:** the inspected gateway source contains a privileged admin command path that can launch a destructive local purge workflow, and the migration guide / remote commander history describes remote format/cleanup operations. Treat these as hazardous historical code. Do not execute, deploy, or connect them to any current host. A separate security audit is required before any reuse. The root identity/config file was deliberately not opened because it may contain credentials or sensitive identifiers.
 
 ## 2. The distributed stack — preserve the layers
 
