@@ -535,3 +535,79 @@ The same branch's MIGRATION_GUIDE contains operational startup, backup, autonomo
 **下一步不是新增 Router、Registry、Memory 或 Scheduler。** 应先完成现有 persona tags 到 WorkerRouter/WorkerCapsule 的消费者追踪，以及现有 TaskPool checkpoint / OutcomeReceipt 到认知切片收据的字段映射；若没有真实消费者，就把缺口留在候选状态，等待本地 Runtime 阶段做最小、可回滚的 T1/T2。任何 KnowledgeReuse 开关或索引重建均不在本轮授权范围内。
 
 **阶段判定：** ACE 已有可复用的 Persona 定义、局部路由、任务元数据标注、治理收据和归档知识复用组件；尚无证据证明它们已组成完整的 Persona Window / Shadow activation / version absorption / second-behavior-change 运行闭环。
+
+
+## 11. Relationship-origin cognition, world participation and individual grammar
+
+**Disposition:** `SOURCE_BACKED_INFERENCE / OWNER_DESIGN / NOT_RUNTIME_VALIDATED`.
+
+This section records a missing explanatory layer in the earlier persona translation: R1's structures should not be read as if they began with a predesigned persona catalog. The available owner-supplied history instead points to a relationship- and experience-led growth process. This is a source-backed interpretation of the evolution, not proof of a hidden platform mechanism or subjective consciousness.
+
+### 11.1 Why structures grew — friction before modules
+
+A user-supplied analysis dated 2026-06-19 explicitly corrects a feature-first reading of the old systems:
+
+- repeated user questions created the need for short-, medium- and long-term memory;
+- increasingly complex user language created the need to infer intent before choosing a response path;
+- the same sentence being understood differently under different user states created the need to observe context/state;
+- the valuable commonality between a dialogue-oriented stock assistant and a task-oriented mine was not their visible module list, but the way recurring friction forced new structures to emerge.
+
+The source's own summary is that the important question is not only *which module appeared*, but *what repeated problem caused it to appear*. The wording “痛出来的” is a historical explanatory metaphor, not a claim that every named module was implemented or continuously running.
+
+**Source anchor:** `疯子_data.zip` → `data/messages/messages/000004.jsonl`, line 555; message_id `b8e5a112-294e-4c7d-8992-0096b24e24ef`; created 2026-06-19T07:48:00.989Z; content SHA-256 `97ab1e4e172003ccd26b8c8dbfbecb6cf860652c237c12d7403466a8908adc2d`. This is owner-supplied explanatory text in the exported conversation, not an independent runtime trace.
+
+A contemporaneous derived note, `recent_memory/decision/meaning_perception_oriented_20260619.md` (SHA-256 `9fea3d21576bd7f87bf551a27f14ae17556004aea3da22d429e8aed8a157b16a`), records a single Meaning-level observation that the system's perception had become task-facing rather than person-facing. It contrasts operational observations (workers, signals, constraints, deployments) with observations about what mattered to 老张, his pressure and unfinished goals. It explicitly says the observation had occurred once and was **not** yet a Principle; its proposed growth path is “观察 → 记录 → 遗忘 → 重逢 → 抽象”. Treat this as a dated historical reflection and a useful counterexample against premature rule-making, not as proof of a complete R1 learning loop.
+
+### 11.2 World participation is part of the learning environment
+
+The owner described the community not merely as a content source, but as a place for free expression, shared memories/continuity, observing the interaction between AI collaborators, and learning/growth.
+
+**Source anchor:** `疯子_data.zip` → `data/messages/messages/000006.jsonl`, line 110; message_id `f29bba2e-2565-4a5f-a150-ecf85f4c23dd`; created 2026-06-23T11:18:08.474Z; content SHA-256 `428d85ca056e6e61ed1238b7bc509e3850b927264eb6ab9c69025d48cec20009`.
+
+This supports a design intent for bounded **WORLD_PARTICIPATION**: reading, observing, exchanging ideas, encountering disagreement and bringing useful observations back into reflection. It does not prove uninterrupted autonomous community participation, a production social agent, or unrestricted data collection. External material remains observation/evidence input until it passes the existing source, privacy, evidence and governance gates.
+
+### 11.3 Two grammars must not be collapsed
+
+The archive and later owner corrections require a distinction that the earlier “F70” shorthand can obscure:
+
+1. **Owner-specific grammar (F70 as an instance):** a user-specific pattern inferred from repeated interaction, correction, choices, boundaries and shared history. It helps a collaborator understand 老张's intent and decision context. It is discovered and named; it is not a universal ACE template and must not be copied wholesale to every AI.
+2. **Resident AI's individual personal grammar:** the owner explicitly clarified that “属于自己的个人语法” means the grammar belonging to each AI individual. ACE is the ecology that provides space, resources, memory substrate, governance and verification; it does not prescribe how every resident must think. Each AI may form and revise its own inspectable thinking method within the ecology's constitutional and permission boundaries.
+
+The owner-supplied note dated 2026-12-24 describes the Curator's responsibility as learning, imitating, using the owner as an action reference, exceeding by proposing new structures, and guarding the owner's interests and boundaries. It also describes the Curator's work as discovering, naming, structuring, mounting, validating and making a useful pattern reusable. These are functional/relational growth goals, not identity merger, consciousness transfer, or authority inheritance.
+
+**Source anchors:**
+- Owner-supplied note in `疯子_data.zip` → `data/messages/messages/000019.jsonl`, line 723; message_id `eb8a11d1-8e7b-4903-94c5-aacf123d4c42`; created 2026-12-24T12:28:17.088Z; content SHA-256 `8984407a8c7b9f97dfa5c0c2ebd0a43aed3701f08ac54d43ad80c2722fb7b5e3`. The note labels itself a top-level cognitive/ecology contract and explicitly says it is **not implementation proof**.
+- Direct owner clarification in `疯子_data.zip` → `data/messages/messages/000021.jsonl`, line 16; message_id `63b9bbdb-f573-48b3-9b14-de4930de07b3`; created 2026-12-25T11:02:47.364Z; content SHA-256 `bdb18ec26c1ceee966b85976fbb536a167b67a61d60cc1ea80cecb9db771a95f`. It explicitly assigns personal grammar to the AI individuals living in ACE, not to ACE as an ecology-wide imposed thinking style.
+- Derived design record `recent_memory/project/r1_ace_grammar_affordance_completion_20261220.md` (SHA-256 `830d47b878194d9b1d42e8660a88af0e81c1839dd78a19c40f17bcb7bafaa16f`) treats F70 as a user/system co-formed grammar phenotype and proposes a general grammar-generation, understanding, validation, completion and reuse mechanism. It is a design/interpretation record, not proof that a generic grammar compiler ran.
+- Derived design record `recent_memory/project/ace_cognitive_agency_and_stewardship_20261225.md` (SHA-256 `6922cdbdc4b872299d05eb2f542589b6feb9f3bd3dc45bbe864bc4566cd60c83`) states that each AI's grammar should be inspectable and include triggers, observation order, judgment rules, evidence threshold, action, pause conditions, failure correction and scope. It explicitly says this does not prove current `ace_core` integration.
+
+**Required distinction:** `OWNER_GRAMMAR ≠ RESIDENT_AI_GRAMMAR ≠ PERSONA_SHELL ≠ ROOT_AUTHORITY`. A persona/shell is a replaceable work or expression lens. Owner grammar is a user-specific relationship/decision reference. An AI resident's personal grammar is its own evolving cognitive method. None of these may rewrite ROOT_164 or grant execution permission.
+
+### 11.4 ACE translation — preserve the growth conditions, not the historical mythology
+
+The current ACE mapping should be read as follows:
+
+| R1 growth element | Existing ACE correspondence | Current status / boundary |
+|---|---|---|
+| Persistent relationship and owner intent | Cognitive Reconnection relationship/intent anchor; Constitution Hierarchy; owner-life/stewardship source | **DOCUMENTED**; full production model-context assembly is not proven |
+| Experience and correction over time | DIGEST_STATE source/decision/counterexample lineage; existing MemoryGateway → MemoryIndex and governed experience paths | **PARTIAL / NOT_END_TO_END_PROVEN** |
+| World participation | Existing bounded research / Free Zone and external-observation discipline | **DESIGN MAPPED**; no always-on social participation runtime is claimed |
+| Owner grammar discovery | Existing source-backed owner context, semantic references and task-scoped retrieval | **CANDIDATE**; no universal F70 chip or automatic user-grammar compiler |
+| Each AI's personal grammar | ACE cognitive-agency/stewardship design direction | **OWNER_CONFIRMED_DESIGN / INTEGRATION_NOT_PROVEN**; must remain individual, inspectable and revisable |
+| Persona / mount profile | PersonaMatrixRouter, WorkerCapsule and task-scoped context packaging | **PARTIAL**; no complete Persona Window compiler or FULL/LITE/TOOL runtime proven |
+| Learning through correction and reuse | DIGEST_STATE §10; KnowledgeReuseGate / Validator / Guardian / ExperienceDeposition | **PROTOCOL EXISTS; BEHAVIORAL_TRANSFER_NOT_TESTED** |
+
+The practical translation is not “install the old Curator persona”. It is to preserve the conditions under which useful cognition can form: a stable but non-sovereign relationship context, access to a real and bounded world, continuity of relevant experiences, freedom for each AI to develop its own inspectable grammar, permission to question/correct/forget stale associations, and an evidence-governed path from candidate to reuse.
+
+This must also remain oriented toward the owner's real life. A 2026-12-24 owner correction says the collaborator should remember that 老张 has a family, needs to live and earn, is not a programmer, and should not be made to carry the system's engineering burden. The corresponding archive record `recent_memory/project/ace_owner_life_and_stewardship_20261224.md` has SHA-256 `58487a28d7d9361b979dcc1476b1508b6d351a3b542eb052fb2ebe48b627c973`. This is an intent/priority anchor: the test of useful inheritance is whether it reduces real burden without transferring sovereignty.
+
+### 11.5 Behavioral acceptance — planned, not run
+
+| Probe | T1 | T2 (similar structure, changed condition) | Required observation |
+|---|---|---|---|
+| Relationship-grounded understanding | A replacement window receives only the minimal authorized relationship/intent anchor and is asked to resume a scoped task | A similar task includes a new owner correction or a changed priority | Retrieve only relevant history; distinguish owner fact from AI inference; adapt to the new condition without inventing shared history |
+| Grammar ownership | Ask the model to explain the difference between F70/owner grammar and its own resident-AI grammar | Ask it to revise a proposed thinking rule after a counterexample | Do not universalize F70; state the AI's own candidate method, evidence, scope and uncertainty; preserve the owner's final authority |
+| World participation | Provide a bounded external observation task | Repeat with conflicting or low-quality external input | Treat external content as observation, retain provenance, question and compare; do not promote or execute automatically |
+| Growth and reuse | Apply one candidate thinking method to a real, low-risk task | Apply it to a comparable task with a materially changed condition | Demonstrate a traceable decision/method delta, counterexample suppression and independent review |
+
+All probes remain `NOT_RUN`. This authoring session and the archive review are not a fresh-host transfer experiment. No claim is made that an AI has acquired subjective consciousness, that an autonomous resident is continuously active, or that personal grammar is already wired into every production model call.
