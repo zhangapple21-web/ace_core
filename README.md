@@ -1,4 +1,4 @@
-# ACE — Autonomous Cognitive Ecology
+# ACE Core — Continuity Runtime & Governance
 
 > This repository carries the current ACE runtime and its governed engineering assets within a longer-lived digital ecology. The ecology is the continuity-bearing whole; the name ACE, its runtime, repositories, models, providers and devices are replaceable forms or carriers—not the immutable root of that whole.
 
