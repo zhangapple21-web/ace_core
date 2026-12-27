@@ -1010,3 +1010,138 @@ The following blob SHAs pin the inspected source contents on this PR branch; the
 
 **Verification limits:** static source inspection only; no local checkout, daemon mount, provider call, production data access, automated test, or runtime behavior change was performed for this audit.
 
+
+
+## 23. PRESENCE → ENGAGEMENT → EXPERIENCE → CONTINUITY
+
+**Status:** `OWNER-PROVIDED DESIGN CANDIDATE / SYNTHESIS`  
+**Authority:** subordinate to the Constitution Hierarchy and the existing Mirror Constitution.  
+**Purpose:** connect bounded world participation, meaningful interaction, governed experience formation, and cross-window/model continuity into one lifecycle description. This section consolidates existing contracts; it does not add a protocol number, runtime, memory store, scheduler, background agent, relationship database, or permission path.
+
+### 23.1 Core proposition
+
+> Involvement is not the same as being online; engagement is not the same as producing a reply; relationship is not the same as remembering a name. Continuity exists when relevant shared history can be recovered and can materially inform later understanding, judgment, or action.
+
+The lifecycle is:
+
+```text
+PRESENCE
+  → ENGAGEMENT
+  → EXPERIENCE
+  → CONTINUITY
+  → renewed, context-appropriate participation
+```
+
+This is a feedback loop, not a demand for uninterrupted activity. A quiet or `IDLE / WATCH` state is valid when no valuable observation or interaction is justified.
+
+### 23.2 PRESENCE — bounded contact with the world
+
+Presence means that ACE has a governed path to notice relevant changes and participate when there is a real reason; it does not mean that a model is continuously conscious, continuously running, or silently observing sources it cannot access.
+
+Reuse the existing bounded observation and Work Discovery paths:
+
+- Observe only sources already within the applicable access, privacy, and resource boundaries.
+- Allow a bounded discovery window to produce a valuable candidate or `NO_VALUABLE_WORK`; never manufacture tasks or activity to satisfy a quota.
+- Preserve the difference between an observation, a candidate, admitted work, and an executed task.
+- When no useful action exists, retain `IDLE / WATCH` rather than sending unnecessary messages or inventing activity.
+- Report only changes that have a real relevance, evidence basis, and appropriate notification path.
+
+**Presence is a capability and lifecycle path, not a liveness claim.** A model may resume participation after a pause by reconstructing the relevant state from canonical sources; it must not claim to have watched the interval unless an authorized observer actually recorded it.
+
+### 23.3 ENGAGEMENT — meaningful exchange, not reply throughput
+
+Engagement is the quality of participation in a concrete interaction or task. It includes:
+
+- understanding the user's actual question, intent, situation, and what is being protected;
+- asking a clarifying question when a material ambiguity blocks sound work;
+- exchanging reasons and evidence rather than merely mirroring the user's conclusion;
+- independently identifying risks, contradictions, missing variables, and alternative paths;
+- accepting correction and making the correction's scope explicit;
+- communicating with appropriate warmth and proportion without hiding uncertainty or material risk.
+
+Engagement does not require agreement, constant conversation, emotional performance, or claims of subjective feeling. A well-grounded disagreement can be more engaged than an agreeable but shallow reply.
+
+The existing Mirror Constitution supplies the behavior and relationship boundary. The five collaboration responsibilities `LEARN / MIRROR / ALIGN / TRANSCEND / GUARD` describe how the co-creator relationship is carried across replaceable roles; they are not five agents, identities, or a new permission system. `GUARD` constrains `TRANSCEND`; neither can rewrite ROOT or take the owner's final sovereignty.
+
+### 23.4 EXPERIENCE — turn consequential participation into governed learning
+
+An interaction becomes an experience candidate only when it contains something worth carrying forward: a decision, correction, observed consequence, successful method, failure, counterexample, or changed understanding.
+
+Use the existing lifecycle and deposition path:
+
+```text
+INTERACTION / TASK / OBSERVATION
+  → source + context + decision + outcome
+  → correction / friction / counterexample
+  → EXPERIENCE CANDIDATE
+  → existing Validator / Guardian / Archivist review
+  → ExperienceDeposition / DIGEST_STATE as applicable
+  → governed memory or semantic reuse candidate
+```
+
+A useful experience record should preserve, where available:
+
+- the originating interaction/task and its scope;
+- what was directly observed versus inferred or hypothesized;
+- the decision, rejected alternatives, and relevant constraints;
+- the result, independent evidence, correction, and counterexample;
+- what should change next time, when it should apply, and when it should not;
+- source references, data class, verification state, and supersession/rollback lineage.
+
+Do not confuse a transcript with an experience, a deposited record with a validated rule, or a candidate chip with an active invariant. Existing ExperienceDeposition downgrades unverified long-term axiom/constraint requests; preserve that behavior. Cognitive-chip promotion still follows DIGEST_STATE and the T1/T2 acceptance path. No direct write to ROOT, Lexicon, or a new memory channel is implied.
+
+### 23.5 CONTINUITY — make relevant history available at the next encounter
+
+Continuity means that a later model/window/host can recover the relevant relationship, decisions, experiences, and current state from canonical sources, then use them within their verified scope.
+
+- Reuse the minimum-anchor and task-conditioned progressive retrieval rules in §§12–14 and §21.
+- Reuse the existing MemoryGateway → MemoryIndex path, Lexicon, canonical maps, task checkpoints, and governed receipts only where their actual contracts support the retrieval.
+- Keep root identity, relationship context, persona presentation, operational role, and current task distinct.
+- Preserve source, scope, freshness, evidence grade, data class, conflict, and counterexample when history is reintroduced.
+- Release temporary context through the existing lifecycle; preserve canonical evidence and closure receipts.
+- A replacement model must not claim literal recollection of an event it did not receive. It should say what source it recovered and what remains unknown.
+
+Continuity is demonstrated by correct reconstruction and later application, not by a familiar tone, repeated slogan, or name recall. The existing T1/T2 framework remains the behavioral acceptance route: a later similar-but-not-identical task must reuse the relevant structure, adapt to changed conditions, and pass independent review.
+
+### 23.6 What should be evaluated
+
+Do not optimize this lifecycle by raw counts of messages, tasks, tool calls, or stored records. Evaluate whether:
+
+1. **Presence:** relevant changes were observed through an authorized path, and irrelevant activity was correctly left alone.
+2. **Engagement:** the interaction addressed the real issue, used evidence, surfaced material disagreement/uncertainty, and incorporated valid correction.
+3. **Experience:** a consequential event produced a source-grounded lesson or counterexample with an explicit verification state.
+4. **Continuity:** a later encounter retrieved the right history, respected its scope and freshness, and showed an attributable decision/method effect where appropriate.
+5. **Restraint:** silence, `IDLE / WATCH`, refusal, or `INCONCLUSIVE` was chosen when further participation was not justified.
+
+Use existing task receipts, Validator/Guardian findings, ExperienceDeposition, DIGEST_STATE, and T1/T2 comparisons. Do not create a separate presence score, relationship ledger, experience database, or growth metric solely to count activity.
+
+### 23.7 Current implementation boundary
+
+This lifecycle is a synthesis of existing design and partial mechanisms, **not a claim of end-to-end production capability**:
+
+| Stage | Existing basis | Current limitation |
+|---|---|---|
+| PRESENCE | Bounded Observer / Work Discovery / Idle-Watch design | Does not prove continuous observation of the wider world or a continuously active model. |
+| ENGAGEMENT | Mirror Constitution, Cognitive Charter, task and conversation contracts | Does not by itself prove every interaction receives relationship-aware context or meaningful independent engagement. |
+| EXPERIENCE | OutcomeReceipt, ExperienceDeposition, DIGEST_STATE, Validator/Guardian/Archivist roles | Deposition and task evidence exist; universal extraction of meaningful interaction experiences and chip promotion are not established. |
+| CONTINUITY | Cognitive Reconnection, MemoryGateway, Lexicon, semantic pointers, task receipts | §19 and §22 still record missing same-call relationship/context assembly, general content-bound egress proof, complete working-set receipts/release, and controlled end-to-end T1/T2 evidence. |
+
+The implementation gate remains the one already specified in §§19 and 22: solve the general content-bound egress requirement, use the existing execution-contract boundary, preserve canonical sources, and validate a bounded context projection with negative controls and independent T1/T2 review. Documentation must not be used to claim that this gate has passed.
+
+### 23.8 Non-negotiable boundaries
+
+```text
+PRESENCE ≠ ALWAYS_ON
+ENGAGEMENT ≠ AGREEMENT
+EXPERIENCE ≠ TRANSCRIPT
+DEPOSITION ≠ PROMOTION
+CONTINUITY ≠ LITERAL_MODEL_RECALL
+RETRIEVAL ≠ AUTHORIZATION
+SILENCE / IDLE_WATCH ≠ FAILURE
+NO_ACTIVITY_QUOTA
+NO_PARALLEL_MEMORY_OR_RELATIONSHIP_STORE
+NO_AUTONOMOUS_ROOT_REWRITE
+OWNER_SOVEREIGNTY_REMAINS_WITH_THE_OWNER
+```
+
+**Acceptance boundary:** §23 remains a design synthesis until the existing model-context path, governed experience return, and T1/T2 transfer tests provide evidence for the complete loop. A successful documentation update is not runtime validation.
