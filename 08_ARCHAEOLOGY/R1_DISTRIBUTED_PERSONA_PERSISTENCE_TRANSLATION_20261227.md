@@ -297,7 +297,7 @@ A temporary co-load must expire at task closure. Return only verified state delt
 | Shadow-Layer Memory | 潜在语义映射、触发条件、来源指针、反例、检查点与历史收据 | **DESIGN MAPPED / PARTIAL IMPLEMENTATION**；现有 Lexicon、MemoryGateway、TaskPool checkpoints、receipt paths 分别承载部分职责 | 不新增 Shadow 数据库或第二 MemoryIndex；生产记忆仍走 MemoryGateway → MemoryIndex；历史 Shadow dominant override 不继承 |
 | v2/v3 芯片 → 框架 | DIGEST_STATE §10 的芯片契约 + 多芯片组合/框架引用 | **PROTOCOL CANDIDATE**；当前四颗芯片仍为 CANDIDATE / NOT_TESTED | 框架先作为可审阅的组合关系，不先造新 Schema、Registry 或 Runtime |
 | 版本吞噬 | DIGEST_STATE 的来源、canonical address、lineage、supersedes、验证与行为复用 | **PROTOCOL BASELINE EXISTS**；端到端生产吞噬链尚未证明 | 新版必须说明吸收了什么、拒绝了什么、保留了什么、如何回滚 |
-| 自由区 | Free Zone research / FreeZoneAutonomy | **EXISTING BOUNDED IMPLEMENTATION**；源码将其描述为 rooted in sandbox 的 bounded autonomous turn | 自由区可探索；跨入正式层仍需既有准入和治理，不把沙箱自治等同于生产自治 |
+| 自由区 | ACE Free Zone research / FreeZoneAutonomy（仅作 ACE 侧职责映射，不推定与 R1 04_FREEZONE 同构） | **ACE SIDE: EXISTING BOUNDED IMPLEMENTATION；R1 SIDE: REPO CONTENT IS OPERATIONAL/INCOMPLETE** | ACE 自由区可探索；R1 当前目录实物含紧急备份、管理会议页和运维脚本，不能仅凭目录名认定为开放式实验区；跨界仍需既有准入和治理 |
 | 守夜人 | Guardian + 独立 Validator / Observer / Archivist 职责 | **EXISTING ROLE STRUCTURE**；不能由角色存在推断所有芯片生命周期均已接线 | Validator 检查证据与结果；Guardian 守边界/治理；Archivist 保留谱系；不得合并为 Shadow 超级覆盖权 |
 
 **证据提醒：** 裸壳生成器、v1-FULL/LITE/TOOL、Shadow-Layer Memory 的具体历史配置，当前仍以用户提供的集合/考古报告为来源；本节映射不宣称已直接读取全部 R1 原始 JSON 或恢复其真实执行代码。
@@ -382,3 +382,68 @@ SOURCE_VERSION
 5. **禁止事项：** 不新增第二 MemoryIndex、第二 Chip Registry、第二 Persona Router、第二 Scheduler、独立 Shadow 数据库或全权“守夜人”人格；不改 ROOT、不合并 PR、不触碰 main。
 
 **阶段判定：** R1 的生成、压缩、谱系和边界治理思想已映射到 ACE 现有协议与组件；当前成果是可审阅的结构继承候选，不是运行时能力交付。
+
+## 9. R1 当前 main 的目录实物差异与安全观察（2026-12-27）
+
+**Evidence class:** FACT_REPO_TREE + FACT_STATIC_SOURCE; no scripts or endpoints executed.
+
+### 9.1 Migration guide vs current root tree
+
+The current xiaoyao520921-ui/R1 main root listing returned:
+
+```
+00_ROOT_LINK/
+01_KERNEL_MOUNT/
+02_EXECUTOR/
+04_FREEZONE/
+05_LINKS/
+```
+
+The current root listing does **not** contain 03_PERSONA_MATRIX/, although MIGRATION_GUIDE.md describes that directory as part of the six-part R1 LOCK SYSTEM. A direct directory lookup for 03_PERSONA_MATRIX returned 404. This is a concrete documentation/repository-tree mismatch, not proof that persona assets never existed; they may be in another branch, prior commit, archive, or external collection.
+
+The current 00_ROOT_LINK/ listing contains mainline.timeline and world_identity.token. The token was deliberately not opened. The timeline contains dated self-reported WIN-164 ... ALIVE and aligned broadcast entries; these are repository log statements, not independent process-health evidence.
+
+### 9.2 What the current R1 04_FREEZONE/ actually contains
+
+The inspected directory listing includes:
+
+- emergency_backup.ps1;
+- backups/EMERGENCY_20260115_155232/, containing a copy of five_realms.loader.js, a timeline file and a world_identity.token (token not opened);
+- meeting_site/index.html.
+
+Therefore, the current repository's 04_FREEZONE name is **not sufficient evidence** that this directory is the same thing as ACE's bounded Free Zone research/sandbox. Its current visible contents include emergency backup and operational-control artifacts. Preserve the conceptual distinction until historical lineage and intended function are independently recovered.
+
+### 9.3 Public hard-coded admin credential and destructive control surface
+
+Static inspection of 04_FREEZONE/meeting_site/index.html found:
+
+- a browser-side triggerAction() function that posts to /admin/execute;
+- a hard-coded key field embedded in the client-side request body;
+- a UI control labelled as a network-wide one-click format action;
+- a command value SYS_PURGE_AND_FORMAT selected for the purge action.
+
+The exact credential value is intentionally omitted from this record. Because the repository is public, treat the embedded credential as **EXPOSED / COMPROMISED UNTIL VERIFIED**. A credential placed in browser-delivered JavaScript is not a secret boundary. The endpoint and purge path were not called; no key, service, host, or node was accessed.
+
+**Required owner/security follow-up outside this read-only archaeology pass:**
+1. Identify whether the corresponding gateway/service is still deployed or reachable.
+2. Revoke/rotate the exposed credential at the service side; do not rely on deleting the visible string alone.
+3. Review server-side authorization and ensure destructive operations require strong server-side authorization, narrow scope, explicit approval and an auditable recovery path.
+4. Decide whether the public repository history needs a governed secret-removal procedure. Do not rewrite R1 history from this read-only connection.
+5. Keep all legacy remote execution, purge, format, backup and broadcast scripts unexecuted until separately reviewed.
+
+### 9.4 Other directory inventory and execution boundary
+
+- 02_EXECUTOR/ currently lists FileIO_Channel.js, R1_Executor.ps1, R1_Gateway.js and Remote_Commander.ps1. Only the previously documented static reads remain in scope; no PowerShell executor or remote commander was run.
+- 04_FREEZONE/ includes emergency_backup.ps1; it was not opened or run.
+- 05_LINKS/ currently lists Network_Bridge.ps1 and win_broadcast.ps1; neither was opened or run.
+- The inspected FileIO_Channel.js defines a local file indexer using configured data directories, extension/size filters, a watcher and search. Static inspection does not establish its deployed paths, actual watched data, or service health.
+
+### 9.5 Consequence for the R1 → ACE translation
+
+1. Keep the R1 six-directory structure as a migration-guide design description, not a verified current tree.
+2. Keep 03_PERSONA_MATRIX and the missing persona source files as NOT_FOUND_ON_CURRENT_MAIN / SEARCH_OTHER_REFS; do not reconstruct their content from folder names.
+3. Do not equate R1 04_FREEZONE with ACE Free Zone solely by name. ACE's Free Zone mapping remains an ACE-side architectural analogy, not a verified one-to-one lineage.
+4. Treat the exposed browser-side admin credential and destructive command surface as a blocking security concern for any future code reuse.
+5. No R1 file, credential, service, process, host, node, remote command, backup operation, purge or format action was modified or executed.
+
+**Updated evidence disposition:** current R1 source inspection has improved the repository-tree and security picture, but has also exposed a migration-guide mismatch and a credential-handling risk. These findings narrow what may safely be inherited; they do not invalidate the transferable ideas of detachable shells, version lineage, bounded exploration, or provenance-preserving cognition.
