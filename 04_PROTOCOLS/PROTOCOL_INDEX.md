@@ -105,6 +105,7 @@ ACE Runtime（当前层）
 - 现状：存活，实现于 `core/delivery_protocols.py`，由 `TaskPool`、`Validator`、`Guardian` 在既有生命周期边界消费
 - 模板：`WORK_CONTRACT_TEMPLATE.json`、`EVIDENCE_PACKET_TEMPLATE.json`、`RELEASE_RECEIPT_TEMPLATE.json`
 - 版本：1.0
+- **意图到现实交付与减负目标：** 相关工作流见 `docs/INTENT_DELIVERY_PROTOCOL.md` §§1–6。§6 将 owner-directed intent、授权内日常判断、现实减负、经济实验真实性和端到端验收映射到现有 Intent/TaskPool/Lease/Worker/Validator/Receipt/Experience 路径；仅为设计候选，不新增协议编号、调度器、任务池或评分字段，当前实现缺口按文中分层披露。
 
 ---
 
