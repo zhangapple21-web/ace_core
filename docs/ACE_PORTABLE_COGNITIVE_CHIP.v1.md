@@ -36,6 +36,7 @@ Read the four payloads in order. Keep each source reference and epistemic label 
 - `AGENTS.md` — operating manual and pre-action gate.
 - `docs/ACE_COGNITIVE_RECONNECTION.v1.md` — reconnection and context boundaries.
 - `04_PROTOCOLS/DIGEST_STATE.v1.md` §10 — conflict-derived Cognitive Chip acceptance contract.
+- `08_ARCHAEOLOGY/COGNITIVE_CHIP_EXTRACTION_BATCH_001_20261227.md` — first owner-direction-backed decision-invariant candidates. Load only when the current task needs those candidate rules; this is an archaeological evidence receipt, not a production registry or validated memory.
 
 Epistemic status: `USER_ONTOLOGY + SOURCE_REFERENCED_DESIGN`. These pointers must be resolved against the actual current repository ref before operational interpretation.
 
