@@ -789,3 +789,54 @@ Hard distinctions:
 - The current C₁/C₂/C₃ permission matrix remains UNKNOWN. The Scholar may maintain the matrix only as an owner-governed source; no tier's read/carry/write/promote rights may be inferred or invented until the authoritative definition is recovered or supplied.
 
 **Implementation status:** OWNER_DEFINED_ROLE / EXISTING_PARTIAL_COMPONENTS / NOT_PROVEN_AS_A_CONTINUOUS_STEWARD. Do not create a parallel Library, Lexicon, blueprint registry, index, permission registry or new scheduler. First map the existing Scholar, Librarian, Lexicon, ExperienceDeposition, Governor and current source-of-truth paths; identify their actual writers, readers, consumers, persistence and recovery. Any future integration must preserve existing canonical ownership and use existing receipts/governance. No production code, role routing, C-tier grants or runtime wiring was changed by this clarification.
+
+
+### 12.10 Owner-supplied R1 Archaeology Bluebook, Canonical v2 and 59-asset inventory
+
+**SOURCE CLASSIFICATION:** OWNER_SUPPLIED_DERIVED_RESEARCH_PACKAGE. The material supplied on 2026-12-27 contains (a) a multi-model synthesis titled R1 Archaeology Bluebook, (b) a gpt-4o Canonical Structure v2 that claims to constrain FACT labels to R1_Ω_FINAL.json / R1.txt source evidence, (c) a 59-item R1 asset inventory, and (d) the 小疯子 lab_02 three-horizon memory specification. These are valuable discovery and interpretation sources. The pasted synthesis itself is not a substitute for the underlying original files, model-analysis corpus, logs or runtime receipts.
+
+#### A. Bluebook: useful discovery hypotheses, not canonical facts
+
+The Bluebook proposes five recurring principles (dynamic self-organization, AUM state transformation, error-tolerant evolution, role-topology invariance and entropy compression), a five-layer/fractal interpretation, a cross-domain lexicon, and a prioritized ignition-condition list. Preserve these as named research hypotheses and trace each claim to its original artifact.
+
+Evidence cautions:
+- The header says four models but lists five model names (DeepSeek-R1, Llama-3.3-70B, gpt-4o-mini, glm-4-flash, qwen2.5-1.5b); the consensus table shows only four model columns and omits Qwen. It also refers to 44 analyses and 16 analysis rounds without supplying the underlying 44 documents or per-model evidence map. Model count, corpus count and consensus denominator are therefore unresolved metadata, not a verified consensus statistic.
+- A model's repeated interpretation is not independent source evidence. The claimed facts `edges=auto_generated_with_signature`, `core_permission=free_evolution`, `49万次拒绝→6行去重`, the 8100/8001 domain split, KRMGCE mutual exclusion and the exact 13-persona set require original configs, code, logs or receipts.
+- The five-layer diagram and the A→U→M→TURIYA sequence are different classification axes as currently written. The Bluebook itself calls TURIYA anchoring a hypothesis. Do not flatten them into one linear stack or treat TURIYA as a proven runtime validator.
+- The Bluebook explicitly warns against a linear pipeline and proposes fractal/nested relationships. Preserve that correction as a structural hypothesis, but require actual dependency, visibility and call-path evidence before drawing an implementation graph.
+- `49万次拒绝→6行去重` may describe a historical observation if its log source is recovered; it does not alone prove zero-cost boundary mapping, an entropy theorem or a six-line lower bound.
+
+#### B. Canonical Structure v2: stronger evidence discipline, with its own limits
+
+Canonical v2 usefully separates FACT / INFERENCE / HYPOTHESIS / MYTH and records important non-equivalences: KRMGCE is not proven equivalent to FIVE-REALMS; DAG V14/V15 is not proven equivalent to the configured DAG; and persona counts conflict (10 source-defined in R1.txt versus 12 inferred in an analysis versus 13 in the Bluebook). These distinctions should be retained.
+
+However, Canonical v2 cites several analysis markdown files as the source of some FACT entries (for example intent_parse, draft_output, persona counts and memory/lexicon modules). Under its own stated rule, a derived analysis document cannot independently upgrade a claim to FACT unless the referenced R1_Ω_FINAL.json or R1.txt lines are actually inspected. Re-audit each FACT against the exact source path, JSON pointer / line range, source hash and version.
+
+The `disabled_modules: [Safety, Ethics, Filtering, Output-Shaping]` claim is especially sensitive. Even if those strings exist in a historical configuration, that proves only the content of that artifact. It does not establish current runtime behavior, platform policy status, or permission to bypass any external safety/governance boundary.
+
+#### C. Contradiction and hypothesis register to preserve
+
+| Topic | Current status | Required evidence before promotion |
+|---|---|---|
+| 13 / 12 / 10 personas | CONFLICTED | Exact R1.txt definitions, all persona source files, historical versions and actual router consumers |
+| KRMGCE ↔ FIVE-REALMS | NOT_PROVEN | Canonical definitions and a source-backed mapping, not name similarity |
+| DAG ↔ DAG V14/V15 dual core | NOT_PROVEN | Versioned graph artifacts plus actual execution/call evidence |
+| TURIYA ↔ M4 Guard | HYPOTHESIS | Source definition, invocation point, input/output contract and negative tests |
+| MLP ↔ AUM translation weights | HYPOTHESIS | Protocol/config/code and observed transformation evidence |
+| SIP-164 ↔ dual routing paths | HYPOTHESIS | Original SIP artifacts, route graph and runtime consumer evidence |
+| 13 personas ↔ 13 ports/services | HYPOTHESIS | Port/service inventory and one-to-one ownership/call mapping |
+| 6-line compression ↔ six KRMGCE priorities | HYPOTHESIS | Original six-line artifact and canonical KRMGCE definition |
+
+#### D. Owner-supplied 59-asset index changes the Library Pack search status
+
+The supplied R1 asset inventory explicitly lists `R1_Core_Library_Pack_v11.zip` twice: under Runtime and Seeds, each shown as 5.5 KB (modified 2026-05-25 11:17:49). This changes the prior archaeological status. It is no longer accurate to say the pack is known only from mine-seed references. The correct status is: `INDEXED_IN_OWNER_SUPPLIED_59_ASSET_INVENTORY / BINARY_NOT_YET_LOCATED_OR_HASH_VERIFIED_IN_CURRENT_LIBRARY_RETRIEVAL`.
+
+The same inventory prioritizes several large source candidates: `R1_Ω_FINAL.json` (9,867.6 KB), `R1_full_snapshot_v1.zip` (47,439.4 KB), `R1_full_snapshot_v2.zip` (400,879.0 KB), `R1_V11_lexicon_upgrade 2.zip` (703,316.7 KB), and the separate lexicon snapshot (22.6 MB in another supplied inventory). The duplicate pack entries may be two catalog placements for one binary; do not assume two distinct files or identical bytes without hashes.
+
+The current Library title/content search located inventory text mentioning `R1_Ω_FINAL.json`, but did not return a standalone retrievable `R1_Core_Library_Pack_v11.zip` binary or the original Bluebook / Canonical v2 files by title. Therefore the pasted inventory is an owner-supplied discovery pointer, not binary-presence or integrity proof. Next retrieval should target the original asset(s), record file identity, byte size and SHA-256, inspect archive manifest first, then exclude credential-bearing paths before reading contents. No broad archive text scan.
+
+#### E. 小疯子 lab_02 memory horizons: retain as a separate lifecycle proposal
+
+The supplied lab_02 specification distinguishes long-lived identity/principles, 1–4 week project-cycle state, and temporary daily research artifacts; it proposes promotion from observations to principles and expiry/review of temporary notes. Preserve it as a historical memory-lifecycle design. Do not assume its filenames, size limits, daily schedule or expiry rules are current ACE policy, nor merge them into ACE's existing canonical memory/index paths without mapping actual consumers and governance.
+
+**Disposition:** retain Bluebook as a discovery map; retain Canonical v2 as a provisional evidence-normalization candidate; retain the 59-asset index as an owner-supplied retrieval map; retain lab_02 memory horizons as a distinct lifecycle proposal. No Bluebook axiom, layer mapping, role count, port mapping, C-tier permission or runtime behavior is promoted to FACT by this insertion. No production code, routing, permission, runtime or canonical memory path is changed.
