@@ -748,3 +748,44 @@ A further historical Library item, `r1-continuity-backup-main.zip` (uploaded to 
 These materials support a historical design tendency toward **open observation, bounded modification, explicit role permissions, governed acceptance and traceable projection**. They are conceptually adjacent to the current envoy/Library/Mengpo design.
 
 They do **not** define C1/C2/C3. In this archive, standalone lowercase `c1`, `c2`, `c3` hits are candidate IDs in decision/observability examples, not permission tiers. The Root/Admin/User and Builder/Keeper/Teacher models are separate permission vocabularies with different scopes; do not relabel either as C1/C2/C3 without an owner-confirmed source mapping.
+
+
+### 12.9 Owner clarification: Scholar as the persistent knowledge steward; Mengpo as the return gate
+
+**OWNER CLARIFICATION — 2026-12-27**
+
+ACE must not consist only of execution workers and auditors/validators. It also needs a persistent role responsible for maintaining the ecology's knowledge assets: Library materials, Lexicon, blueprints, protocols, maps and indexes. This is a continuing stewardship responsibility, not a one-off summarization task and not a new runtime or independent agent by default.
+
+The owner's intended division is:
+
+| Responsibility | Scholar / Knowledge Steward (学霸) | Mengpo (孟婆) |
+|---|---|---|
+| First understand intent | Identify **for whom**, **why**, and **which world / responsibility window** the knowledge is intended. | Evaluate the receiving world's current capacity and boundary when material is proposed to return. |
+| Knowledge maintenance | Organize, deduplicate, compare, name, classify, index and distill; maintain relationships among Library, Lexicon, blueprints, protocols and maps. | Does not replace knowledge curation or become the general librarian. |
+| Permission-aware preparation | Maintain and apply the owner-approved C₁/C₂/C₃ permission model; prepare separately scoped readable, learnable, discussable and carryable slices. | Decide whether the proposed slice may cross back to the named destination now. |
+| Adaptation | Prepare a destination-appropriate representation while retaining the source and transformation lineage. | Allow, intercept, redact, down-weight, transform, quarantine or defer according to destination bearability and boundary. |
+| Evidence and lifecycle | Preserve provenance, counterexamples, versions, conflict links, change history and rollback references. | Preserve the return decision and its rationale; a transformed or deferred copy must not erase the source. |
+| Authority boundary | Curation, indexing and preparation do not grant carry, write, execution or promotion authority. | A return approval is not a grant of arbitrary use, write, execution or promotion authority. |
+
+The intended flow is:
+
+INTENT → AUDIENCE / PURPOSE / DESTINATION → LOCATE SOURCE → CURATE & COMPARE → PERMISSION-SCOPED SLICE → PREPARE FOR DESTINATION → MENGPO RETURN GATE → DESTINATION RECEIPT → SEPARATELY AUTHORIZED USE
+
+Hard distinctions:
+
+- SCHOLAR_CURATES ≠ SCHOLAR_GRANTS_CROSS_WORLD_PASSAGE
+- LIBRARY_READ ≠ CARRY_PERMISSION
+- CARRY_PERMISSION ≠ WRITE_PERMISSION
+- RETURN_ALLOWED ≠ EXECUTION_OR_PROMOTION_AUTHORITY
+- TRANSFORMED_COPY ≠ REPLACEMENT_OF_SOURCE
+- INDEXED ≠ VERIFIED
+
+**Existing ACE lineage (SOURCE_VERIFIED at the inspected PR branch):**
+
+- core/persona_matrix_router.py already distinguishes scholar (knowledge_distill, currently summarized as summarize/structure/notes/protocol organization) from librarian (retrieval, currently document/version lookup and wayfinding). The current Scholar rules are narrow (“only record/summarize”); they do not yet express the owner's persistent stewardship scope. The current Librarian is explicitly retrieval-only (“do not write code, only point the way”). These are useful role seeds, not proof that the complete steward role is implemented.
+- core/lexicon.py provides a persistent concept store with categories, related concepts, examples, source fields and basic search/classification/suggestions. It is not, by itself, a complete governed encyclopedia or cross-world Library.
+- core/lexicon/lexicon_categories.py provides a domain/type/attribute taxonomy. Its category levels must not be confused with C₁/C₂/C₃ permission tiers.
+- core/experience_deposition.py persists task-derived knowledge under 09_KNOWLEDGE; core/governance/knowledge_governor.py provides knowledge admission and placement decisions. These are existing knowledge lifecycle components, not evidence that a single persistent Scholar currently orchestrates all Library/Lexicon/blueprint/index maintenance.
+- The current C₁/C₂/C₃ permission matrix remains UNKNOWN. The Scholar may maintain the matrix only as an owner-governed source; no tier's read/carry/write/promote rights may be inferred or invented until the authoritative definition is recovered or supplied.
+
+**Implementation status:** OWNER_DEFINED_ROLE / EXISTING_PARTIAL_COMPONENTS / NOT_PROVEN_AS_A_CONTINUOUS_STEWARD. Do not create a parallel Library, Lexicon, blueprint registry, index, permission registry or new scheduler. First map the existing Scholar, Librarian, Lexicon, ExperienceDeposition, Governor and current source-of-truth paths; identify their actual writers, readers, consumers, persistence and recovery. Any future integration must preserve existing canonical ownership and use existing receipts/governance. No production code, role routing, C-tier grants or runtime wiring was changed by this clarification.
