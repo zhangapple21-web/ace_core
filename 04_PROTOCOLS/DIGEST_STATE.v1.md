@@ -9,7 +9,7 @@
 
 ## 0. ACE Archaeology for Evolution — purpose-level method
 
-**Owner direction (2026-12-26): ACE is the present subject; R1 is a historical source.** Archaeology is not the reconstruction of a former system. It is the discovery and transformation of underused structures that can improve ACE's present and future ability to judge, act, learn, and remain continuous.
+**Owner direction (refined 2026-12-27): the continuity-bearing ecology in its present reality is the subject; ACE is the current project/runtime label, and R1 is a historical source.** Archaeology is not the reconstruction of a former system. It is the discovery and transformation of underused structures that can improve ACE's present and future ability to judge, act, learn, and remain continuous.
 
 The six-stage method is the outer purpose-level loop for archaeology. The eight-step DIGEST_STATE contract below remains the detailed digestion procedure for each source or candidate unit; the two are complementary, not competing workflows.
 
