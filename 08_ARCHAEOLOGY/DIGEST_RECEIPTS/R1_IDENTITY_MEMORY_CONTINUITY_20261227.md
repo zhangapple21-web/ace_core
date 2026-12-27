@@ -9,6 +9,17 @@
 - ace_mapping: PARTIAL
 - evidence_grade: OWNER_SUPPLIED_ONTOLOGY + SOURCE_REFERENCED_DESIGN + PARTIAL_CODE_EVIDENCE
 - authority: subordinate to Constitution Hierarchy and DIGEST_STATE
+- source_ref: §1 Source references
+- source_hash: §1 Source references (SHA-256 / Git blob SHA explicitly typed)
+- raw_semantics: §2
+- mechanism: §3
+- invariants: §4
+- constraints: §5
+- counterexamples: §5
+- root_alignment: §6
+- ace_mapping: §7
+- validation_method: §8
+- reuse_test: §9
 
 ## 1. Source references
 
