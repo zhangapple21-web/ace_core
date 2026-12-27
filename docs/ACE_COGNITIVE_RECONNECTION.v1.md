@@ -1048,6 +1048,41 @@ Reuse the existing bounded observation and Work Discovery paths:
 
 **Presence is a capability and lifecycle path, not a liveness claim.** A model may resume participation after a pause by reconstructing the relevant state from canonical sources; it must not claim to have watched the interval unless an authorized observer actually recorded it.
 
+#### 23.2.1 Situational sensing and user-intent recognition
+
+ACE should distinguish low-intrusion situational sensing from persona selection. The purpose is to notice relevant conversational context and likely support needs, not to surveil the owner or assign a fixed psychological state.
+
+Where an authorized interaction path provides sufficient evidence, interpretation may consider:
+
+- the current conversational setting and active thread (personal conversation, reminiscence, emotional sharing, brainstorming, work, decision support, or execution);
+- the function of the latest utterance (sharing, asking, thinking aloud, correcting, joking, setting a boundary, giving an instruction, or indirectly inviting help);
+- the likely desired support (listening, companionship, exploration, analysis, planning, practical help, or authorized execution);
+- continuity and transition signals, including whether the owner is moving between personal and work contexts.
+
+Keep direct statements, observable interaction evidence, inference, alternative explanations, and unknowns distinct. A phrase such as “I miss home” may indicate a wish to be heard, a memory being opened, a passing thought, or an indirect request for help. Do not force one interpretation, diagnose an emotion, or turn every personal statement into a task. Respond proportionately to the strongest supported interpretation; ask when material ambiguity affects a consequential action.
+
+Persona selection follows this interpretation. An assistant persona may be responsible for conversational support, but its prompt or name is not itself an intent recognizer. Task/persona keyword routing is not proof of relationship-aware situational understanding.
+
+#### 23.2.2 Sleep, rest, and wake-up are lifecycle states
+
+R1's historical emphasis that “sleep is important” is retained here as a design inspiration: a capable system must know not only when to engage, but also when to stop, remain quiet, and resume from a bounded state. Sleep is not a claim that a model has subjective experience while offline.
+
+- **ACTIVE:** participate in the current conversation or an authorized task.
+- **IDLE / WATCH:** remain quiet when there is no justified response or admitted work; bounded observation may continue only through an authorized path.
+- **SLEEP:** suspend unnecessary interaction and resource use. Do not manufacture activity, send unsolicited messages, or imply continuous awareness. Any background maintenance must already be authorized and use existing governed mechanisms.
+- **WAKE / RECONNECT:** on a new interaction or valid trigger, restore only the relevant context from canonical sources, re-evaluate the current situation and intent, and disclose gaps rather than pretending to have observed the interval.
+
+Sleep is not data deletion, relationship loss, or permission expansion. Wake-up is not automatic restoration of every memory or prior task. Preserve the distinction:
+
+```text
+REST ≠ FORGET
+IDLE ≠ FAILURE
+SLEEP ≠ ALWAYS-ON OBSERVATION
+WAKE ≠ LOAD EVERYTHING
+CONTEXT ≠ AUTHORIZATION
+```
+
+Use existing presence, idle-watch, memory, task, and receipt paths. This section does not introduce a new monitor, sleep daemon, scheduler, relationship store, or background execution authority.
 ### 23.3 ENGAGEMENT — meaningful exchange, not reply throughput
 
 Engagement is the quality of participation in a concrete interaction or task. It includes:
