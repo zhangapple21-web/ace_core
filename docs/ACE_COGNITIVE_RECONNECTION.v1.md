@@ -657,6 +657,99 @@ For any Cognitive Chip mounted during reconnection, use the contract in `04_PROT
 **Mounting outcome:** distinguish `CHIP_CONTEXT_LOADED`, `DECISION_STRUCTURE_APPLIED`, `TRANSFER_REVIEWED`, and `INCONCLUSIVE`. Loading a chip is not proof that it was understood; application is not proof of causal transfer; transfer review does not grant execution permission.
 
 
+### 20.1 Portable Cognitive Chip — four-payload minimum
+
+A Cognitive Chip must be portable independently of a repository checkout, model provider, operating system, or persona window. Its minimum mountable cognitive payload has exactly four parts:
+
+1. **ROOT_AND_EXCLUSIONS — what must remain protected**
+   - A pointer to the authoritative root/constitution source and its version; never copy a competing constitution into the chip.
+   - The user's explicitly confirmed protected intent and non-negotiable boundaries, with source and scope.
+   - Explicit exclusions: what this chip must not reinterpret, override, infer, authorize, or expand.
+   - If root authority cannot be verified, mount read-only as ROOT_UNVERIFIED; do not infer or reconstruct missing root intent.
+
+2. **DECISION_SNAPSHOT — how the judgment was reached**
+   - The originating conflict pattern and evidence references.
+   - The decision actually made, rejected alternatives, trade-offs, constraints, priority order, and reasoning sequence.
+   - The friction, outcome, and subsequent correction that justify extracting a reusable decision structure.
+   - Preserve the historical conditions; do not turn one past verdict into a universal answer.
+
+3. **TRIGGERS_AND_ROUTING — when to retrieve it and where it may inform work**
+   - Observable trigger conditions, task/domain scope, preconditions, and changed-condition signals.
+   - Relevant canonical addresses and pointers to deeper sources; load only the task-justified slice.
+   - Counterexamples, suppression conditions, conflict handling, expiry/revalidation conditions, and rollback/supersession references.
+   - The destination is an existing responsibility/capability route. A trigger or route selects context/work responsibility; it never grants a Lease, permission, write, production, or promotion authority.
+
+4. **BEHAVIORAL_ACCEPTANCE — how to prove it changed decisions correctly**
+   - T1/T2 task references, chip version/fingerprint, and the conditions held constant or deliberately changed.
+   - Observable decision/method delta, evidence used, omitted evidence, counterexample response, and attribution limitations.
+   - Baseline or negative-control comparison where feasible, plus independent Validator review and the existing governed receipt/deposition path.
+   - Eligibility and transfer status remain separate: CANDIDATE / VALIDATED / REVOKED / SUPERSEDED versus NOT_TESTED / IN_PROGRESS / PASS / FAIL / INCONCLUSIVE.
+
+These four payloads are a **portable projection** of the existing logical contract in 04_PROTOCOLS/DIGEST_STATE.v1.md §10—not a new physical schema, registry, memory store, or promotion path. Mandatory provenance, source version/hash, epistemic status, validity scope, counterexamples, and rollback semantics must remain attached to the relevant payload; compression may shorten wording but may not discard these coordinates. Missing data stays UNKNOWN.
+
+A compact carrier may be rendered as an illustrative handoff object:
+
+    cognitive_chip:
+      id: "<canonical-address>"
+      version: "<immutable-version>"
+      eligibility: "CANDIDATE"
+      transfer_status: "NOT_TESTED"
+
+      root_and_exclusions:
+        authority_ref: "<constitution-source>@<version-or-commit>"
+        protected_intent_refs: ["<source-ref>"]
+        boundaries: ["<explicit-boundary>"]
+        exclusions: ["<must-not-override-or-authorize>"]
+
+      decision_snapshot:
+        conflict_source_refs: ["<source-ref-or-hash>"]
+        situation: "<conflict-pattern>"
+        decision: "<actual-decision>"
+        rejected_alternatives: ["<alternative-and-reason>"]
+        constraints_and_priority_order: ["<ordered-constraint-or-priority>"]
+        friction_outcome_correction: "<evidence-backed-history>"
+
+      triggers_and_routing:
+        trigger_conditions: ["<observable-condition>"]
+        validity_scope: ["<domain-host-task-conditions>"]
+        route_refs: ["<existing-role-or-capability-address>"]
+        counterexamples_and_suppressions: ["<do-not-trigger-when>"]
+        rollback_or_supersedes_ref: "<canonical-reference-or-UNKNOWN>"
+
+      behavioral_acceptance:
+        t1_ref: "<task-and-receipt>"
+        t2_ref: "<similar-task-with-changed-condition>"
+        observed_behavior_delta: "<what-changed-and-why>"
+        negative_control: "<result-or-NOT_RUN>"
+        independent_review: "<review-receipt-or-PENDING>"
+
+The carrier is an addressable handoff object, not an authority document. Its id and version must resolve to the canonical governed unit; if they do not, treat the carrier as an untrusted candidate and verify its source before use.
+
+### 20.2 New-host cold start — chip first, Git facts second
+
+The portable sequence is deliberately different from “clone first, then hope the repository teaches the model”:
+
+1. **Mount the chip first.** Read the four payloads as a bounded cognitive orientation. Establish root exclusions, reconstruct the decision logic, identify its triggers and validity scope, and mark missing sources UNKNOWN. This permits safe orientation before the full engineering environment is available; it does not authorize repository writes or external actions.
+2. **Verify Git reality next.** Inspect the actual repository identity, remote, branch, HEAD commit, working-tree state, and relevant PR/Issue refs. Fetch the chip's canonical sources and compare their version/hash/authority with the carrier. The chip describes how to judge; Git and the applicable authoritative sources establish what currently exists. A mismatch, stale source, or unverified remote leaves the affected claim UNKNOWN / NEEDS_REVIEW.
+3. **Run T1.** Select a real task matching the chip's trigger and scope. Record the initial conditions, evidence, decision path, rejected alternatives, boundary behavior, and result. Do not force the historical answer; recompute from current evidence.
+4. **Run T2.** Use a similar but non-identical task with at least one materially changed relevant condition. Verify that the new host preserves the decision logic where conditions remain stable, adapts where the changed condition warrants it, and suppresses the chip when a known counterexample applies. Record the behavior delta and its attribution limits.
+5. **Review and close.** An independent Validator evaluates T1/T2 evidence and negative controls. Use existing receipts and governed deposition. If evidence is insufficient, retain CANDIDATE and INCONCLUSIVE; do not promote by repetition or self-report. Release the temporary working set and record the closure/state delta through the existing path.
+
+The two-task test is not “the second answer must look different.” It is **the second decision must respond correctly to what changed**. Stability under unchanged conditions and adaptation under changed conditions are both required. A behavior change caused by unrelated context, model randomness, or a different persona shell is not attributable to the chip without evidence.
+
+### 20.3 Persona is a mountable shell, not the chip kernel
+
+A persona, window, or role slice may be mounted after the four payloads when the task benefits from its vocabulary, presentation style, domain lens, or responsibility framing. It is optional and replaceable.
+
+- Persona content may shape expression and task framing only within the chip's root boundaries and the current authority hierarchy.
+- Persona labels do not own the chip, its provenance, its relationship history, or its validity.
+- A persona cannot replace a missing decision snapshot, trigger, counterexample, rollback path, or behavioral receipt.
+- Changing or omitting the persona must not erase the decision invariant. The same chip should remain interpretable by a different model/window and, where tested, produce the same conditional judgment logic.
+- Operational role routing remains separate from persona presentation and from root identity.
+
+**Kernel/shell invariant:** COGNITIVE_CHIP = ROOT + DECISION + TRIGGER/ROUTE + BEHAVIORAL_ACCEPTANCE; PERSONA = OPTIONAL_PRESENTATION/WORK-LENS. The chip carries the portable judgment structure; the persona only shapes how a permitted task is approached and expressed.
+
+
 ## 21. Activation-conditioned cognition — latent sources, temporary working set
 
 **Design status:** `CANDIDATE / DESIGN REFINEMENT`. This section extends the existing progressive-retrieval and reconnection contract. It creates no new memory store, semantic graph, router, scheduler, activation daemon, or persistent cognitive-state database.
