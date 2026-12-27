@@ -6,13 +6,13 @@
 
 **Mandatory first read for an AI / engineer:** [Operating manual](AGENTS.md). It defines the startup order and authority boundary.
 
-Then use the [ACE AI Navigation Index](docs/ACE_AI_NAVIGATION_INDEX.v1.md) as a pointer map—not as another authority or a full-context prompt.
+Next, load the [Constitution hierarchy](00_ROOT/ACE_CONSTITUTION_HIERARCHY.v1.md) before interpreting any lower-level rule. Then use the [ACE AI Navigation Index](docs/ACE_AI_NAVIGATION_INDEX.v1.md) as a pointer map—not as another authority or a full-context prompt.
 
 Read in this order:
 
 1. [Operating manual](AGENTS.md) — mandatory work discipline, stewardship and entry rules.
-2. [AI Navigation Index](docs/ACE_AI_NAVIGATION_INDEX.v1.md) — pointers to the minimum relevant sources; do not bulk-load the repository.
-3. [Constitution hierarchy](00_ROOT/ACE_CONSTITUTION_HIERARCHY.v1.md) — the single L0–L6 authority registry.
+2. [Constitution hierarchy](00_ROOT/ACE_CONSTITUTION_HIERARCHY.v1.md) — the single L0–L6 authority registry; resolve it before lower-level interpretation.
+3. [AI Navigation Index](docs/ACE_AI_NAVIGATION_INDEX.v1.md) — pointers to the minimum relevant sources; do not bulk-load the repository.
 4. [Cognitive charter](00_ROOT/COGNITIVE_CHARTER.md) and [Mirror Constitution](00_ROOT/ACE_MIRROR_CONSTITUTION.v1.md) — cognitive continuity and non-transferable boundaries.
 5. [Architecture](00_ROOT/ARCHITECTURE.md) — current runtime/ecology boundaries and data flow; note dated or conflicting claims.
 6. [Protocol index](04_PROTOCOLS/PROTOCOL_INDEX.md) — applicable protocol lineage and implementation pointers.
