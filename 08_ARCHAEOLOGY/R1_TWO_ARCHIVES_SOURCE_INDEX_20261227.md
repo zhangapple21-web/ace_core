@@ -211,3 +211,26 @@ A separately held Library file, `r1-continuity-backup-main.zip` (ZIP SHA-256 `08
 The archive's standalone lowercase `c1/c2/c3` strings are candidate identifiers in decision/observability examples, not C1/C2/C3 permission levels. No exact C-tier grant matrix was found here. This source adds a precedent for open observation with bounded write authority and review-based transfer, but it does not close the missing tier definitions.
 
 The archive contains no R1 Core Library Pack v11 binary. The named `R1_Core_Library_Pack_v11.zip` remains listed only in mine-seed's raw-source index and backup README as part of the optional Part 3 R1 archive.
+
+
+### 4.9 · Owner-supplied HuiHui Executor code fragment (2026-12-27)
+
+**Identity:** Python class `HuiHuiExecutor`; original path, commit and binary/archive hash were not supplied. Record as `OWNER_SUPPLIED_CODE_FRAGMENT`, not as a hash-verified repository source.
+
+**Stated architecture:** executor is the transport/host substrate; Huihui is the model-carried resident/persona; `fast_local_search` contributes lexical/file/directory hints and is not intended as a gate.
+
+**Static code observations:**
+- `forward()` invokes `fast_local_search()` and prepends matched terms/directories/files to the user message on HIT; the path is context augmentation, not raw pass-through.
+- `_call_local_model()` strips prior system messages and installs `HUIHUI_SYSTEM_PROMPT`; host environment configuration shapes the model context.
+- The empty-prompt guard raises before the fallback prompt branch, making that fallback unreachable for a missing/empty variable.
+- The returned model object is simplified to content/done; exceptions become host-authored error objects.
+- The supplied fragment does not show Telegram adapter code, real endpoint delivery, snapshots, cross-host recovery or continuous runtime.
+- A local `identity.json` under a hard-coded machine path is a registration marker, not a portable identity/continuity proof.
+- The first 100 characters of environment variables including the system prompt are logged; treat as a historical logging/data-boundary concern.
+- The docstring's “rules are tools, not boundaries” statement is historical design text and cannot supersede current ACE Constitution Hierarchy or data-boundary policy.
+
+**Role mapping:** Executor/transport ≠ Huihui/resident carrier ≠ Scholar/Knowledge Steward ≠ Librarian/retrieval ≠ Mengpo/return gate. The fragment shows a retrieval-hint seam, not a persistent Library or the C₁/C₂/C₃ permission model.
+
+**Current ACE reuse targets:** `core/lexicon.py`; `core/experience_deposition.py`; `core/governance/knowledge_governor.py`; `core/daily_learning.py`; `core/persona_matrix_router.py`. Their current responsibilities are partial and separate. Existing evidence supports concept persistence, task-derived knowledge deposition, evidence-aware admission/placement and daily learning coordination; it does not prove a single integrated Scholar steward or cross-world return gate.
+
+**Status:** `HISTORICAL_DESIGN_AND_CODE_EVIDENCE / STATIC_REVIEW_ONLY / RUNTIME_NOT_VERIFIED`. No service or model was run and no production code or routing was changed.
