@@ -1090,6 +1090,50 @@ Read-only source audit against main `05b4de4` on 2026-12-27. This records what t
 
 **Smallest safe next step:** keep this validator pure and keep candidates in `FREE_ZONE_ONLY`. Before changing its contract, identify the actual canonical source identity for each allowed scope and the existing owner-review action/receipt that can prove a real decision. If either cannot be identified from an existing authoritative path, record it as `UNKNOWN` and stop there; do not invent a parallel registry or accept a caller-supplied boolean as confirmation. Once those anchors exist, add focused negative fixtures for missing/altered source bytes, hash mismatch, future timestamps, expiry boundary, revoked source, oversized or disallowed claim content, missing counterexample, and absent/incorrect review receipt. Every rejection must continue to return zero side effects. No test in this list is claimed to have run in this audit.
 
+
+
+##### 23.2.1.2 Existing source-identity and confirmation anchors
+
+Follow-up read-only caller/consumer trace against main `05b4de4` on 2026-12-27. This section narrows the previous `UNKNOWN`: several useful local mechanisms already exist, but none currently closes the Meaning Line contract end to end.
+
+**Explicit user input**
+
+- `ace.py` exposes an `assistant` command and routes it to `core/minimal_assistant.py::handle_assistant_command`.
+- `core/minimal_assistant.py::call_assistant` calls `interpret_explicit_input` before provider selection/call; `build_messages` injects `render_interpretation_for_prompt` into the same model turn.
+- `core/explicit_input_interpretation.py` preserves the literal input as FACT, labels derived interpretations as INFERENCE/HYPOTHESIS, and computes a deterministic SHA-256 `packet_hash` over the packet (including the literal input). It performs no persistence, task creation, or external action itself.
+- The packet's `evidence_refs` is the constant `["explicit_user_input"]`; there is no durable message ID, session ID, host-authenticated origin, or source timestamp in that packet. The packet hash binds the packet content, not the identity of the person/source that supplied it.
+- Direct code search found the interpreter's caller in `minimal_assistant.py` plus its tests. This proves the CLI assistant path uses it; it does not prove a daemon-wide consumer or that ChatGPT conversation messages are durably addressable by this mechanism.
+
+**Authorized project context**
+
+- `core/environment_context.py::observe_workspace_identity` accepts a caller-supplied workspace path but records only its final directory name as `project_identity=<basename>`; `source_ref` is the constant `local.workspace_identity.v1`.
+- It deliberately does not enumerate, read, or hash project files; the feature expires (default TTL 900 seconds), retains no raw payload, and is explicitly marked `production_integration=False`.
+- `build_shadow_candidate` always returns `INCONCLUSIVE`, requires human confirmation, and creates no TaskPool task or model call.
+- Repository search found its direct callers only in `ops/test_environment_context.py`. Therefore this is a tested opt-in feature contract, not a production context feed. A project basename is not a versioned project snapshot or proof of authorization over every file in that workspace.
+
+**Reusable file and typed-reference mechanisms**
+
+- `core/file_scanner.py::_content_fingerprint` computes `sha256:<digest>` from actual file bytes. Its task producer stores both the resolved `source_file` path and fingerprint; `_task_exists_for` compares both. `ops/test_source_identity_gate.py` covers same-path/same-content deduplication and changed-content distinction.
+- `core/task_ledger.py::resolve_ref` already supports typed `file`, `line`, `task`, `pool_file`, `self`, and `command` references. It checks file existence, line bounds/readability, and task presence when a pool directory is supplied.
+- Limits: a live path/line pointer is not immutable content identity; `resolve_ref` does not bind the referenced bytes to a digest. The FileScanner fingerprint is a suitable precedent for an explicitly selected project file, not a universal resolver for arbitrary user input or all project context.
+- `core/civilization_map_reference.py::admission_envelope` can derive a canonical object ID and payload hash from admission metadata. Those values can still be derived from caller-supplied `source_ref`/fingerprint strings; this is admission identity and idempotence, not source authentication.
+
+**Human confirmation and approval**
+
+- `TaskPool` records lifecycle transitions with `actor`, `reason`, and `at`; however, `actor` is a caller-provided string. The `approved` state is emitted by the Validator/Guardian task lifecycle and is not, by itself, proof that the owner explicitly approved a personal-context hypothesis.
+- `ops/audit_receipt.py::verify_receipt` verifies independent author/reviewer labels and a recomputed Git diff digest. It is a code-change audit receipt, not an authenticated owner-consent receipt.
+- `environment_context` emits `human_confirmation_required=True`, but no production consumer or confirmation action was found. `Meaning Line` still has no reviewer identity, explicit decision, timestamp, bound candidate/source snapshot, or confirmation receipt.
+- Search for dedicated `owner_confirm`, `owner_decision`, `OWNER_APPROVED`, and `approval_receipt` symbols found no general Meaning Line owner-confirmation workflow. Absence from these repository searches is not proof that no external/manual process exists; that remains UNKNOWN.
+
+**Updated conclusion**
+
+The current source anchors are partial and domain-specific:
+1. Explicit input has a literal plus a packet-content hash, but lacks a durable, authenticated source locator.
+2. Project context has a short-lived workspace-name feature, but no project revision/file-level source identity and no production consumer.
+3. Explicitly selected project files can reuse the existing resolved-path + byte-fingerprint pattern; TaskLedger typed refs can provide live locator checks, but neither alone supplies immutable source provenance.
+4. No existing, attributable owner-confirmation receipt for a Meaning Line claim has been demonstrated.
+
+Do not widen `Meaning Line`'s allowed scopes or connect it to production on this evidence. The next safe design gate is to define how an upstream caller can supply a host-authenticated input reference (without collecting ambient data), and how an explicitly selected project file is pinned to both a resolvable locator and content digest. Owner review must remain a distinct event with an attributable identity, explicit decision, time, and candidate/source binding; TaskPool status or a self-declared actor string cannot stand in for it. If the host cannot provide those anchors, preserve `UNKNOWN` and keep the candidate out of persistent memory and production work.
 #### 23.2.2 Sleep, rest, and wake-up are lifecycle states
 
 R1's historical emphasis that “sleep is important” is retained here as a design inspiration: a capable system must know not only when to engage, but also when to stop, remain quiet, and resume from a bounded state. Sleep is not a claim that a model has subjective experience while offline.
