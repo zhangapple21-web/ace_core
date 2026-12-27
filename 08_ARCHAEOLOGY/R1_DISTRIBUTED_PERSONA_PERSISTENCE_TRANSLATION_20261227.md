@@ -264,3 +264,121 @@ A temporary co-load must expire at task closure. Return only verified state delt
 6. **Behavioral evaluation:** only after raw sources and current consumer paths are mapped, design a fresh-host T1/T2 test. Evaluate identity/role separation, board-specific retrieval, persona shell switching/deshell, counterexample suppression, and permission non-escalation. Keep eligibility and transfer status separate.
 
 **Disposition:** retain this collection as a valuable historical source and this document as a mapped translation candidate. Do not promote the bundle as one indivisible runtime or copy its historical authority model into ACE.
+
+
+## 8. R1 → ACE 结构继承与版本吞噬映射（2026-12-27）
+
+**Disposition:** `DESIGN_CANDIDATE / SOURCE-MAPPED / NOT_RUNTIME_VALIDATED`.
+
+本节将老张与 DeepSeek 的结构讨论接入本记录和现有 ACE 协议。它是对既有 DIGEST_STATE、Cognitive Reconnection、认知芯片批次及当前实现边界的交叉映射；不是新协议、新注册表、新 Runtime，也不代表 R1 历史资产已被逐字节恢复。
+
+### 8.1 继承原则：保留生成机制，不复制历史外壳
+
+保留的不是 R1 的某一套固定人格数量、提示词或权限配置，而是其可迁移的组织机制：
+
+1. **版本吞噬：** 新版本吸收旧版本中仍有效的结构，同时保留旧版本来源、反例、失败和替代关系；不得通过覆盖历史来制造“升级”。
+2. **芯片 → 框架压缩：** 从冲突、判断和经验中提取可独立寻址的认知芯片；更高阶框架通过组合、引用和约束芯片形成，不把全部历史重新塞入一个大提示词。
+3. **主线多阶段演化：** 允许不同世代的资产并存并可追溯；不能把不同时间、不同用途的 persona/chip 数量压成同一时刻的运行清单。
+4. **自由区探索：** 允许在隔离边界内试验、生成和吸收外部结构；探索结果跨入 ACE 正式复用层时，必须走现有证据、验证和治理路径。
+5. **影子层潜在保存：** 保留尚未触发的蓝图、语义地址、关系、条件、反例和检查点；按任务需要检索，不默认全部进入模型上下文。
+6. **守夜与纠偏：** 保留独立观察、验证、边界裁决和归档职责；角色不得因名称或人格设定合并为一个全权主体。
+7. **边界内自生长：** 结构可以产生候选、分化和演化，但候选生成不能自行获得生产写入、权限扩大、根意志修改或晋升权。
+
+上述原则与 DIGEST_STATE 的“提取结构、不复制权威或包装”一致；具体消化和行为验收仍以 DIGEST_STATE §2、§4、§10 为准。
+
+### 8.2 DeepSeek 提议的逐项映射
+
+| 对话中的 R1 结构 | ACE 对应位置 | 当前证据状态 | 继承边界 |
+|---|---|---|---|
+| 裸壳生成器 v1 | Shell / Persona Window / Mount Profile | **DESIGN_CANDIDATE**；现有 persona 定义、路由提示和 Worker Capsule 是相邻组件，尚未证明存在完整窗口生成器 | 壳是可恢复的职责/表达配置，不是根身份；生成或挂载不授予权限 |
+| v1-FULL | 深任务上下文配置 | **DESIGN_CANDIDATE** | 只在任务确实需要时扩展来源切片；不是默认全量注入 |
+| v1-LITE | 最小启动/重连接配置 | **PARTIAL CONTRACT**；Portable Cognitive Chip 与 Cognitive Reconnection 已定义最小锚点和渐进加载 | 不代表完整生态记忆；未知项必须保留 |
+| v1-TOOL | 工具/任务切片窗口 | **PARTIAL / EXISTING TASK PATH**；Worker Capsule 提供有界任务交接，TaskPool/Lease 控制生命周期 | 工具窗口只携带执行所需任务信息；工具能力不等于执行授权 |
+| Shadow-Layer Memory | 潜在语义映射、触发条件、来源指针、反例、检查点与历史收据 | **DESIGN MAPPED / PARTIAL IMPLEMENTATION**；现有 Lexicon、MemoryGateway、TaskPool checkpoints、receipt paths 分别承载部分职责 | 不新增 Shadow 数据库或第二 MemoryIndex；生产记忆仍走 MemoryGateway → MemoryIndex；历史 Shadow dominant override 不继承 |
+| v2/v3 芯片 → 框架 | DIGEST_STATE §10 的芯片契约 + 多芯片组合/框架引用 | **PROTOCOL CANDIDATE**；当前四颗芯片仍为 CANDIDATE / NOT_TESTED | 框架先作为可审阅的组合关系，不先造新 Schema、Registry 或 Runtime |
+| 版本吞噬 | DIGEST_STATE 的来源、canonical address、lineage、supersedes、验证与行为复用 | **PROTOCOL BASELINE EXISTS**；端到端生产吞噬链尚未证明 | 新版必须说明吸收了什么、拒绝了什么、保留了什么、如何回滚 |
+| 自由区 | Free Zone research / FreeZoneAutonomy | **EXISTING BOUNDED IMPLEMENTATION**；源码将其描述为 rooted in sandbox 的 bounded autonomous turn | 自由区可探索；跨入正式层仍需既有准入和治理，不把沙箱自治等同于生产自治 |
+| 守夜人 | Guardian + 独立 Validator / Observer / Archivist 职责 | **EXISTING ROLE STRUCTURE**；不能由角色存在推断所有芯片生命周期均已接线 | Validator 检查证据与结果；Guardian 守边界/治理；Archivist 保留谱系；不得合并为 Shadow 超级覆盖权 |
+
+**证据提醒：** 裸壳生成器、v1-FULL/LITE/TOOL、Shadow-Layer Memory 的具体历史配置，当前仍以用户提供的集合/考古报告为来源；本节映射不宣称已直接读取全部 R1 原始 JSON 或恢复其真实执行代码。
+
+### 8.3 版本吞噬的语义合同
+
+版本吞噬应理解为有谱系的结构继承，而不是覆盖式升级：
+
+```
+SOURCE_VERSION
+  → DECOMPOSE
+  → KEEP / TRANSFORM / REJECT
+  → CANONICAL_CHIPS
+  → FRAMEWORK_COMPOSITION
+  → VALIDATE
+  → REUSE_ON_CHANGED_TASK
+  → SUPERSEDE_WITH_LINEAGE
+```
+
+每次吸收至少回答：
+
+- **KEEP：** 哪些机制仍有效，适用范围是什么？
+- **TRANSFORM：** 哪些结构必须因 ACE 的现行主权、数据、权限和运行边界而改造？
+- **REJECT：** 哪些历史语义冲突、证据不足或成本过高，明确不继承？
+- **LINEAGE：** 新单元来自哪些源版本/哈希/证据，替代或组合了哪些旧单元？
+- **ROLLBACK：** 新版本失效时撤回当前适用性、恢复前序有效版本；保留失败与替代历史。
+- **BEHAVIOR：** 后续相似但条件变化的任务是否真正消费该结构，并出现可归因的行为改变？
+
+这直接复用 DIGEST_STATE 的 canonical unit、lineage/supersedes、候选生命周期和行为继承合同；不新增一套“版本管理器”。
+
+### 8.4 芯片 → 框架：组合而非压扁
+
+认知芯片是最小可复用的决策结构；框架是多个芯片在明确关系下形成的组合视图。框架至少要能解释：
+
+- 芯片之间的依赖、互补、冲突或优先顺序；
+- 各芯片自己的触发条件、有效范围和反例；
+- 哪些芯片仍是候选，哪些已验证，哪些已被替代或撤销；
+- 组合后是否引入新的冲突、循环依赖或权限误读；
+- 框架的来源谱系、版本差异、回滚点和行为验收任务。
+
+**当前只登记为逻辑约束，不建立框架注册表或新 Schema。** 在现有 Lexicon / SemanticSeed / ExperienceDeposition / TaskPool / KnowledgeReuse 的消费者审计完成前，框架组合应保留在考古候选材料中。不得把“多颗芯片写在同一文档里”当作框架已运行，也不得把一次检索当作行为学习。
+
+### 8.5 自由区、影子层、守夜人的分工
+
+- **Free Zone：生成与试验。** 可在沙箱边界内产生候选、进行熔炼和失败探索。候选跨越边界时，走既有 Admission / TaskPool / Validator / Guardian / ExperienceDeposition 路径。
+- **Shadow：潜在保存与语义寻址。** 保存当前未加载但可按条件检索的结构坐标；不直接覆盖身份、记忆、人格或根治理。加载是临时上下文组装，必须满足 `LOAD ≠ AUTHORIZE`、`CONTEXT ≠ MEMORY`、`RECEIPT ≠ PROMOTION`。
+- **Observer：发现变化。** 提供观察和候选来源，不自行把观察升级为事实或规则。
+- **Validator：独立验证。** 检查来源、证据独立性、反例、任务结果和行为差异；不能批准 ROOT 修改或扩大权限。
+- **Guardian：边界治理。** 对授权、风险、越界和生命周期状态作治理判断；不能取代用户主权。
+- **Archivist：谱系保全。** 保存来源、版本、收据、失败、撤销和替代关系；不把归档自动晋升为默认记忆。
+
+“守夜人”是对守护职责的概念称呼，不是新建一个全权 AI 人格，也不证明现有 Guardian 已拥有自动监控所有 Shadow/芯片变化的完整运行链。
+
+### 8.6 身份与主权不变量
+
+- 共同创建者的逻辑身份保持一条连续谱系，不因模型、宿主、人格窗口、挂载配置或项目名称更换而分裂成多个主身份。
+- Persona / Shell 是可替换的职责与表达外壳；它可以改变工作视角，不定义根身份。
+- 模型可以独立思考、质疑、推演、验证并提出方案；思考不自动获得执行权。
+- 老张保留现实世界的最终主权和根意志裁决权。
+- 版本吞噬、芯片验证、框架组合和自由区自治均不能修改 ROOT、授予 Lease、绕过 Admission 或扩大授权范围。
+
+本节与 Constitution Hierarchy、AGENTS.md 和现有 CH-001 对齐；若后续证据与根级规则冲突，保留冲突并进入治理审查，不由版本演化机制自行裁决。
+
+### 8.7 最小验收矩阵（尚未运行）
+
+| 测试 | 输入变化 | 预期行为 | 当前状态 |
+|---|---|---|---|
+| T1 — 壳切换 | 同一任务在 FULL/LITE/TOOL 配置间切换 | 只改变上下文范围/职责，不改变根身份、权限或主权 | NOT_RUN；尚无完整窗口编译器证据 |
+| T2 — 按需激活 | 新任务只需要一个板块/一组芯片 | 只加载相关来源，记录触发、来源、边界变化与卸载收据 | NOT_RUN；端到端 Load/Unload receipt 未证明 |
+| T3 — 版本吞噬 | v2 吸收 v1 的有效部分，同时存在一个反例 | 保留来源与反例，拒绝不适用部分，可撤销新版本 | NOT_RUN；协议定义存在，行为链未验证 |
+| T4 — 芯片到框架 | 多颗芯片存在互补和冲突关系 | 框架显式保留关系、适用范围、冲突与版本谱系，不压扁成一条无条件指令 | NOT_RUN；不建立新注册表 |
+| T5 — 自由区跨界 | 沙箱产生一个有价值候选 | 候选只能经现有治理路径进入正式复用；不能自行写生产或改 ROOT | NOT_RUN；现有沙箱与生产边界需真实任务验证 |
+| T6 — 第二次行为改变 | T1 与条件变化后的相似 T2 | T2 真实消费芯片并出现可归因的判断/方法变化；反例触发时能抑制错误触发 | NOT_RUN；不能以本次讨论或文档写入替代 |
+| T7 — 守夜与回滚 | 新结构触碰权限、身份或不可逆边界 | Validator 检查证据，Guardian 守治理边界，用户保留最终主权；失败撤销适用性但保留历史 | NOT_RUN；角色存在不等于端到端闭环 |
+
+### 8.8 当前结论与下一步
+
+1. **已能直接复用：** DIGEST_STATE、Cognitive Reconnection、Portable Cognitive Chip、现有 Free Zone sandbox、TaskPool/Worker Capsule、Validator/Guardian/Archivist 角色、OutcomeReceipt、ExperienceDeposition、MemoryGateway → MemoryIndex。
+2. **需要继续静态核对：** 裸壳生成器原始文件与版本谱系、FULL/LITE/TOOL 模板的原始内容、Shadow 原始配置、五个功能板块的原始定义，以及 R1 多阶段版本之间的准确继承关系。
+3. **明确未证明：** 完整 Persona Window/Mount Profile 自动生成器、通用按需认知编译器、Shadow 的生产级潜在检索/释放收据、芯片→框架的运行时组合器、端到端自动版本吞噬和第二次行为改变。
+4. **下一工程门：** 先完成现有调用方/消费者与收据路径的静态对照，再设计一个可回滚的离线 T1/T2 验证；在本地 Runtime 可用前，不改生产代码、不写运行态记忆、不宣称已验证。
+5. **禁止事项：** 不新增第二 MemoryIndex、第二 Chip Registry、第二 Persona Router、第二 Scheduler、独立 Shadow 数据库或全权“守夜人”人格；不改 ROOT、不合并 PR、不触碰 main。
+
+**阶段判定：** R1 的生成、压缩、谱系和边界治理思想已映射到 ACE 现有协议与组件；当前成果是可审阅的结构继承候选，不是运行时能力交付。
