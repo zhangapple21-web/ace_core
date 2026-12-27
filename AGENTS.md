@@ -14,7 +14,9 @@ execution resources, not alternate root authorities. Same-level conflicts stay
 
 After resolving this hierarchy, use `docs/ACE_AI_NAVIGATION_INDEX.v1.md` as the repository's pointer-only navigation layer. It is not another authority or a full-context prompt. Read the minimum mandatory anchors, then retrieve only task-justified slices.
 
-**Global awareness / local cognition:** the system's map holds pointers, boundaries, relations, load rules and freshness—not bulk repository summaries or all memories in a model prompt. Every incremental cross-domain load records its trigger and boundary delta. At closure, unload temporary context and return only receipts, verified state deltas and explicitly marked candidates. Temporary assembled context never becomes default memory, persona, route or permission without the existing governance and validation path.
+**Global awareness / local cognition:** the system's map holds pointers, boundaries, relations, load rules and freshness—not bulk repository summaries or all memories in a model prompt. Every incremental cross-domain load creates a task-scoped **Load Receipt** recording its trigger, source/ref, authority/data class and boundary delta. At closure, create an **Unload/Closure Receipt** recording released slices, evidence and verified state delta. Return only receipts, verified state deltas and explicitly marked candidates; never persist the temporary cross-domain context itself.
+
+Hard anchors: `LOAD ≠ AUTHORIZE` · `CONTEXT ≠ MEMORY` · `CO-LOAD ≠ PERMANENT_RELATION` · `RECEIPT ≠ PROMOTION` · `UNLOAD ≠ DELETE_EVIDENCE`. A one-off load or context assembly cannot silently become a default route, persona, memory or permission. Promotion requires the existing governance and validation path.
 
 
 ---
