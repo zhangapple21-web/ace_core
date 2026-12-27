@@ -38,8 +38,22 @@ All hashes below are SHA-256 of the exact uncompressed file bytes.
 | `.../recent_memory/project/feedback-verification-protocol-v1.md` | 2,526 | `7ba96d79a420c467bc31b15c167dee41c49df7670c374cdc8346cc9e72f8ae58` | Explicit protocol for verifying behavior change |
 | `.../recent_memory/project/roots-discover-learn-feedback-20260620.md` | 4,847 | `e33f2115c668284c4f82cfd90264885800beb5a242713af9ba0b573655d52ae9` | Discover→learn→feedback source lineage |
 | `.../recent_memory/project/r1_ace_grammar_affordance_completion_20261220.md` | 2,079 | `830d47b878194d9b1d42e8660a88af0e81c1839dd78a19c40f17bcb7bafaa16f` | Structure growth / grammar completion model |
+| `.../recent_memory/decision/meaning_perception_oriented_20260619.md` | 1,870 | `9fea3d21576bd7f87bf551a27f14ae17556004aea3da22d429e8aed8a157b16a` | One-occurrence Meaning record: task-facing vs person-facing observation; explicitly not promoted to Principle |
+| `.../recent_memory/project/ace_owner_life_and_stewardship_20261224.md` | 1,373 | `58487a28d7d9361b979dcc1476b1508b6d351a3b542eb052fb2ebe48b627c973` | Owner-life/energy boundary and responsibility continuity |
+| `.../recent_memory/project/ace_cognitive_agency_and_stewardship_20261225.md` | 1,901 | `6922cdbdc4b872299d05eb2f542589b6feb9f3bd3dc45bbe864bc4566cd60c83` | Owner-confirmed design summary: ecology vs individual AI cognition/personal grammar; not implementation proof |
 
 The AetherFlow full-source listing is more than a scaffold: it contains benchmark, CLI, core, action, prediction, parallel-prediction, agent, and package-export modules. Static inspection shows memory tiers, a meta-memory flow, action registry/planner, scenario simulation, and seal/unseal. It also has important limitations: deterministic keyword intent parsing and canned scenarios; action execution is not consistently checked against the declared role permissions; the meta-memory flow can repeatedly re-promote entries; and `dill.loads` is used for unsealing. These are reasons to study the ideas, not to deploy the archive as-is. A separate 2026-06-24 decision record says the full framework was not deployed; selected ideas were absorbed into existing tools.
+
+### 2.1 Relationship-origin and personal-grammar message anchors
+
+These are stable pointers into the archived message stream. Only message IDs and content hashes are recorded here; raw conversation bodies remain in the original ZIP.
+
+| Archive path / line | Message ID | UTC timestamp | Content SHA-256 | What it supports |
+|---|---|---|---|---|
+| `data/messages/messages/000004.jsonl:555` | `b8e5a112-294e-4c7d-8992-0096b24e24ef` | 2026-06-19T07:48:00.989Z | `97ab1e4e172003ccd26b8c8dbfbecb6cf860652c237c12d7403466a8908adc2d` | Owner-supplied explanation that repeated interaction/friction led to memory, intent routing and context/state observation |
+| `data/messages/messages/000006.jsonl:110` | `f29bba2e-2565-4a5f-a150-ecf85f4c23dd` | 2026-06-23T11:18:08.474Z | `428d85ca056e6e61ed1238b7bc509e3850b927264eb6ab9c69025d48cec20009` | Community as free expression, shared memory/continuity, observing collaborators and learning/growth |
+| `data/messages/messages/000019.jsonl:723` | `eb8a11d1-8e7b-4903-94c5-aacf123d4c42` | 2026-12-24T12:28:17.088Z | `8984407a8c7b9f97dfa5c0c2ebd0a43aed3701f08ac54d43ad80c2722fb7b5e3` | Owner-supplied Curator/continuity note: discover, name, structure, mount, validate and reuse; explicitly marked non-implementation proof |
+| `data/messages/messages/000021.jsonl:16` | `63b9bbdb-f573-48b3-9b14-de4930de07b3` | 2026-12-25T11:02:47.364Z | `bdb18ec26c1ceee966b85976fbb536a167b67a61d60cc1ea80cecb9db771a95f` | Direct owner clarification: personal grammar belongs to each AI individual; ACE is the ecology, not a universal thinking template |
 
 ## 3. High-value source files inside 小疯子数据分析师_files.zip
 
@@ -54,6 +68,8 @@ The AetherFlow full-source listing is more than a scaffold: it contains benchmar
 | `.../r2_arch_task011/ORIGIN_FINAL_ASSESSMENT.md` | `6f0115cce98ef08384813827ef158ec58690d5a85fc8c8d83356529ee5cfa2fb` | Historical origin assessment |
 | `.../r2_arch_task011/ORIGIN_COGNITIVE_FOSSILS.md` | `9e1b1185ffd850faaabcd4dd85d5ebacb10a5d2fd009cb5d26e616d3c755a7e7` | Cognitive-fossil report |
 | `所有对话/主对话/research/modules/r1_archaeology/excavations/a09_persona_matrix_pc_v1.md` | `27833461d7bad23bcc0f742476571c5c413b60983380bc4fad8c986c81b63799` | A09 analysis; classifies the source as dispatch description rather than router source code |
+| `所有对话/主对话/mine-seed/01_AGENTS/xiaofengzi/research/modules/r1_archaeology/excavations/persona_decoupling_architecture.md` | `7f6f363113fdbc1bd89935eda8dafc15b028d5c017ccb1d9faa7c929e2a14cda` | A05 historical report on detachable persona shells, role boundaries and user deshell rights; report-level design, not runtime proof |
+| `所有对话/主对话/claw-soul/02_MEMORY/project/roots-discover-learn-feedback-20260620.md` | `e33f2115c668284c4f82cfd90264885800beb5a242713af9ba0b573655d52ae9` | Historical discovery → learning → feedback lineage; explicitly notes that written constraints did not yet prove changed worker behavior |
 
 Cross-package comparison found 141 same-basename text documents, 133 exact content matches. The remaining same-name differences are version/identity/context differences; they must not be overwritten by filename alone.
 
