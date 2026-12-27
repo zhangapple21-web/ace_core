@@ -27,13 +27,14 @@ This is the owner's current semantic direction, not a silent amendment to the L0
 | Order | Source | What it governs | Reading rule |
 |---|---|---|---|
 | 1 | `AGENTS.md` | Operating manual, work boundaries, repository stewardship | Read first; it explicitly points to the hierarchy below. |
-| 2 | `00_ROOT/ACE_CONSTITUTION_HIERARCHY.v1.md` | Sole L0-L6 authority registry and conflict rules | Current normative authority map. Same-level conflict is `NEEDS_REVIEW`; do not silently choose. |
-| 3 | `core/constitution_hierarchy.py` | Runtime implementation of the constitution hierarchy | Check implementation and its tests before claiming enforcement. |
-| 4 | `00_ROOT/ACE_MIRROR_CONSTITUTION.v1.md`, `00_ROOT/COGNITIVE_CHARTER.md`, `00_ROOT/ARCHITECTURE.md` | Root governance and cognitive/architecture descriptions | Normative sources according to the hierarchy, but check dates and known semantic drift. |
-| 5 | `04_PROTOCOLS/PROTOCOL_INDEX.md` and the cited protocol | Protocol definitions and lineage | An index entry is not proof of production wiring. Follow its implementation pointer and consumer. |
-| 6 | `SOURCE_OF_TRUTH.md`, `CURRENT_STATE.md`, `recovery/REPOSITORY_MAP.md` | Dated state, runtime ownership and recovery notes | Treat as snapshots with dates, not timeless facts. Verify refs and current call sites. |
-| 7 | `docs/`, `08_ARCHAEOLOGY/`, `00_ROOT/PRINCIPLES.md` | Design rationale, archaeology, historical material | Distinguish historical reference from current authority and implementation. |
-| 8 | PR branches, issue text, task/window text, model output | Proposed changes and working evidence | Candidate material only until reviewed and admitted through the repository's existing process. |
+| 2 | `00_ROOT/ACE_CONSTITUTION_HIERARCHY.v1.md` | Sole L0-L6 authority registry and conflict rules | Load before interpreting lower-level rules. Same-level conflict is `NEEDS_REVIEW`; do not silently choose. |
+| 3 | `docs/ACE_AI_NAVIGATION_INDEX.v1.md` | Pointer-only repository navigation and task-scoped retrieval | Navigation aid only; it does not override the hierarchy or inject a full repository prompt. |
+| 4 | `core/constitution_hierarchy.py` | Runtime implementation of the constitution hierarchy | Check implementation and its tests before claiming enforcement. |
+| 5 | `00_ROOT/ACE_MIRROR_CONSTITUTION.v1.md`, `00_ROOT/COGNITIVE_CHARTER.md`, `00_ROOT/ARCHITECTURE.md` | Root governance and cognitive/architecture descriptions | Normative sources according to the hierarchy, but check dates and known semantic drift. |
+| 6 | `04_PROTOCOLS/PROTOCOL_INDEX.md` and the cited protocol | Protocol definitions and lineage | An index entry is not proof of production wiring. Follow its implementation pointer and consumer. |
+| 7 | `SOURCE_OF_TRUTH.md`, `CURRENT_STATE.md`, `recovery/REPOSITORY_MAP.md` | Dated state, runtime ownership and recovery notes | Treat as snapshots with dates, not timeless facts. Verify refs and current call sites. |
+| 8 | `docs/`, `08_ARCHAEOLOGY/`, `00_ROOT/PRINCIPLES.md` | Design rationale, archaeology, historical material | Distinguish historical reference from current authority and implementation. |
+| 9 | PR branches, issue text, task/window text, model output | Proposed changes and working evidence | Candidate material only until reviewed and admitted through the repository's existing process. |
 
 The current hierarchy defines L0-L6 as: root invariants; root governance/cognitive charter/architecture/recovery contracts; cognition-execution and startup protocols; runtime implementation; domain protocols; memory/state/receipts; and ephemeral tasks/windows/models/tools. Read the hierarchy itself for exact precedence and current registry entries.
 
@@ -152,7 +153,7 @@ Use explicit labels when describing claims:
 
 The previous `README.md` was titled `ACE Runtime v0.1` and advertised commands that the current CLI explicitly rejects. The recovery guide also pins the older `core/daemon-lifecycle-resilience-20260912` ref while `main` is the current default branch and is five commits ahead.
 
-This pull request refreshes the repository's first-read navigation and preserves the old README text as an explicitly historical snapshot. It does **not** resolve the recovery-ref choice, rewrite root governance, claim the local machine is running, or claim that the Lexicon is already a complete encyclopedia.
+The navigation refresh consolidates the repository's first-read route and preserves the old README text as an explicitly historical snapshot. It does **not** resolve the recovery-ref choice, rewrite root governance, claim the local machine is running, or claim that the Lexicon is already a complete encyclopedia.
 
 
 ## 11. Global awareness is a pointer/control plane, not a full prompt
@@ -220,11 +221,12 @@ The control plane should point to these maps and their source refs. It should no
 ## 14. Cold-start procedure for a newly cloned repository
 
 1. **Establish the checkout facts first.** Confirm repository URL, current branch, HEAD SHA, upstream/default branch and working-tree cleanliness. Remote Git metadata does not prove a local checkout or runtime.
-2. **Read mandatory anchors, not the whole tree.** Read `AGENTS.md`, then this navigation index, the Constitution Hierarchy, Cognitive Charter, Mirror Constitution, Architecture and Protocol Index. Follow only the applicable protocol for the task.
-3. **Recover before bootstrapping.** Inspect `SOURCE_OF_TRUTH.md`, `CURRENT_STATE.md`, recovery maps, pinned refs and required human inputs. Before cleaning/reusing a clone, read `docs/REPOSITORY_ASSET_GOVERNANCE_BASELINE.v1.md`. Never overwrite a non-empty or dirty checkout.
-4. **Resolve task-local slices.** Identify intent and domain, locate the relevant repository/map pointers, check authority/data class, and retrieve the minimum evidence. Expand across domains only when a task fact justifies it.
-5. **Separate design from reality.** Trace source → producer → storage → consumer → validator/guardian → effect. Label `SOURCE_VERIFIED`, `DOC_ONLY`, `HISTORICAL`, `PR_CANDIDATE`, `LOCAL_ONLY`, `NOT_PROVEN` or `UNKNOWN`.
-6. **Do not start services as an onboarding shortcut.** A clone/read does not authorize daemon startup, provider calls, recovery writes, task replay, secret restoration or external effects. Follow explicit operator authorization and existing gates.
-7. **Close the work slice.** Verify the result, release temporary context, record receipts and state deltas, and leave unpromoted learning task-scoped. Do not turn a one-off cross-domain assembly into a default prompt.
+2. **Read mandatory authority anchors, not the whole tree.** Read `AGENTS.md`, then `00_ROOT/ACE_CONSTITUTION_HIERARCHY.v1.md` before interpreting lower-level rules.
+3. **Use this index as a pointer map.** After the hierarchy, read this navigation index, then the Cognitive Charter, Mirror Constitution, Architecture and Protocol Index. Follow only the applicable protocol for the task.
+4. **Recover before bootstrapping.** Inspect `SOURCE_OF_TRUTH.md`, `CURRENT_STATE.md`, recovery maps, pinned refs and required human inputs. Before cleaning/reusing a clone, read `docs/REPOSITORY_ASSET_GOVERNANCE_BASELINE.v1.md`. Never overwrite a non-empty or dirty checkout.
+5. **Resolve task-local slices.** Identify intent and domain, locate the relevant repository/map pointers, check authority/data class, and retrieve the minimum evidence. Expand across domains only when a task fact justifies it.
+6. **Separate design from reality.** Trace source → producer → storage → consumer → validator/guardian → effect. Label `SOURCE_VERIFIED`, `DOC_ONLY`, `HISTORICAL`, `PR_CANDIDATE`, `LOCAL_ONLY`, `NOT_PROVEN` or `UNKNOWN`.
+7. **Do not start services as an onboarding shortcut.** A clone/read does not authorize daemon startup, provider calls, recovery writes, task replay, secret restoration or external effects. Follow explicit operator authorization and existing gates.
+8. **Close the work slice.** Verify the result, release temporary context, record receipts and state deltas, and leave unpromoted learning task-scoped. Do not turn a one-off cross-domain assembly into a default prompt.
 
 This procedure is a navigation/operating guide, not a second scheduler, runtime, permission system, memory store or automatic loader.
