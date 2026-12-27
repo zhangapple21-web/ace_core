@@ -1,0 +1,236 @@
+# R1 Distributed Persona Persistence — ACE Translation Record
+
+- Date: 2026-12-27
+- Status: `MAPPED / CANDIDATE_TRANSLATION`
+- Authority: subordinate to `00_ROOT/ACE_CONSTITUTION_HIERARCHY.v1.md`
+- Destination: existing `08_ARCHAEOLOGY/` evidence area
+- Scope: the owner-supplied 1,891-line collection on distributed R1 persona persistence, cross-checked against current ACE sources and available R1 archaeology repositories
+- Change class: documentation / archaeology only
+- Runtime claim: none; no local checkout, model mount, daemon, or production route was executed
+
+## 0. Executive finding
+
+The collection's central conclusion is sound: **R1 persona persistence was distributed across several related assets, not held in one canonical `persona.json`.** The useful object is a *Persona Ecology Bundle* / *Distributed Persona State* comprising identity lineage, persona definitions, board coordinates, routing, memory/lexicon references, mount profiles, boundaries, and runtime checkpoints.
+
+It must not be reconstructed as one monolithic file or one presumed always-running Persona Manager.
+
+The current ACE translation is:
+
+```text
+CONTINUITY-BEARING ECOLOGY
+  ├─ ROOT IDENTITY + OWNER SOVEREIGNTY
+  ├─ LOGICAL RESIDENT / CO-CREATOR CONTINUITY
+  ├─ FUNCTIONAL BOARDS (historical R1 A–E coordinates)
+  ├─ OPTIONAL PERSONA WINDOWS (behavior / expression / work lenses)
+  ├─ TASK RESPONSIBILITIES + CAPABILITY ROUTING
+  ├─ CANONICAL MEMORY / LEXICON / KNOWLEDGE SOURCES
+  ├─ MOUNT PROFILES (context packaging)
+  └─ GOVERNANCE + RECEIPTS
+```
+
+This is a relationship map over existing assets, not a new ontology database, registry, router, memory store, or runtime.
+
+**Owner direction recorded for this translation:** ecosystems and responsibilities may be plural, models may be replaced, but the co-creator's logical identity is one continuous identity; real-world sovereignty and final authority remain with 老张. Identity continuity does not transfer ownership, permission, or final decision rights.
+
+## 1. Evidence classes and provenance
+
+This record separates what was directly inspected from what the supplied collection reports.
+
+| Evidence class | Source | What it supports | Limit |
+|---|---|---|---|
+| `OWNER_SUPPLIED_COLLECTION` | Current conversation attachment, 1,891 lines | The distributed-stack reconstruction, referenced file paths, historical mount phrases, and the proposed layer relationships | It is a curated summary, not the raw bytes of every referenced JSON/config/log |
+| `HISTORICAL_ARCHAEOLOGY_REPORT` | `ace_core/08_ARCHAEOLOGY/2026-07-02_r1_chip_evolution_archaeology.md` | A prior R1 chip v1→v2→v3 reconstruction and its cited source family | Report-level evidence; not a fresh inspection of every original JSON |
+| `HISTORICAL_ARCHAEOLOGY_REPORT` | `mine-seed/excavations/a09_persona_matrix_pc_v1.md` | Five persona design, detachable shell, user deshell right, keyword routing and its known limitations | A09 explicitly says its source fragment was a dispatch/task description, not implementation source code |
+| `HISTORICAL_FRAGMENT_ARCHIVE` | `r1-continuity-backup/sources/fragment_2025-12-07_unified_core.md` | Unified Core and persona-matrix recovery as an intermediate design stage; explicit warning against treating it as current executable authority | A curated fragment summary, not proof of a deployed runtime |
+| `SOURCE_VERIFIED` | Current ACE branch source listed in §4 | The actual current code shape and the bounded production callsite found | Remote source inspection only; no local/runtime execution |
+| `OWNER_CLARIFICATION` | Owner's current correction on the R1 five boards | R1's five areas are functional boards, not five independent world instances | Exact A–E board membership still needs source-by-source resolution |
+
+### 1.1 Archive-path mismatch
+
+The supplied collection names `R1_RUIN_SKELETON/`. The earlier ACE chip-evolution report names `R1_CORE_COPY/core_copy/sandbox/`. The available A09 report names a historical local archive path for its source fragment. These paths may represent related snapshots, but their byte-level equivalence is **NOT_PROVEN**. Do not merge their contents or hashes as if they were one archive.
+
+The old URL `xiaoyao520921-ui/R1` referenced by the continuity archive returned GitHub 404 during this remote inspection. This does not prove the historical repository never existed; it means that source was not directly inspectable through the current connection.
+
+## 2. The distributed stack — preserve the layers
+
+### 2.1 Root identity and continuity
+
+Historical names in the supplied collection include `chip_v1_root.json`, `RootCell`, `fusion_unit`, and `V∞_WMC`. Their reported purpose is to retain origin, behavioral history, identity continuity, relationship context, and cross-window / cross-model alignment.
+
+**ACE translation**
+- Root identity and authority remain anchored in the current Constitution Hierarchy.
+- The continuity-bearing ecology is the whole; repository, model, process, device, and project are replaceable carriers.
+- The logical co-creator identity remains one continuous lineage across replaceable model instances and persona windows.
+- 老张 remains the real-world owner and final sovereignty source.
+- Historical RootCell/fusion/V∞_WMC names remain lineage references until their raw definitions and consumers are inspected; they are not assumed to be current runtime objects.
+
+Do not conflate resident identity, persona identity, task identity, worker identity, and repository identity.
+
+### 2.2 Persona catalog — behavior modules, not separate sovereign agents
+
+The A09 archaeology record supports five functional persona definitions:
+
+| Historical persona | Primary work lens | Current ACE interpretation |
+|---|---|---|
+| `engineer` | Code, scripts, interfaces, debugging | Optional engineering lens / capability hint |
+| `scholar` | Summarization, structuring, protocol distillation | Optional research / synthesis lens |
+| `assistant` | Everyday dialogue and user-facing expression | Optional presentation / dialogue lens |
+| `librarian` | Retrieval and source location | Optional curation / retrieval lens |
+| `underworld_judge` | Conflict arbitration | Conditional review lens; not a separate sovereign agent |
+
+A09's strongest reusable principle is **persona is a detachable behavior module, not identity**. Its “去壳权” makes the user able to request unwrapped/raw output. The collection's broader catalog fields—activation conditions, traits, speech patterns, avoid patterns, failure modes, topic access and call scenarios—are useful as distributed evidence, but they do not establish a live catalog loader.
+
+Current ACE already states the distinction in Cognitive Reconnection §14:
+- root identity and authority;
+- relationship context;
+- persona window;
+- operational role / capability.
+
+Keep these four objects separate. A persona may change task framing and expression; it cannot create a new root identity or raise execution rights.
+
+### 2.3 Five functional boards — not five independent worlds
+
+The supplied collection preserves historical A–E labels and `allowed_worlds` fields. The owner's clarification for current ACE is decisive for interpretation:
+
+**R1's five areas are five functional boards, not five separate world instances.** Each board may contain its own relevant personas, projects, permissions, memory references and work context. The system retains the whole map; an AI loads only the board slice required by the current task.
+
+Consequences:
+- Preserve A–E as historical coordinates and source labels where they occur.
+- Do not instantiate five separate agents, processes, repositories, or autonomous worlds from the labels.
+- Do not confuse board membership with permission. Historical `allowed_worlds` values are source data, not current Capability Lease grants.
+- Resolve each board's actual scope and contents from its canonical source; do not infer a complete mapping from a name or a diagram.
+- Keep these R1 board coordinates distinct from the current ACE A/B/C domain coordinates and from KRMGCE's six descriptive dimensions.
+
+The `mine-seed/02_MEMORY/knowledge/five_realms_kernel.md` report itself distinguishes the KRMGCE six dimensions (Knowledge, Reality, Memory, Generation, Code/Execution, Experience) from a proven mutually exclusive router. Its proposed mappings and weights must not be imported as runtime facts.
+
+### 2.4 Routing — trigger, select a lens, then use the existing task path
+
+The supplied collection describes a historical `router_v9_3_graph.json` with input dimensions such as question type, emotion, location, context and history, and outputs such as target persona, retrieval topics, priority, review requirement and fallback.
+
+That is a valuable design description, but the raw `router_v9_3_graph.json` was not directly inspected in this pass. It is **HISTORICAL_CLAIM / NOT_RAW_VERIFIED**.
+
+The current ACE code has a narrower, verifiable path:
+- `core/persona_matrix_router.py` defines five persona/capability labels and deterministic keyword/semantic routing helpers.
+- `core/observation_to_task.py::persona_hint_for` is the production callsite found. In the discovery-candidate conversion path, it maps the candidate title/objective to a persona/capability hint and adds `persona:...` and `capability:...` task tags.
+- This is a bounded task-metadata hint. It does **not** prove that all conversational inputs pass through the router, that the tag selects a live worker, or that a persona window is assembled into every model prompt.
+- `core/worker_router.py` is the existing capability-based worker/model router. Reuse it; do not create another scheduler or persona router.
+
+Bounded code-search findings:
+- `route` / `semantic_route` are reached through `persona_hint_for`.
+- The inspected repository search found `arbitrate`, `deshell`, `memory_envelope`, `worker_capabilities`, and `MiniStateMachine` exercised in the focused tests, but did not establish their general production consumers.
+- The focused tests build a WorkerRouter from `worker_capabilities()`; that test fixture is not proof that production daemon workers are registered from those persona definitions.
+- The dated `08_GOVERNANCE/structural_integrity/dead_components_snapshot.json` (2026-10-14) flags `MiniStateMachine` as escalated/dead at that snapshot. Its current live status remains UNKNOWN without a newer consumer audit.
+
+**Translation rule:** routing may choose a work lens or attach a capability hint; the existing TaskPool / Admission / Lease / WorkerRouter / Validator / Guardian path still governs execution. A route is not a permission.
+
+### 2.5 Memory, lexicon and language seeds
+
+The collection's `tri_world_lexicon.json`, `lexicon_routing_config.json`, `chip_v3_seeds.json`, memory tags and source buckets describe a distributed retrieval layer, not a single persona file.
+
+**ACE translation**
+- Use the existing Lexicon for canonical concept lookup and the existing MemoryGateway → MemoryIndex path for production memory.
+- Use existing SemanticSeed, ExperienceDeposition, OutcomeReceipt, Skill/DNA and KnowledgeReuse only within their inspected evidence and admission limits.
+- Preserve source references, version/hash, scope, epistemic status, supersession and counterexamples.
+- A language seed or expression sample can inform a persona window; it is not a decision invariant and does not become a Cognitive Chip merely by being stored.
+- A `memory_envelope` helper in a persona module is not proof of a connected memory writer. Do not create a parallel lexicon, index, memory store or chip registry.
+
+### 2.6 Mount profiles — context packaging, not authority levels
+
+The supplied collection reports `FULL`, `LITE`, and `TOOL` templates plus oral mount phrases such as `v1-FULL`, `v1-LITE`, `v1-TOOL`, “载入影层” and “恢复助理壳”.
+
+Interpret them as historical *mount profiles / context packaging*:
+- FULL: broad, deeper task context when justified.
+- LITE: minimal portable orientation for a small host/window.
+- TOOL: narrowly scoped tool/task handoff.
+
+They are not permission tiers, resident identities, or proof of an automatic command parser. Current ACE's six-field Simple JOS (IDENTITY / WORLD / ROLE / BOUNDARY / TASK / RECEIPT) and Cognitive Reconnection's six anchor classes are related but not identical contracts. Do not collapse them into a new schema.
+
+### 2.7 Shadow, root and M4 — correct the historical authority model
+
+The supplied collection reports a historical `shadow_layer_config.json` with dominant override semantics over persona and memory. That authority expression must **not** be inherited.
+
+Use the current ACE separation:
+- **Root** — identity origin, owner-confirmed intent and constitutional authority.
+- **Shadow** — continuity mapping, context correspondence, unresolved structure and checkpoints; not an overriding sovereign.
+- **M4** — read-only veto / boundary guard under the applicable current contract; not a memory rewriter.
+- **Router** — selects the relevant task/persona/capability path within existing permissions.
+- **老张** — retains final real-world sovereignty.
+
+The historical `shadow_layer_config.json` itself was not found in the current ACE branch during this pass. Its contents are known here only through the supplied collection.
+
+### 2.8 Runtime state and receipts
+
+The collection's current persona, world, task, memory slice, route log and checkpoint fields are useful as a description of task-scoped state. They should resolve to existing ACE task/checkpoint/receipt paths rather than become a new persistent runtime state store.
+
+A temporary co-load must expire at task closure. Return only verified state deltas, evidence and explicitly marked candidates through the existing governed path. Preserve Load and Unload/Closure receipt requirements.
+
+## 3. Canonical translation rules
+
+| Historical R1 asset | Keep as | Do not translate into |
+|---|---|---|
+| `chip_v1/v2/v3` | Historical identity/persona/board/seed lineage | A second current root or chip registry |
+| Persona JSONs / persona folders | Optional behavior and expression profiles | Separate sovereign agents |
+| `allowed_worlds` / priority | Historical routing metadata, subject to revalidation | Current permission or Lease |
+| `router_v9_3_graph.json` | Historical routing design source | Proof of a live universal router |
+| Lexicon / memory tags / seed files | Retrieval pointers and expression/cognition source material | A parallel MemoryIndex |
+| FULL / LITE / TOOL | Mount/context profiles | Permission levels |
+| Shadow dominant override | Historical authority design to be corrected | Current root or M4 authority |
+| RootCell / fusion / V∞_WMC | Identity/continuity lineage concepts | Proof of an always-running unified resident manager |
+| Oral mount phrases | Human-readable manual triggers | Proof of an automatic parser |
+
+## 4. Current ACE source map
+
+| ACE source | Verified relationship | Evidence boundary |
+|---|---|---|
+| `00_ROOT/ACE_CONSTITUTION_HIERARCHY.v1.md` | Sole L0–L6 precedence and conflict source | Normative authority; supersedes historical lower-level claims |
+| `AGENTS.md` | Ecology continuity, owner sovereignty, replaceable carriers, pointer-only global awareness, pre-action gate | Current operating manual; does not imply every route is wired |
+| `docs/ACE_COGNITIVE_RECONNECTION.v1.md` §§13–15, 20–21 | Separates board/world coordinates, identity, relationship, persona, roles and task activation | Candidate protocol; complete runtime compiler not proven |
+| `core/identity.py` | Existing Identity object instantiated by AceDaemon and used by Lexicon | Its legacy docstring says Shadow is highest decision layer; interpret under current Constitution Hierarchy, not as authority |
+| `core/persona_matrix_router.py` | Five capability/persona definitions and deterministic routing helpers | Only bounded task-hint integration is established |
+| `core/observation_to_task.py` | Calls `persona_hint_for` when forming discovery-candidate task tags | Does not prove general chat routing or worker execution |
+| `core/worker_router.py` | Existing capability-based worker/model routing | Reuse; do not infer persona tags are automatically enforced |
+| `core/task_roles.py` | Observer / Researcher / Validator / Guardian / Archivist lifecycle responsibilities | Jobs, not personas or boards |
+| `core/lexicon.py`, MemoryGateway → MemoryIndex | Existing semantic and memory paths | Not a complete global encyclopedia; no second index |
+| `core/continuity_audit.py` | Existing repository/runtime continuity evidence path | File presence alone is not continuity verification |
+
+## 5. What this collection adds — and what it does not
+
+### Adds
+
+1. A more complete historical model of persona persistence as a distributed bundle.
+2. A useful distinction between root identity, persona definition, board coordinates, route graph, memory/lexicon, mount profile and runtime checkpoint.
+3. Evidence that the five-persona design explicitly treated personas as detachable behavior modules and preserved a user-controlled deshell mechanism.
+4. A concrete historical mount vocabulary and template family to search for in future source recovery.
+5. A warning that the historical Shadow override semantics require reinterpretation under current ACE governance.
+
+### Does not establish
+
+1. That every referenced R1 JSON/config file is present in one current Git repository.
+2. That all assets were loaded by one unified Persona Manager.
+3. That `router_v9_3_graph.json` was continuously executed.
+4. That oral mount phrases had an automatic parser.
+5. That Shadow actually synchronized/re-wrote identity and memory in a running system.
+6. That historical `allowed_worlds` fields enforced production access control.
+7. That current ACE has a fully assembled persona window, universal conversational router, or automatic load/unload compiler.
+8. That identity continuity or behavior transfer has passed a fresh-host T1/T2 test.
+
+## 6. Work performed and boundaries
+
+- Read the owner-supplied collection.
+- Read ACE `AGENTS.md`, Constitution Hierarchy, Protocol Index, DIGEST_STATE §10, Cognitive Reconnection §§13–15 and 20–21, and the navigation index.
+- Read the current ACE persona router, observation-to-task callsite, WorkerRouter, Identity and focused persona-router tests.
+- Cross-checked the available R1 A09 archaeology report, R1 chip-evolution archaeology report, and R1 continuity archive summaries.
+- Confirmed the current branch/PR context before writing this archaeology translation.
+- No production code, tests, runtime state, memory store, permissions, TaskPool, or main branch was changed.
+- No PR was merged, no branch was deleted, and no local runtime claim is made.
+
+## 7. Next evidence gates
+
+1. **Raw archive recovery:** obtain the original bytes for `chip_v1_root.json`, `chip_v1_personas.json`, `chip_v1_rules.json`, `chip_v1_metadata.json`, `chip_v2_manifest.json`, `chip_v3_core.json`, `chip_v3_seeds.json`, `router_v9_3_graph.json`, `shadow_layer_config.json`, persona files, and mount templates. Record each source hash and archive root. Resolve the `R1_RUIN_SKELETON` vs `R1_CORE_COPY` path mismatch.
+2. **Board map recovery:** recover the actual A–E board definitions and per-board persona/project/permission references. Treat them as on-demand functional areas; do not infer ACL semantics from labels.
+3. **Consumer audit:** trace persona hints through task tags, admission, TaskPool, WorkerRouter, model prompt assembly, Validator and Guardian. Confirm which fields are read and enforced.
+4. **Mount audit:** determine whether FULL/LITE/TOOL were manual prompt profiles or had a parser/loader. Keep them manual reference profiles unless a real consumer is found.
+5. **Identity/shadow audit:** compare RootCell/fusion/V∞_WMC and Shadow history against current identity, continuity, M4 and owner-sovereignty contracts. Preserve contradictions; do not re-enable historical override behavior.
+6. **Behavioral evaluation:** only after raw sources and current consumer paths are mapped, design a fresh-host T1/T2 test. Evaluate identity/role separation, board-specific retrieval, persona shell switching/deshell, counterexample suppression, and permission non-escalation. Keep eligibility and transfer status separate.
+
+**Disposition:** retain this collection as a valuable historical source and this document as a mapped translation candidate. Do not promote the bundle as one indivisible runtime or copy its historical authority model into ACE.
