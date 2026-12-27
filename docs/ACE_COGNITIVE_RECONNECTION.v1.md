@@ -383,7 +383,7 @@ The map analogy is an orientation aid for a replaceable model. It is **not** a c
 |---|---|---|
 | Coordinate origin | ROOT authority and the user's explicitly confirmed protected intent | Establish authority before interpreting any lower layer. The origin is not a model-owned identity field. |
 | Map layers | A/B/C domains and source-defined R1/R2/ACE world coordinates | Keep ontology and access policy distinct. A layer name does not grant access. |
-| World labels | R1 FIVE WORLDS / A–E references and related Free Zone / Shadow / Underworld / Observer descriptions | Preserve the historical vocabulary and its source. Do not silently equate it with the six-axis KRMGCE vocabulary. |
+| Board coordinates | Historical R1 FIVE WORLDS / A–E labels, owner-corrected as five functional boards; related Free Zone / Shadow / Underworld / Observer descriptions | Preserve historical labels, but interpret the five areas as functional boards, not five independent world instances. Board membership is not permission; do not silently equate with KRMGCE or ACE A/B/C domains. |
 | Coordinate axes | The later K/R/M/G/C/E six-dimension vocabulary: Knowledge, Reality, Memory, Generation, Code/Execution, Experience | This is a separate dimensional description, not proof that the five worlds are six modules or mutually exclusive states. |
 | Places / POIs | Canonical concepts, semantic chips, persona/role definitions, and verified reusable mechanisms | A label is an address only. Fetch its canonical definition, provenance, limits, and counterexamples. |
 | Roads | Existing capability routing and task lifecycle paths | Reuse the actual registered route. Do not infer a universal DAG or a direct path from a conceptual diagram. |
@@ -395,7 +395,7 @@ The map analogy is an orientation aid for a replaceable model. It is **not** a c
 
 The archaeology contains several related but non-identical structures:
 
-1. **R1 Five Worlds / A–E:** the historical source fragment contains FIVE WORLDS CORE and A/B/C/D/E boundary language. The exact complete coordinate algorithm and a production access-control mapping are not established by that fragment alone.
+1. **R1 five functional boards / A–E:** the historical material uses the label FIVE WORLDS CORE and A/B/C/D/E boundary language. Owner clarification on 2026-12-27: these are five functional boards, not five independent world instances. Each board may contain its own persona/project/permission/context references and is loaded on demand. The exact complete board membership and any production access-control mapping remain NOT_PROVEN; labels do not grant permission.
 2. **KRMGCE / K-R-M-G-C-E:** mine-seed/02_MEMORY/knowledge/five_realms_kernel.md decodes six dimensions (Knowledge, Reality, Memory, Gene/Generation, Code/Execution, Experience). The same report explicitly rejects the claim that KRMGCE is a proven mutually exclusive five-module router and marks that reading as HYPOTHESIS.
 3. **ACE STATE_CALCULUS:** 00_ROOT/STATE_CALCULUS.v1.md defines a six-axis calculus and frame discipline. Its own status statement says it had zero production consumers at the 2026-10-05 audit. A normative document and tests do not establish a live consumer path.
 4. **Operational roles:** Observer, Researcher, Validator, Archivist, and Guardian are task responsibilities in core/task_roles.py; they are not the five worlds, six axes, or five R1 personas.
@@ -414,7 +414,7 @@ Reconnection must restore more than a list of facts, but it must not turn famili
 
 ### 14.1 Four distinct objects
 
-- **Root identity and authority:** the stable constitutional origin and non-transferable governance boundaries.
+- **Root identity and authority:** the stable constitutional origin and non-transferable governance boundaries. The co-creator's logical identity is one continuous lineage across replaceable models, hosts and persona windows; this continuity does not transfer real-world sovereignty or final decision rights, which remain with 老张.
 - **Relationship context:** source-backed facts about the user's stated intent, protected interests, corrections, and the scope of the current collaboration.
 - **Persona window:** a selectable presentation / cognitive work lens. It can change task framing and expression, but it does not create a new root identity or grant higher execution rights.
 - **Operational role / capability:** a concrete responsibility such as Researcher or Validator, selected through existing task and capability routes. It is not a personality or a sovereign actor.
