@@ -447,3 +447,21 @@ The exact credential value is intentionally omitted from this record. Because th
 5. No R1 file, credential, service, process, host, node, remote command, backup operation, purge or format action was modified or executed.
 
 **Updated evidence disposition:** current R1 source inspection has improved the repository-tree and security picture, but has also exposed a migration-guide mismatch and a credential-handling risk. These findings narrow what may safely be inherited; they do not invalidate the transferable ideas of detachable shells, version lineage, bounded exploration, or provenance-preserving cognition.
+
+### 9.6 Relevant R1 branch confirms a locked operational mode
+
+Read-only branch inventory found `codex/review-freezone-configuration-options` at commit `02eb0fed70e6e03e2a6e583f173e5bb079ad0734`. Its root tree also omits `03_PERSONA_MATRIX/` and contains the same `04_FREEZONE/` emergency-backup / meeting-site layout.
+
+Static reads of that branch's README and LOCK_PROTOCOL state:
+
+- Entry mode: stable, low-consumption, wait for instructions;
+- `MAINLINE_LOCKED.flag` and `STABLE_MODE_ONLY.v16.flag` are present;
+- `STOP_NEW_WORLDS=TRUE`;
+- `DAG_SCOPE=MAINLINE_ONLY`;
+- workspace is locked to mainline-only operations.
+
+This is evidence that this R1 branch's FreeZone-labelled workspace was explicitly constrained to stable mainline operation at that revision, not evidence of an unconstrained self-growing sandbox. It strengthens the distinction between preserving the *conceptual function* of a protected exploration area and copying the current R1 directory's operational behavior.
+
+The same branch's MIGRATION_GUIDE contains operational startup, backup, autonomous executor and remote-format instructions, including a full-disk destructive workflow. Those instructions are historical documentation only; they were not followed. No launcher, executor, backup, remote commander, bridge, broadcast or purge script was executed.
+
+**Updated Free Zone interpretation:** preserve Free Zone as an ACE-side bounded discovery / experimentation responsibility where its current contract allows; do not claim a one-to-one implementation lineage from R1's current `04_FREEZONE/`. Preserve the R1 files as historical evidence and treat the destructive remote-administration path as excluded from inheritance unless a separate security review and owner authorization explicitly establish a safe, narrow replacement.
