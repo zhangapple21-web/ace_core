@@ -121,3 +121,50 @@ The repository proves the presence of code and configuration structure at that c
 - NOT_PROVEN: source code exists but execution/runtime behavior has not been verified.
 
 No credentials, private customer data, or raw session bodies are copied into this index. The two original archives remain the evidence containers.
+
+
+## 4. Library / envoy / Mengpo cross-world exchange source map
+
+**Owner clarification:** 2026-12-27 conversation. The owner defines the Library as an organized file/knowledge space with C1/C2/C3 permission tiers; envoys from different realms may meet, observe, learn and exchange there; Mengpo decides what can return to each envoy's own realm based on permission, boundary and receiving-realm bearability. Unbearable material may be intercepted, redacted, down-weighted, transformed, quarantined or deferred. Root identity, realm boundaries and key counterexamples remain protected.
+
+**Important:** C1/C2/C3 are permission tiers, not evidence grades and not the C界 coordinate. The exact grant matrix for each tier is not yet present in the inspected source set and must not be guessed.
+
+### 4.1 Historical and design sources
+
+| Source | SHA-256 / blob SHA | Evidence contribution | Limit |
+|---|---|---|---|
+| `08_ARCHAEOLOGY/2026-06-28_R1_五大加工厂_废墟熔炼厂_孟婆人格考古.md` | blob `97a0c7cf650f40452ba60d9a00ab8d83345a8dd4` | Earlier R1 mapping: Library as long-term structure/fragment recombination; Mengpo as memory decay/garbage collection; historical factory and realm diagram. | Historical interpretation, narrower than the owner's 2026-12-27 cross-world exchange clarification; not runtime proof. |
+| `07_SANDBOX/free_research/constitution/R1_ECOLOGY_CONSTITUTION_v1.json` | blob `4afaa4f55e6629e008ccb1f8b458b7ac7a2f5d4b` | R1 ecology design seed; Free Zone, Curator, Court, Teacher and Production permission niches; maps Mengpo decay to quarantine/stale/pollution flags. | `DESIGN_SEED` / `FREE_RESEARCH_ONLY`; explicitly no production integration or automatic promotion. |
+| `07_SANDBOX/free_research/constitution/README.md` | blob `5a2c5e767f840bba5863b244efafe79dab25889a` | Explains proposal-only Free Zone boundary and states automatic Mengpo stale policy is not implemented; current state is quarantine/stale flags without deletion. | Design map, not a cross-world Library runtime. |
+| `04_PROTOCOLS/LOCAL_CLOUD_SHARED_BOUNDARY.v1.md` | blob `df617339814aa6b9fb471a6be4a76b2b05eecda3` | Minimum disclosure, authority, lease, revocation, receipt and sovereignty boundaries; explicitly separates Local/Cloud deployment coordinates from A/B/C ontology. | `CANDIDATE / DESIGN BASELINE`; no end-to-end runtime enforcement claim. |
+| `core/persona_matrix_router.py` | blob `586c8dc1bb6c0743865ba7c206aadda488618ffb` | Defines a Librarian persona capability for retrieval and document/version pointing. | Does not prove a Library storage service, C1/C2/C3 permission model, envoy exchange or carry authorization. |
+
+### 4.2 Existing ACE bridge and boundary code
+
+| Source | Blob SHA | Verified behavior | Explicit non-equivalence / gap |
+|---|---|---|---|
+| `core/free_zone_reality_bridge.py` | `68d0e9a1eea3da66195fa9ccb9f845ac35bb0f69` | Maps exactly one named Free Zone distillation to an ACE-side hash-bound research receipt; ACCEPT_FOR_RESEARCH requires fresh main-steward review and at least two independent evidence groups; no TaskPool creation, model call or production mutation. | One-way, bounded Free Zone→ACE research bridge; not a symmetric Library or destination bearability gate. |
+| `core/free_zone_admission_gate.py` | `68e020d2d541139c1e0c8e4f63dc23b24159846f` | Requires a checkable claim, an unmet ACE need and a bounded daily admission cap; records refusals. | Work admission is not realm carry permission or receiving-world capacity assessment. |
+| `core/mirror_constitution.py` | `635e424824173b783d4d1c6a91bb86c822b30888` | Defines `PUBLIC/CAPABILITY/STRUCTURE/PRIVATE/CORE` data classes and egress checks; PRIVATE/CORE are internal-only; CAPABILITY/STRUCTURE require trusted sanitization evidence for model-context/external egress. | These are content classes, not C1/C2/C3 permissions. A data-class decision does not by itself decide whether a recipient realm can bear or use the content. |
+| `ops/test_data_boundary_enforcement.py` | `7b36bb71649d12d68698fca04820ce059c935d81` | Focused boundary regression suite exists for selected enforcement paths. | Does not establish universal coverage or the C-tier / envoy / Mengpo loop. |
+| `core/instruction_boundary.py` | `020c0023551773096158f26cd495764c61505e79` | Hash-bound sanitizer receipts can reduce restricted instruction artifacts only when source registration and byte-level reduction are evidenced. | Instruction egress gate only; not general Library access control. |
+
+### 4.3 Mengpo implementation generations and hard limits
+
+| Source | Blob SHA | Finding |
+|---|---|---|
+| `core/governance/mengpo.py` | `9c90811216cecd3cb5da8323612c932d5dee3eaf` | Legacy `MengpoMemoryDecay.forget()` writes a tombstone but does not remove the source artifact. |
+| `core/governance/mengpo_auto.py` | `3ae27f97f9d599a40cf5b021d5f0e28853eeec9f` | Defines auto trigger thresholds and cleanup, but no production call sites exist. |
+| `core/governance/mengpo_runtime.py` | `d0133944a68618596c08144ec565bc36ec077f1c` | Candidate selective deletion requires pollution **and** a verified substitute; uses bounded runs, tombstones and transaction/recovery logic. |
+| `ops/test_mengpo_never_runs.py` | `5dd1727a6536155157ec056b415f04a966c87519` | Explicitly pins: no auto-trigger call sites; legacy forget is tombstone-only; MengpoRuntime must remain unwired from daemon until rollback/governance gates are accepted. Its docstring states no authorized canonical-store deletion owner and no independent recovery/governance/daemon evidence acceptance. |
+| `ops/test_mengpo_runtime.py` | `b5f447fe6a53096ae9d976efd942e5699b9a363c` | Isolated unit tests for selective deletion and refusal behavior. |
+| `ops/test_mengpo_runtime_rollback_gate.py` | `d10a1af767a71e2b0bfafc913f0007ed89260828` | Isolated temporary-root failure injection, journal recovery and rollback tests; passing isolated tests are explicitly not production authorization. |
+| `08_GOVERNANCE/decisions/mengpo_records.jsonl` | blob `71e2c0780e7610db0d64b49b770a1c642431f37a` | Historical records carry `affected_items: []`; the runtime diagnosis identifies 2,837 such records. | Not proof of actual source-memory deletion. |
+
+### 4.4 Current conclusion and unresolved fields
+
+- No dedicated canonical Library service or C1/C2/C3 permission matrix was identified in the inspected PR #32 branch tree/code search. The Librarian persona is a retrieval role, not proof of the exchange system.
+- Existing ACE has separate stores, a Free Zone, explicit bridge receipts, admission, content classes and selected egress gates. These are reusable parts, not a completed integrated Library.
+- Legacy Mengpo memory decay, unwired auto trigger, selective deletion candidate and owner-defined cross-world return gate are distinct mechanisms. Do not wire the destructive runtime or rename it as the complete Mengpo.
+- Formal A/B/C ontology and Local/Cloud deployment coordinates remain distinct in the current shared-boundary protocol. Their mapping to the two-world example in the 2026-12-26 conversation remains an explicit open question; C1/C2/C3 are not C界.
+- The complete Library → envoy visit/exchange → Mengpo return/bearability decision → governed reuse loop remains `DESIGN_MAPPED / NOT_IMPLEMENTED_END_TO_END`. No production code, permission matrix, daemon wiring, memory deletion or root rule was changed in this pass.
