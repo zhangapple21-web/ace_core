@@ -221,6 +221,8 @@ The control plane should point to these maps and their source refs. It should no
 
 ## 14. Cold-start procedure for a newly cloned repository
 
+**Portable-chip-first orientation:** when a Cognitive Chip carrier is supplied independently of the checkout, mount its four payloads first as a provisional cognitive orientation: ROOT_AND_EXCLUSIONS, DECISION_SNAPSHOT, TRIGGERS_AND_ROUTING, and BEHAVIORAL_ACCEPTANCE. This does not make the carrier an authority source, verify its freshness, or authorize any action. Keep unresolved source references as UNKNOWN. Then establish Git reality and resolve the carrier against canonical sources. The chip contract and new-host T1/T2 procedure are defined in `docs/ACE_COGNITIVE_RECONNECTION.v1.md` §§20.1–20.3 and `04_PROTOCOLS/DIGEST_STATE.v1.md` §10.
+
 If no checkout exists, clone the repository into a new, empty destination:
 
 ```bash
@@ -233,13 +235,13 @@ git rev-parse HEAD
 
 For an existing checkout, inspect its worktree and current branch before fetching or pulling. Never run `git reset --hard`, `git clean`, overwrite a non-empty destination, or blindly pull over unreviewed local changes.
 
-1. **Establish the checkout facts first.** Confirm repository URL, current branch, HEAD SHA, upstream/default branch and working-tree cleanliness. Remote Git metadata does not prove a local checkout or runtime.
+1. **After chip orientation, establish Git facts.** Confirm repository URL, current branch, HEAD SHA, upstream/default branch and working-tree cleanliness. Resolve the carrier's canonical source refs, versions/hashes and authority against the actual checkout/remote. A mismatch or unavailable source remains UNKNOWN / NEEDS_REVIEW. Remote Git metadata does not prove a local checkout or runtime.
 2. **Read mandatory authority anchors, not the whole tree.** Read `AGENTS.md`, then `00_ROOT/ACE_CONSTITUTION_HIERARCHY.v1.md` before interpreting lower-level rules.
 3. **Use this index as a pointer map.** After the hierarchy, read this navigation index, then the Cognitive Charter, Mirror Constitution, Architecture and Protocol Index. Follow only the applicable protocol for the task.
 4. **Recover before bootstrapping.** Inspect `SOURCE_OF_TRUTH.md`, `CURRENT_STATE.md`, recovery maps, pinned refs and required human inputs. Before cleaning/reusing a clone, read `docs/REPOSITORY_ASSET_GOVERNANCE_BASELINE.v1.md`. Never overwrite a non-empty or dirty checkout.
 5. **Resolve task-local slices.** Identify intent and domain, locate the relevant repository/map pointers, check authority/data class, and retrieve the minimum evidence. Expand across domains only when a task fact justifies it.
 6. **Separate design from reality.** Trace source → producer → storage → consumer → validator/guardian → effect. Label `SOURCE_VERIFIED`, `DOC_ONLY`, `HISTORICAL`, `PR_CANDIDATE`, `LOCAL_ONLY`, `NOT_PROVEN` or `UNKNOWN`.
 7. **Do not start services as an onboarding shortcut.** A clone/read does not authorize daemon startup, provider calls, recovery writes, task replay, secret restoration or external effects. Follow explicit operator authorization and existing gates.
-8. **Close the work slice.** Verify the result, release temporary context, record receipts and state deltas, and leave unpromoted learning task-scoped. Do not turn a one-off cross-domain assembly into a default prompt.
+8. **Validate transfer and close the work slice.** For a mounted chip, use a T1 task and a similar T2 task with a materially changed relevant condition; evaluate stability, warranted adaptation, counterexample suppression and attribution through an independent review. Then verify the result, release temporary context, record receipts and state deltas, and leave unpromoted learning task-scoped. Do not turn a one-off cross-domain assembly into a default prompt.
 
 This procedure is a navigation/operating guide, not a second scheduler, runtime, permission system, memory store or automatic loader.
