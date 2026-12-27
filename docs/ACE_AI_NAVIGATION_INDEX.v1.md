@@ -1,7 +1,7 @@
 # ACE AI Navigation Index v1
 
 > Status: repository navigation aid; documentation-only.
-> Baseline inspected: `main` at `05b4de434e01c3c90e3fe0d186167ae3b66c6294` (2026-12-25).
+> Baseline inspected: `main` at `05b4de434e01c3c90e3fe0d186167ae3b66c6294` (2026-12-27 remote snapshot).
 > This file is **not** a new constitution, lexicon, memory store, runtime, registry, or permission layer.
 > Existing authoritative files and production code remain the sources of truth.
 
@@ -13,13 +13,14 @@ Use this index to find the right source. Always open the referenced file at the 
 
 ## 2. Semantic orientation
 
-The owner-provided distinction for interpreting ACE is:
+The current owner direction is:
 
-- **ACE is the ecology**: it provides the environment, common rules, governance, continuity and validation conditions.
-- **R1 is a group**: a cognitive group/tradition that can inhabit and interact with an ecology. A group can learn, use, apply, challenge, conflict with, or violate rules; it is not identical to the ecology that hosts it.
-- They are different levels and are not competing systems. R1 archaeology is a source of historical experience and design insight, not an instruction to copy R1 wholesale or to replace ACE's independent path.
+- **The continuity-bearing digital ecology is the whole.** It carries identity, cognition, relationships, memory, governance and recoverability across changing names, repositories, models, devices and implementation eras.
+- **ACE is the current name and engineering/runtime form**, not the immutable ontological root of that whole. The name may change without implying that the ecology itself has ended.
+- **R1, R2 and ACE are historical eras, traditions and engineering forms within that continuity**, not competing total ecologies and not a directory hierarchy. R1 assets are historical sources and evidence; they are not automatically current authority.
+- Repository, project, model, runtime, persona and tool are bounded domains or replaceable carriers. None can redefine the whole ecology merely by being present in a checkout.
 
-This is a semantic orientation supplied by the owner. This navigation file does not silently promote it into the L0-L6 constitution registry. Where existing normative documents use different terminology, preserve the discrepancy and seek the existing governance/owner review path rather than silently rewriting either side.
+This is the owner's current semantic direction, not a silent amendment to the L0-L6 registry. Existing normative documents may retain older wording. Preserve that drift as a visible discrepancy and route any constitutional change through the existing governance path; do not quietly rewrite historical sources or treat this navigation index as a new constitution.
 
 ## 3. Authority and evidence: read in this order
 
@@ -152,3 +153,78 @@ Use explicit labels when describing claims:
 The previous `README.md` was titled `ACE Runtime v0.1` and advertised commands that the current CLI explicitly rejects. The recovery guide also pins the older `core/daemon-lifecycle-resilience-20260912` ref while `main` is the current default branch and is five commits ahead.
 
 This pull request refreshes the repository's first-read navigation and preserves the old README text as an explicitly historical snapshot. It does **not** resolve the recovery-ref choice, rewrite root governance, claim the local machine is running, or claim that the Lexicon is already a complete encyclopedia.
+
+
+## 11. Global awareness is a pointer/control plane, not a full prompt
+
+The system must be able to locate the whole ecology; an individual model does not need to load the whole ecology.
+
+The global navigation/control plane should hold or resolve only bounded metadata:
+- **Pointers** — repository, file, artifact, version/ref and retrieval location.
+- **Boundaries** — owner, data class, read/write/execute/egress limits and protected zones.
+- **Relations** — supplies, depends-on, derived-from, mirrors, backs-up, observes, migrates-to; each edge carries provenance and evidence grade.
+- **Load rules** — task/intent triggers, prerequisites, minimal slice, depth and refusal conditions.
+- **Freshness/state** — inspected ref/SHA, last verified time, known gaps, conflicts and status.
+
+This is a navigation contract, not a claim that a complete live control plane is already wired. Do not concatenate repository summaries, all personas, all memories or all project descriptions into a hidden full-context prompt. The index is queried by task; only the justified slice enters the working context. A model may know only its current responsibility, while the system retains the ability to resolve the wider map.
+
+## 12. Progressive loading, unloading and receipts
+
+Loading expands only when the current task produces a concrete reason to cross a boundary:
+
+`Intent → Resolve Pointer → Check Authority/Boundary → Load Minimal Slice → Work → Validate → Unload → Receipt + State Delta → Governed Promotion (optional)`
+
+For every incremental load, record a task-scoped **Load Receipt** containing at least:
+- task/work ID and responsible window/worker;
+- newly loaded board/domain and exact source pointer/ref/hash where available;
+- the triggering fact, reference or dependency that justified the load;
+- authority basis, data class and permission scope;
+- before/after visibility and boundary delta (new read access, write access or execution authority must not be inferred from context loading);
+- result, missing sources, rejected sources and unresolved conflicts.
+
+At task closure, record an **Unload/Closure Receipt** containing:
+- which temporary slices are released, expire or explicitly retained;
+- what temporary context left the working window;
+- result and evidence references;
+- objectively verified state delta;
+- candidate memory/rule items, each marked with evidence and review state.
+
+Hard rules:
+- `LOAD ≠ AUTHORIZE`: reading a source does not grant write, execute, publish or production authority.
+- `CONTEXT ≠ MEMORY`: temporary assembled context does not become long-term memory automatically.
+- `CO-LOAD ≠ PERMANENT_RELATION`: two domains loaded together do not become a permanent dependency by implication.
+- `RECEIPT ≠ PROMOTION`: a receipt records an event; it does not approve a default rule.
+- `UNLOAD ≠ DELETE_EVIDENCE`: release the temporary working set, preserve receipts and source evidence.
+- Return only receipts, verified state deltas and explicitly marked candidates. Never persist the temporary cross-domain prompt/context itself as a default rule or memory.
+- Any change to default routing, persona assignment, permission, or long-term memory must pass the existing governance and validation path. Until then, keep it task-scoped, traceable and expirable.
+
+These are design requirements. Existing TaskPool checkpoints, execution-discipline records, MemoryGateway and governed deposition are reuse targets; their presence does not prove that a complete load/unload receipt path is implemented.
+
+## 13. Existing cross-repository map pointers
+
+Use these sources as complementary projections. Do not merge them into a new graph database or copy their full contents into every AI context.
+
+| Source | What it describes | Evidence/status caution |
+|---|---|---|
+| [mine-seed civilization map v5](https://github.com/zhangapple21-web/mine-seed/blob/main/02_MEMORY/civilization_map.md) | Historical civilization structure, runtime relationship, repository districts and evolution | Dated 2026-08-25; historical map, not current Git census |
+| [R1 civilization atlas A10](https://github.com/zhangapple21-web/mine-seed/blob/main/excavations/a10_r1_civilization_atlas_latest.md) | Evidence-folded R1 structure nodes and relationships | Historical reconstruction; preserve confidence and unknowns |
+| [ace_core civilization map v0.2](https://github.com/zhangapple21-web/ace_core/blob/main/08_ARCHAEOLOGY/CIVILIZATION_MAP.md) | Runtime/production overlay | Dated 2026-08-25; not the whole cross-repository ecology |
+| [Cross-repository soul survey](https://github.com/zhangapple21-web/ace_core/blob/main/08_ARCHAEOLOGY/2026-10-04_CROSS_REPO_SOUL_SURVEY_v1.md) | Repository language, cognitive signatures and R1→R2 traces | Historical 21-repository survey; not current owner census |
+| [Full-domain asset/continuity audit](https://github.com/zhangapple21-web/ace_core/blob/main/08_ARCHAEOLOGY/2026-10-18_ACE全域资产架构与工作连续性审计_v2.md) | Existing map/scanner responsibilities and continuity asset locations | Dated audit; use as a warning against duplicate map systems |
+| [Steward repository relationship map](https://github.com/zhangapple21-web/ace-structure-steward/blob/main/REPOSITORY_RELATIONSHIP_MAP.md) | Historical typed repository relations and confidence labels | Dated 2026-09-28; revalidate every relation against current source/consumers |
+| [Current cross-repository census and lineage integration — Issue #33](https://github.com/zhangapple21-web/ace_core/issues/33#issuecomment-8113212440) | Current remote-visible repository identities/HEADs, lineage hypotheses and evidence corrections | 23 repositories visible under `zhangapple21-web` at 2026-12-27; not a claim of complete access to every owner/org/repository |
+| [Incremental-load and unload receipt constraints — Issue #33](https://github.com/zhangapple21-web/ace_core/issues/33#issuecomment-8113285265) | Owner-confirmed pointer-only global awareness and receipt/state-delta requirements | Design constraints; not a production implementation claim |
+
+The control plane should point to these maps and their source refs. It should not replicate their narrative content. If a map's age, owner, branch or evidence grade is unclear, retain `STALE` / `UNKNOWN` rather than guessing.
+
+## 14. Cold-start procedure for a newly cloned repository
+
+1. **Establish the checkout facts first.** Confirm repository URL, current branch, HEAD SHA, upstream/default branch and working-tree cleanliness. Remote Git metadata does not prove a local checkout or runtime.
+2. **Read mandatory anchors, not the whole tree.** Read `AGENTS.md`, then this navigation index, the Constitution Hierarchy, Cognitive Charter, Mirror Constitution, Architecture and Protocol Index. Follow only the applicable protocol for the task.
+3. **Recover before bootstrapping.** Inspect `SOURCE_OF_TRUTH.md`, `CURRENT_STATE.md`, recovery maps, pinned refs and required human inputs. Before cleaning/reusing a clone, read `docs/REPOSITORY_ASSET_GOVERNANCE_BASELINE.v1.md`. Never overwrite a non-empty or dirty checkout.
+4. **Resolve task-local slices.** Identify intent and domain, locate the relevant repository/map pointers, check authority/data class, and retrieve the minimum evidence. Expand across domains only when a task fact justifies it.
+5. **Separate design from reality.** Trace source → producer → storage → consumer → validator/guardian → effect. Label `SOURCE_VERIFIED`, `DOC_ONLY`, `HISTORICAL`, `PR_CANDIDATE`, `LOCAL_ONLY`, `NOT_PROVEN` or `UNKNOWN`.
+6. **Do not start services as an onboarding shortcut.** A clone/read does not authorize daemon startup, provider calls, recovery writes, task replay, secret restoration or external effects. Follow explicit operator authorization and existing gates.
+7. **Close the work slice.** Verify the result, release temporary context, record receipts and state deltas, and leave unpromoted learning task-scoped. Do not turn a one-off cross-domain assembly into a default prompt.
+
+This procedure is a navigation/operating guide, not a second scheduler, runtime, permission system, memory store or automatic loader.
