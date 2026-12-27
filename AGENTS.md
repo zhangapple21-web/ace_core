@@ -106,7 +106,7 @@ invitation to replay work, create tasks, invoke a model, or weaken a gate.
 Use this as a discovery heuristic, not a universal freshness guarantee. Compare source timestamps, refs and scope. A local runtime may be absent or inaccessible in a cloud checkout; do not infer its state.
 
 ```
-Layer0  Runtime (running state, always newest)
+Layer0  Runtime (if accessible; verify timestamp and process identity)
   ↓
 Layer1  Workspace (local files)
   ↓
@@ -239,9 +239,9 @@ Models and providers are replaceable execution resources, not identity or contin
 
 - **Reuse first** — Never build what already exists in the repository
 - **Distill before archive** — Extract principles/axioms/structures, don't just store raw files
-- **Repository is civilization bus** — GitHub/mine-seed is the shared state
-- **Runtime is life** — Local runtime keeps the system alive, observes, governs, remembers
-- **Cloud Workers are labor** — They mine, signal, recommend, push to GitHub
+- **Git is a versioned evidence/transport layer** — repositories are bounded domains and asset carriers; no single repository is the whole ecology.
+- **Runtime is a replaceable execution carrier** — a process, device or host does not own identity or continuity; verify its actual state before making liveness claims.
+- **Workers and cloud agents are replaceable labor resources** — they may observe, research, validate or execute only within existing task, lease, data and authority boundaries.
 - **Supersede, don't delete** — Mark old versions superseded, preserve history
 - **Archaeology before abstraction** — First unify facts, then unify interfaces, then沉淀结构, then write code
 
