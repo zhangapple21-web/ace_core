@@ -52,6 +52,7 @@ These are high-value entry points visible on the inspected `main` branch. Presen
 | Role responsibilities | `core/task_roles.py` | Observer, Researcher, Validator, Guardian, Archivist construction and callers. |
 | Production memory facade | `core/memory_gateway.py` | `core/memory_index.py` and actual daemon/worker consumers. The repository documents MemoryGateway → MemoryIndex as the active path; MemoryKernel is a staged candidate, not a second production store. |
 | Experience and learning return | `core/experience_deposition.py` | `core/outcome_receipt.py`, knowledge lifecycle, TaskPool persistence and the real consumers of each record. |
+| Persistent knowledge stewardship | `core/persona_matrix_router.py` (`scholar` / `librarian`), `core/lexicon.py`, `core/experience_deposition.py`, `core/governance/knowledge_governor.py` | Trace actual intent routing, Library/Lexicon writers and readers, blueprint/protocol/map ownership, deduplication, provenance, evidence, versioning, rollback and consumers. Scholar is currently a narrow distillation role; Librarian is retrieval-only. The owner-defined continuous stewardship role is not yet proven as one integrated runtime. |
 | Environment / observation / discovery | `core/observation.py`, `core/discovery.py` | Daemon call sites, admission and TaskPool creation. Do not equate a scanner or scheduled tick with admitted work. |
 | Free Zone | `core/free_zone_*`, `07_SANDBOX/free_research/` | Existing admission/return bridge and governance gates. Sandbox artifacts are not automatically production. |
 | Identity and continuity | `core/identity.py`, `core/continuity_audit.py` | Root hierarchy, recovery evidence, runtime status and continuity audit. File presence is not liveness. |
@@ -250,3 +251,13 @@ For an existing checkout, inspect its worktree and current branch before fetchin
 8. **Validate transfer and close the work slice.** For a mounted chip, use a T1 task and a similar T2 task with a materially changed relevant condition; evaluate stability, warranted adaptation, counterexample suppression and attribution through an independent review. Then verify the result, release temporary context, record receipts and state deltas, and leave unpromoted learning task-scoped. Do not turn a one-off cross-domain assembly into a default prompt.
 
 This procedure is a navigation/operating guide, not a second scheduler, runtime, permission system, memory store or automatic loader.
+
+## 15. Persistent knowledge stewardship: Scholar and Mengpo are different responsibilities
+
+The owner-defined Scholar / Knowledge Steward is a continuing knowledge-maintenance responsibility, not merely a one-off summarizer. It must first resolve the intended audience, purpose and destination world/responsibility window; then curate, deduplicate, compare, name, classify, index and distill existing knowledge assets across the Library, Lexicon, blueprints, protocols and maps. It preserves provenance, counterexamples, versions, conflicts and rollback references, and prepares permission-scoped slices suited to the destination.
+
+Mengpo remains the separate destination-aware return gate: it evaluates whether a proposed slice is bearable and permitted for the receiving world now, then allows, intercepts, redacts, down-weights, transforms, quarantines or defers it. Scholar preparation does not grant passage; Mengpo return approval does not grant write, execution or promotion authority.
+
+Existing source lineage is partial: scholar in core/persona_matrix_router.py currently means knowledge distillation / summarization; librarian means retrieval and document-version wayfinding; core/lexicon.py is a basic concept store/classifier; ExperienceDeposition and KnowledgeGovernor cover parts of persistence, admission and placement. These components do not yet prove one continuous, integrated stewardship role. C₁/C₂/C₃ remain owner-defined permission tiers whose exact grant matrix is UNKNOWN; do not infer them from Lexicon's domain/type/attribute taxonomy or other data classes.
+
+Do not create parallel stores, indexes, registries, schedulers or runtime roles. Trace and, if later authorized, extend the existing canonical paths and consumers. This section is a navigation/translation note, not a new authority source or production implementation claim.
