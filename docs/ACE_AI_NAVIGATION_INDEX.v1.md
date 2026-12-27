@@ -220,6 +220,18 @@ The control plane should point to these maps and their source refs. It should no
 
 ## 14. Cold-start procedure for a newly cloned repository
 
+If no checkout exists, clone the repository into a new, empty destination:
+
+```bash
+git clone https://github.com/zhangapple21-web/ace_core.git
+cd ace_core
+git status --short --branch
+git remote -v
+git rev-parse HEAD
+```
+
+For an existing checkout, inspect its worktree and current branch before fetching or pulling. Never run `git reset --hard`, `git clean`, overwrite a non-empty destination, or blindly pull over unreviewed local changes.
+
 1. **Establish the checkout facts first.** Confirm repository URL, current branch, HEAD SHA, upstream/default branch and working-tree cleanliness. Remote Git metadata does not prove a local checkout or runtime.
 2. **Read mandatory authority anchors, not the whole tree.** Read `AGENTS.md`, then `00_ROOT/ACE_CONSTITUTION_HIERARCHY.v1.md` before interpreting lower-level rules.
 3. **Use this index as a pointer map.** After the hierarchy, read this navigation index, then the Cognitive Charter, Mirror Constitution, Architecture and Protocol Index. Follow only the applicable protocol for the task.
