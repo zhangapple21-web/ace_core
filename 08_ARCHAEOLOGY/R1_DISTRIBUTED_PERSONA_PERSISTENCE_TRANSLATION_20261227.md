@@ -228,7 +228,7 @@ A temporary co-load must expire at task closure. Return only verified state delt
 - Read the owner-supplied collection.
 - Read ACE `AGENTS.md`, Constitution Hierarchy, Protocol Index, DIGEST_STATE §10, Cognitive Reconnection §§13–15 and 20–21, and the navigation index.
 - Read the current ACE persona router, observation-to-task callsite, WorkerRouter, Identity and focused persona-router tests.
-- Cross-checked the available R1 A09 archaeology report, R1 chip-evolution archaeology report, and R1 continuity archive summaries.
+- Cross-checked mine-seed A09, kernel_dna_recovery, chip_evolution_lineage, evidence_graph_r1_kernel, A02 security_domain_mechanism, the 2026-07-03 Shadow archaeology report, and R1 continuity archive summaries.
 - Confirmed the current branch/PR context before writing this archaeology translation.
 - No production code, tests, runtime state, memory store, permissions, TaskPool, or main branch was changed.
 - No PR was merged, no branch was deleted, and no local runtime claim is made.
