@@ -194,3 +194,20 @@ The public historical mine-seed repository was searched after the two ZIPs. Thes
 The exact C1/C2/C3 grant matrix was not found in these mine-seed sources or in the earlier targeted non-sensitive ZIP scan. Searches for C1/C2/C3 in the public historical R1 repository also returned no matching source files. The R1 Library Pack v11 is now the strongest named archival lead, but remains unavailable for inspection.
 
 **Lineage distinction:** historical `MENGPO_DISTILLATION` (experience pollution filtering and pattern/seed distillation) and the owner's `MENGPO_RETURN_GATE` (destination-specific permission and bearability before carrying knowledge back) may cooperate, but no inspected source proves they were one mechanism. Keep them separately named until the Library Pack or another primary source establishes their relationship.
+
+
+### 4.7 Additional Library-held continuity archive
+
+A separately held Library file, `r1-continuity-backup-main.zip` (ZIP SHA-256 `0826fdc03e8772f454a9a49ec7924a8a9e0f161265e5b732fa5a183f86551606`; 104 files; uploaded 2026-07-15), was inspected read-only for permission and cross-workspace lineage.
+
+| Internal path | Uncompressed SHA-256 | Contribution | Limit |
+|---|---|---|---|
+| `governance/civilization_overview.md` | `26483d3f29cfc42259aeb1df8740a684c84d76e303b592179510d40e68312fc1` | “Garden” principle: open observation/comment across workspaces, no direct modification of another workspace, changes through Issue/PR/Review; orbital awareness tracks provenance, destination, contact and risk. | Adjacent governance precedent, not the owner's C1/C2/C3 Library tier contract. |
+| `governance/continuity_engine.md` | `85287b3a4cd6ec6c3304aafa6031411582519ceb5ca1fa6e5ffce4a74e5003ce` | Role permission mapping: Builder, Keeper and Teacher have different read/write/recovery/governance rights. | Role-based permissions, not C1/C2/C3 access tiers. |
+| `research_logs/2026-07-01_external_learning_r2_ark_structure.md` | `3e6579dae1da4d03601fd8b3431541b6abe8754f0eb7b3e5195586b58a1efa2d` | Explicitly imports Root/Admin/User three-level permissions from an R2 Ark design and adapts them into Builder/Keeper/Teacher roles. | Separate external-learning lineage; no C1/C2/C3 mapping. |
+| `governance/ontology.md` | `c6d0d45bdcc952e1c7ff43f7e80b7a78e3295be11c16af8f4cb27b57cf464cfd` | Projection = minimal external Context re-representation; Policy = allow/deny/condition; Provenance = immutable source chain. | Supports transfer governance concepts, not Library implementation. |
+| `reports/concept_merge.md` | `1056b38a42cdeed75746dd379ffdb36ffa5328bee5913f08c9f900b390a689c3` | Records Sanitizer/Filter/Redaction as a narrower subset of Projection, favoring transformation/re-representation over deletion. | Concept merge record, not a Mengpo runtime or destination gate. |
+
+The archive's standalone lowercase `c1/c2/c3` strings are candidate identifiers in decision/observability examples, not C1/C2/C3 permission levels. No exact C-tier grant matrix was found here. This source adds a precedent for open observation with bounded write authority and review-based transfer, but it does not close the missing tier definitions.
+
+The archive contains no R1 Core Library Pack v11 binary. The named `R1_Core_Library_Pack_v11.zip` remains listed only in mine-seed's raw-source index and backup README as part of the optional Part 3 R1 archive.
