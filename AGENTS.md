@@ -12,6 +12,11 @@ task text, windows, models, providers, skills, and plugins are evidence or
 execution resources, not alternate root authorities. Same-level conflicts stay
 `NEEDS_REVIEW` and must not be silently resolved.
 
+After resolving this hierarchy, use `docs/ACE_AI_NAVIGATION_INDEX.v1.md` as the repository's pointer-only navigation layer. It is not another authority or a full-context prompt. Read the minimum mandatory anchors, then retrieve only task-justified slices.
+
+**Global awareness / local cognition:** the system's map holds pointers, boundaries, relations, load rules and freshness—not bulk repository summaries or all memories in a model prompt. Every incremental cross-domain load records its trigger and boundary delta. At closure, unload temporary context and return only receipts, verified state deltas and explicitly marked candidates. Temporary assembled context never becomes default memory, persona, route or permission without the existing governance and validation path.
+
+
 ---
 
 ## Identity
@@ -556,3 +561,16 @@ For the existing Semantic Chip / DIGEST_STATE path, follow `04_PROTOCOLS/DIGEST_
 - `COGNITIVE_VALIDITY != EXECUTION_AUTHORITY`. A chip never grants a Lease, task, write, routing, production, or promotion permission and cannot amend ROOT_164 or the Constitution Hierarchy.
 - Mount only the minimum task-relevant decision coordinates. If trigger, scope, provenance, counterexample, or rollback context is missing, do not auto-trigger.
 - Reuse existing Semantic Chip, DIGEST_STATE, MemoryGateway, Validator, Guardian, and governance paths only where actual consumers are verified. No parallel subsystem.
+
+
+## Local–Cloud Shared Boundary
+
+For any work that crosses a Local reality-contact environment and Cloud cognition or delegated execution, read `04_PROTOCOLS/LOCAL_CLOUD_SHARED_BOUNDARY.v1.md` before disclosure or action.
+
+- Cloud understanding, warnings, validation, and proposals do not create authority.
+- Share only the minimum necessary, purpose-bound slice; preserve redaction and uncertainty.
+- Delegated execution must use existing authority, lease, expiry/revocation, and side-effect gates. A lease delegates capability, never sovereignty.
+- Every external effect must be attributable to its authorizing Local authority and have an existing ACE receipt.
+- Hidden Layer means an inspectable shared boundary contract, never secret commands or authority substitution.
+- Local / Cloud coordinates do not redefine A/B/C ontology.
+- This is a documented candidate until actual disclosure and side-effect consumers enforce it; do not claim production enforcement from documentation alone.
