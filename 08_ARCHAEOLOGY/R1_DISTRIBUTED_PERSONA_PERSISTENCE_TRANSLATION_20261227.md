@@ -734,3 +734,17 @@ A second historical source cluster in `zhangapple21-web/mine-seed` clarifies the
 The owner may intend these to cooperate as one governance role, but the inspected historical source does not show that they were already one implemented mechanism. The current translation records both lineages without collapsing them.
 
 **Library archive lead:** mine-seed's `03_DATA/raw_sources/FILE_INDEX.md` lists `R1_Core_Library_Pack_v11.zip` as an archived core-library pack, and `03_DATA/raw_sources/docs/ACE_BACKUP_RECOVERY_README.md` says it is contained in the optional Part 3 R1 archive. That binary is not present in either of the two ZIPs supplied for this archaeology pass and was not found as a tracked binary in the inspected mine-seed repository. It is therefore a concrete next source target, not an inspected source. The exact C1/C2/C3 grant matrix remains `UNKNOWN` until that archive or another authoritative source is available.
+
+
+### 12.8 Additional continuity archive: permissioned workspaces are a precedent, not the C-tier matrix
+
+A further historical Library item, `r1-continuity-backup-main.zip` (uploaded to the user's Library on 2026-07-15; SHA-256 `0826fdc03e8772f454a9a49ec7924a8a9e0f161265e5b732fa5a183f86551606`), provides a useful adjacent precedent:
+
+- `governance/civilization_overview.md` describes each agent/workspace as its own “garden”: observation of other workspaces is open; agents may inspect branches, commits, issues and RFCs and may comment/question, but may not directly modify another workspace. Bringing material into the shared “public granary” goes through Issue/PR/Review acceptance. It also describes boundary-contact awareness using access traces, permission rules, dependencies, provenance, projection and risk.
+- `governance/continuity_engine.md` defines role-specific permissions for Builder, Keeper and Teacher. Builder may write governance/design architecture; Keeper may read all repositories but write only its own and synchronize backups; Teacher may read governance, review concepts and propose corrections but not modify directly. Recovery trigger and governance-rule modification are separately assigned.
+- `research_logs/2026-07-01_external_learning_r2_ark_structure.md` records a separate Root/Admin/User three-level permission concept imported from an R2 Ark permission design and adapted into the Builder/Keeper/Teacher role model.
+- `governance/ontology.md` defines Projection as minimal external Context re-representation, Policy as the allow/deny/condition decision, and Provenance as an immutable source chain. `reports/concept_merge.md` records Sanitizer/Filter/Redaction as a narrower subset of Projection, emphasizing transformation rather than simple deletion.
+
+These materials support a historical design tendency toward **open observation, bounded modification, explicit role permissions, governed acceptance and traceable projection**. They are conceptually adjacent to the current envoy/Library/Mengpo design.
+
+They do **not** define C1/C2/C3. In this archive, standalone lowercase `c1`, `c2`, `c3` hits are candidate IDs in decision/observability examples, not permission tiers. The Root/Admin/User and Builder/Keeper/Teacher models are separate permission vocabularies with different scopes; do not relabel either as C1/C2/C3 without an owner-confirmed source mapping.
