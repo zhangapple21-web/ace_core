@@ -1134,6 +1134,20 @@ The current source anchors are partial and domain-specific:
 4. No existing, attributable owner-confirmation receipt for a Meaning Line claim has been demonstrated.
 
 Do not widen `Meaning Line`'s allowed scopes or connect it to production on this evidence. The next safe design gate is to define how an upstream caller can supply a host-authenticated input reference (without collecting ambient data), and how an explicitly selected project file is pinned to both a resolvable locator and content digest. Owner review must remain a distinct event with an attributable identity, explicit decision, time, and candidate/source binding; TaskPool status or a self-declared actor string cannot stand in for it. If the host cannot provide those anchors, preserve `UNKNOWN` and keep the candidate out of persistent memory and production work.
+
+##### 23.2.1.3 Existing competing-hypothesis and counterexample mechanism
+
+A further reuse check found `core/contextual_state_packet.py`, already consumed by the isolated Free Zone path:
+
+- `ContextualStatePacket.build` accepts an explicit situation packet containing facts, relations, hypotheses, and constraints; facts/relations/hypotheses are separately typed and validated.
+- It retains multiple active interpretations as `HYPOTHESIS`, groups competing hypotheses, requires support references to resolve within the packet's declared fact/relation IDs, and requires future falsifiers to use explicit `FACT-*` identities.
+- When a supplied fact matches a hypothesis's declared `falsified_by` identity, that hypothesis is moved to `retracted_hypotheses`; unaffected hypotheses remain active. The resulting packet receives a deterministic SHA-256 `packet_hash`.
+- The actual caller found is `core/free_zone_autonomy.py::FreeZoneAutonomy.run_turn`, which uses the adapter for sandbox research candidates. The module explicitly declares `FREE_ZONE_RESEARCH_ONLY`, `production_integration=False`, and zero task/model/runtime side effects. It is not a human-context production consumer.
+- Its `evidence_refs` are checked for non-empty strings and structural relationships only; referenced source bytes are not resolved or authenticated. The packet hash binds the assembled packet, not the provenance or authority of each cited source.
+- `ops/test_contextual_state_packet.py` contains fixtures for competing hypotheses, falsifier-triggered retraction, unknown support rejection, explicit falsifier identities, deterministic hashing, and research-only boundaries. This audit did not run that test file.
+
+**Reuse decision:** preserve this as the existing Free Zone hypothesis/falsification mechanism. It is a strong candidate for the *epistemic handling* part of a future Meaning layer (multiple explanations, explicit counterexamples, retraction rather than silent overwrite), but it must not be imported as a general user-context service or promoted out of Free Zone. Do not duplicate its hypothesis model inside Meaning Line. Source authentication and owner confirmation remain separate unresolved gates.
+
 #### 23.2.2 Sleep, rest, and wake-up are lifecycle states
 
 R1's historical emphasis that “sleep is important” is retained here as a design inspiration: a capable system must know not only when to engage, but also when to stop, remain quiet, and resume from a bounded state. Sleep is not a claim that a model has subjective experience while offline.
