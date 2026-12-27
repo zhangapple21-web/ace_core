@@ -477,6 +477,8 @@ See docs/ACE_COGNITIVE_RECONNECTION.v1.md §19 for the source-pinned static audi
 
 For the existing Semantic Chip / DIGEST_STATE path, follow `04_PROTOCOLS/DIGEST_STATE.v1.md` §10. Do not create a parallel chip registry, schema store, memory index, or promotion path.
 
+For a new host before repository checkout, the standalone orientation carrier is `docs/ACE_PORTABLE_COGNITIVE_CHIP.v1.md`. Mount it only as a provisional four-payload cognitive orientation, then verify its source references against Git and this manual's authority anchors. The carrier is not a substitute for this manual or the Constitution Hierarchy and grants no authority.
+
 - A chip is a conflict-derived decision invariant, not a voice, persona, slogan, prompt, isolated answer, or frozen historical verdict.
 - Preserve the conflict source, decision snapshot, trade-offs, constraints, priority order, invariant, trigger conditions, counterexamples, rollback path, evidence, transfer status, and validity scope. Missing fields remain UNKNOWN; never invent them.
 - Eligibility and transfer evidence are separate dimensions. CANDIDATE is not VALIDATED; REVOKED withdraws applicability but preserves history; SUPERSEDED preserves predecessor lineage.
