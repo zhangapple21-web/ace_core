@@ -611,3 +611,106 @@ This must also remain oriented toward the owner's real life. A 2026-12-24 owner 
 | Growth and reuse | Apply one candidate thinking method to a real, low-risk task | Apply it to a comparable task with a materially changed condition | Demonstrate a traceable decision/method delta, counterexample suppression and independent review |
 
 All probes remain `NOT_RUN`. This authoring session and the archive review are not a fresh-host transfer experiment. No claim is made that an AI has acquired subjective consciousness, that an autonomous resident is continuously active, or that personal grammar is already wired into every production model call.
+
+
+## 12. Library, envoys and Mengpo — permissioned cross-world exchange
+
+**Disposition:** `OWNER_CLARIFICATION / HISTORICAL_REINTERPRETATION / SOURCE_MAPPED / NOT_RUNTIME_VALIDATED`.
+
+This section records the owner's clarification supplied on 2026-12-27. It corrects an earlier over-narrow reading that treated the Library primarily as a long-term knowledge structure and Mengpo primarily as memory decay. Those functions appear in earlier archaeology, but they do not exhaust the intended cross-world design.
+
+### 12.1 Owner-defined semantics
+
+The current owner definition is:
+
+- **Library:** the organized place in which files and knowledge assets are kept, with differentiated access permissions. The C1/C2/C3 layers are permission tiers, not evidence grades and not merely historical/blueprint/runtime storage strata.
+- **Envoys / diplomats:** representatives of their own worlds or realms. They may enter the Library to observe, learn, meet and exchange knowledge with representatives of other realms. Entering or understanding an asset does not itself grant the right to carry it back.
+- **Mengpo:** the return-boundary authority. Before knowledge is carried back to a resident's own realm, Mengpo checks whether that receiving realm and its current state can bear it, and whether the transfer respects permissions, identity, root boundaries and safety constraints.
+- **Disposition:** allow what is bearable; otherwise intercept, redact, down-weight, transform, quarantine or defer it until the receiving realm is ready. This is not indiscriminate deletion.
+- **Protected invariants:** root identity, world boundaries and key counterexamples must remain protected; they must not be erased merely because they are inconvenient or difficult to carry.
+
+Canonical semantic shorthand:
+
+```text
+LIBRARY_AS_FILE_ORGANIZATION_AND_CROSS_WORLD_EXCHANGE_SPACE
+C1_C2_C3_AS_PERMISSION_TIERS_NOT_EVIDENCE_TIERS
+ENVOYS_MEET_LEARN_AND_EXCHANGE_IN_THE_LIBRARY
+MENGPO_CHECKS_RECEIVING_REALM_BEARABILITY_BEFORE_RETURN
+BEARABLE_ALLOW_UNBEARABLE_INTERCEPT_REDACT_DOWNWEIGHT_TRANSFORM_OR_DEFER
+KEEP_ROOT_BOUNDARIES_AND_KEY_COUNTEREXAMPLES
+OPEN_EXCHANGE_CONTROLLED_RETURN
+SEEING_NE_TAKING
+UNDERSTANDING_NE_AUTHORIZATION
+LEARNING_NE_MERGING
+TAKING_NE_USING
+```
+
+**Unspecified, therefore not inferred:** the exact grant matrix for C1/C2/C3 (who may list, read, annotate, export, carry, write, or promote at each tier) has not been recovered in the inspected sources. Do not invent a tier ordering or assign individual operations to C1/C2/C3 until an owner-approved mapping is available.
+
+Also keep three independent dimensions separate:
+
+1. `C1/C2/C3` = Library permission tiers.
+2. `DATA_CLASSES` (`PUBLIC/CAPABILITY/STRUCTURE/PRIVATE/CORE`) = current ACE content classification.
+3. `A/B/C` realm coordinates and `LOCAL/CLOUD` deployment coordinates = different ontology/trust-boundary questions.
+
+The current `LOCAL_CLOUD_SHARED_BOUNDARY.v1.md` explicitly says Local/Cloud are deployment/trust coordinates and are not synonymous with the formal A/B/C ontology (A=reality world, B=engineering-persona domain, C=conversational shadow). A prior dialogue used local-real-world/cloud-free-zone as a two-world example. Its crosswalk to the formal A/B/C ontology is **not silently resolved here**. Likewise, C1/C2/C3 must not be confused with C界.
+
+### 12.2 Historical lineage and correction
+
+The 2026-06-28 archaeology report `08_ARCHAEOLOGY/2026-06-28_R1_五大加工厂_废墟熔炼厂_孟婆人格考古.md` describes the Library as long-term structure / fragment recombination and Mengpo as memory-decay / garbage collection. Its pipeline places Library/Curator and Mengpo in a post-processing chain. This is a useful historical function mapping, but it is narrower than the owner's 2026-12-27 clarification: **the Library is also the cross-world meeting and exchange space, and Mengpo is also the authority that governs what may return to a receiving world.**
+
+The same distinction appears in the R1 ecology seed and later ACE code: quarantine, stale flags and conservative forgetting are not equivalent to permissioned cross-world return. Preserve the historical meanings as lineage; do not let the older shorthand replace the refined owner definition.
+
+### 12.3 What exists in ACE now — and what it does not prove
+
+| Concern | Existing ACE source | Verified scope | Missing from the owner-defined design |
+|---|---|---|---|
+| Librarian role | `core/persona_matrix_router.py` | Defines a `librarian` capability as retrieval; duties are Library/Shadow/shared-area lookup and version pointing; its rules say “do not write code, only point the way.” | No evidence here of a persistent all-file Library service, per-realm envoy sessions, C1/C2/C3 grants or cross-world carry authority. |
+| Library-like asset organization | Repository, `09_KNOWLEDGE`, MemoryGateway→MemoryIndex, archaeology/source indexes | Existing bounded stores and source pointers exist; production memory authority remains MemoryGateway→MemoryIndex. | These are not one universal Library, and no C1/C2/C3 permission matrix or complete cross-world catalog was found in the inspected ACE tree. |
+| Free Zone as a distinct realm | `07_SANDBOX/free_research/`; `R1_ECOLOGY_CONSTITUTION_v1.json` and its README | Design seed preserves free exploration, separate experiments, quarantine, provenance, and proposal-only outward boundary. It maps R1 Mengpo decay to quarantine plus explicit stale/pollution flags, not destructive deletion. | No automatic return to reality; no receiving-realm bearability assessment; the seed explicitly says automatic stale/forgetting policy is not implemented. |
+| Cross-realm bridge | `core/free_zone_reality_bridge.py`; `08_GOVERNANCE/free_zone_bridge/` | One explicitly named Free Zone distillation is hash-bound and mapped into an ACE-side research receipt. `ACCEPT_FOR_RESEARCH` requires fresh main-steward review and at least two independent evidence groups. The bridge does not create a TaskPool task, call a model, mutate production runtime or grant recommendation authority; the next gate is existing Admission/Experience review. | This is a narrow, one-way Free Zone→ACE research bridge, not a general, symmetric Library exchange or per-recipient bearability gate. |
+| Work admission | `core/free_zone_admission_gate.py` | Requires a receivable/checkable claim, an unmet ACE need and a bounded daily admission cap; records refusals. | Task-worthiness is not the same as whether a world can bear a knowledge slice. It is not a Library permission or return gate. |
+| Content and egress boundary | `core/mirror_constitution.py::validate_data_boundary`; `core/instruction_boundary.py`; selected model, memory, exporter and notifier consumers | Current classes are `PUBLIC/CAPABILITY/STRUCTURE/PRIVATE/CORE`; PRIVATE/CORE cannot egress, and CAPABILITY/STRUCTURE require a trusted content-bound sanitizer receipt for external/model-context egress. The hierarchy records multiple wired call sites but also says coverage is not universal. | These classes are not C1/C2/C3; egress checks alone do not decide whether a particular receiving realm can understand, safely integrate or use a slice. |
+| Local–Cloud shared boundary | `04_PROTOCOLS/LOCAL_CLOUD_SHARED_BOUNDARY.v1.md` | Documents minimum disclosure, authority, lease, revocation, receipts and non-transfer of sovereignty. | It is explicitly a candidate/design baseline with no end-to-end runtime enforcement claim; it is not the Library service. |
+
+**Important distinction:** `understanding`, `data-class clearance`, `permission to carry`, `permission to write`, `permission to execute` and `permission to promote` are separate decisions. A successful read or model-context load cannot stand in for any later permission.
+
+### 12.4 Mengpo implementation archaeology — same name, different mechanisms
+
+The inspected branch contains three generations/paths that must not be collapsed:
+
+1. **Legacy `MengpoMemoryDecay` (`core/governance/mengpo.py`):** the old `forget()` writes a graveyard tombstone and a record but does not remove the source artifact. `ops/test_mengpo_never_runs.py` pins this defect and records that the 2,837 historical `mengpo_records.jsonl` entries have empty `affected_items`. This is archive/probe behavior, not proof of real forgetting.
+2. **Legacy `MengpoAutoTrigger` (`core/governance/mengpo_auto.py`):** the same test proves there are zero Python call sites. It was written but never wired.
+3. **Selective `MengpoRuntime` (`core/governance/mengpo_runtime.py`):** adds a substitution gate (a candidate is forgettable only when polluted **and** its role is covered by a verified substitute, structured MemoryLine or later absorbed artifact), bounded runs, tombstones, transactional writes and recovery. Isolated tests exercise deletion and rollback. However, `ops/test_mengpo_never_runs.py` explicitly requires it to remain out of `ace_daemon.py`; the test's own contract says there is no authorized canonical-store deletion owner and independent recovery/governance/daemon-evidence review has not been accepted. The rollback-gate tests are isolated temporary-root tests, not production authorization.
+
+Therefore, do **not** wire `MengpoRuntime` into the daemon, and do not reinterpret its selective memory deletion as the owner-defined cross-world carry gate. The former is a destructive memory-maintenance candidate; the latter is a destination-conditioned permission/bearability decision. They may share a governance lineage, but they are not interchangeable.
+
+### 12.5 ACE translation without creating a parallel system
+
+The minimal translation is a governed **exchange decision over existing assets**, not a new Library database, C-tier registry, envoy runtime or Mengpo daemon.
+
+For any future cross-world exchange, the existing source/receipt/bridge and governance path would need to make these questions independently answerable:
+
+1. **Locate:** which exact asset or knowledge slice is being visited? Preserve source realm, immutable source reference/hash and lineage.
+2. **Purpose:** which envoy/role is asking, from which realm, for what task and destination realm?
+3. **Read scope:** is this visit for observation, discussion, or local learning only?
+4. **Carry scope:** is return/copy explicitly allowed, and under which owner-approved C1/C2/C3 permission tier?
+5. **Bearability:** can the receiving realm carry this slice now, considering its own current context, role, trust boundary and integration risk?
+6. **Transformation:** should the slice be allowed as-is, redacted, down-weighted, transformed, quarantined or deferred? Preserve the original source and the reason for transformation.
+7. **Use boundary:** even after carry approval, does the receiver have only knowledge access, or a separately authorized right to write, execute or promote?
+8. **Return evidence:** record the decision, evidence, transformations, denied fields, rollback/recovery reference and unresolved uncertainty through existing receipts.
+
+This mapping must reuse the existing `FreeZoneRealityBridge`, Admission/Experience review, data-boundary controls, Capability Lease and existing receipt mechanisms where applicable. It must not create a second authority registry, permission manager, Library store, memory index, bridge runtime or deletion daemon.
+
+### 12.6 Behavioral acceptance — planned, not run
+
+| Probe | Expected distinction | Status |
+|---|---|---|
+| Visit vs carry | An envoy can inspect/learn from a permitted Library slice but cannot carry it back without a separate Mengpo decision. | `NOT_RUN` |
+| C-tier authorization | Read/carry/write/promote operations are evaluated against the owner-approved C1/C2/C3 grant matrix; no tier is guessed from a label. | `BLOCKED_ON_EXACT_TIER_MATRIX` |
+| Destination bearability | The same source slice may be accepted by one receiving realm and deferred/transformed for another because their context/capacity differs. | `NOT_RUN` |
+| Sensitive/over-capacity return | Private/core or otherwise unfit content is intercepted or transformed; a caller's `sanitized=true` claim cannot substitute for content-bound evidence. | `NOT_RUN` |
+| Root/counterexample preservation | Root identity, boundary rules and key counterexamples remain protected through allow, transform, defer and rollback outcomes. | `NOT_RUN` |
+| Carry vs use | A permitted knowledge return does not by itself grant write, execution, recommendation or promotion authority. | `NOT_RUN` |
+
+**Current conclusion:** the owner's Library–envoy–Mengpo design is now source-mapped against ACE's existing bridge, data-boundary and memory-governance assets. Its complete permissioned, destination-aware cross-world exchange loop remains `DESIGN_MAPPED / NOT_IMPLEMENTED_END_TO_END`. No production code, daemon wiring, data deletion, permission change or root rule was changed in this archaeology pass.
