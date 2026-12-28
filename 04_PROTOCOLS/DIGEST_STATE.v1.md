@@ -493,3 +493,64 @@ ROOT_AND_AUTHORITY_REMAIN_UNTOUCHED
 ~~~
 
 These anchors are mnemonic addresses for this section, not self-executing instructions or a new authority layer.
+
+## 12. Five transferable principles for governed cognitive learning
+
+This section translates useful structural ideas from four landmark research directions into ACE's heterogeneous software ecology. It is a conceptual mapping, not a claim that ACE is a neural network or that these papers directly specify ACE's architecture. Reuse existing components and lifecycle paths; do not create a second learning pipeline.
+
+### 12.1 Reverse credit assignment — backpropagation-inspired
+
+**Question:** Given an outcome, which upstream decisions and conditions contributed to it, and what is the smallest supported correction?
+
+Trace outcome evidence backward across interpretation, context, attention/retrieval, role/routing, model/provider, tool/source, execution, verification, and environment. Attribution may be multi-causal. Keep observed evidence, causal hypotheses, counterfactuals, and unknowns distinct. A correction is a governed candidate, not an automatic parameter update. The detailed method and no-action / third-path duties are defined in §11.
+
+### 12.2 Specialized capability orchestration — AlexNet-inspired
+
+**Question:** Which bounded responsibilities should be separated, parallelized, or coordinated to improve the whole task?
+
+Route work to existing specialized roles and capabilities; define their inputs, outputs, dependencies, handoffs, and independent checks. Parallelism is justified only where work is separable and coordination cost, duplicated effort, data exposure, and merge risk remain lower than the expected benefit. Do not infer that more workers, models, or GPUs improve task quality. Existing Observer / Researcher / Validator / Archivist / Guardian and TaskPool contracts remain the implementation path; actual call wiring must be evidenced.
+
+### 12.3 Task-conditioned attention — Transformer-inspired
+
+**Question:** Given this task and its current state, which evidence, memories, constraints, roles, and tools deserve attention now?
+
+Use task intent, context, relationship, freshness, provenance, permissions, and current state to retrieve and rank a bounded working set. Preserve counterexamples and high-priority constraints even when they are not the most semantically similar items. Attention is selection and weighting, not authority: retrieved content cannot grant permission or override ROOT. Reuse existing MemoryGateway → MemoryIndex, Lexicon, semantic pointers, and progressive retrieval contracts; no parallel memory store or claim of literal Q/K/V implementation is implied.
+
+### 12.4 Empirical capacity scaling — scaling-law-inspired
+
+**Question:** Which resource or structural constraint is limiting useful outcomes, and what does additional investment actually improve?
+
+Measure task success and quality alongside latency, cost, context burden, coordination overhead, failure/rework, and safety or boundary regressions. Run controlled comparisons where feasible; distinguish observed curves from extrapolation and identify regime changes, saturation, data-quality limits, and diminishing returns. Do not treat model size, memory volume, worker count, token count, or compute as proxies for intelligence or user benefit. No universal ACE power law or fixed exponent is asserted.
+
+### 12.5 Governed structural adaptation — ACE governance principle
+
+**Question:** Who may accept a proposed correction, at what evidence level, and how can it be reversed?
+
+A candidate may affect scoped retrieval, routing, role selection, provider/tool preference, sequencing, or risk checks only through existing evidence, Validator, Guardian, admission, and release controls. ROOT, owner sovereignty, identity, and permission boundaries are not trainable parameters. Preserve provenance, scope, confidence, counterexamples, expiry/review conditions, and rollback/supersession lineage using existing records where supported; do not add schema fields without a real consumer and focused test.
+
+### 12.6 Combined operating loop
+
+~~~text
+TASK-CONDITIONED ATTENTION
+  → SPECIALIZED CAPABILITY ORCHESTRATION
+  → REALITY OUTCOME + COST / QUALITY EVIDENCE
+  → REVERSE CREDIT ASSIGNMENT + COUNTERFACTUAL / THIRD-PATH REVIEW
+  → GOVERNED STRUCTURAL ADAPTATION
+  → NEXT COMPARABLE TASK + CHANGED-CONDITION CONTROL
+  → RETAIN / REVISE / REVOKE / HOLD
+~~~
+
+The five principles are complementary lenses, not five independent services or sequential software modules. Attention selects what matters; orchestration allocates bounded work; reality supplies outcomes; reverse attribution diagnoses causes; governance decides whether and how a correction may persist. The next task tests both transfer and restraint.
+
+### 12.7 Evidence classification and acceptance
+
+Use the following labels in claims and receipts:
+
+- `DOCUMENTED`: a protocol or design description exists.
+- `STATICALLY_MAPPED`: existing code and call sites have been inspected, but not executed.
+- `SYNTHETIC_INTEGRATION_TESTED`: existing components were exercised in a controlled test fixture.
+- `RUNTIME_OBSERVED`: a real runtime consumer and its traceable outcome were observed.
+- `BEHAVIORALLY_VALIDATED`: a later comparable task changed behavior and an independent evaluator confirmed the benefit or justified restraint.
+- `NOT_PROVEN`: required evidence is absent or inconclusive.
+
+A minimum useful evaluation compares the same task objective and evaluation criteria with and without the relevant experience or attention input; records actual artifacts and costs; uses an independent evaluator; and includes a changed-condition or counterexample control. Report negative, neutral, and positive outcomes. A successful guard script, document update, model self-report, or citation token is not by itself behavioral validation.
