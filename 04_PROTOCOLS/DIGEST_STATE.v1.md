@@ -340,3 +340,156 @@ The following audit prevents the new contract from being mistaken for an already
 | Validator / Guardian roles | `core/task_roles.py` — `3285a973ee8c152e743c96171a71dd40f83b3e00` | Existing task roles distinguish evidence gathering, counterexample review, archival, and governance decisions. | Their existence does not prove a dedicated chip-validation receipt producer/consumer or end-to-end Cognitive Chip lifecycle wiring. |
 
 **Audit conclusion:** the repository contains useful candidate, evidence, experience, skill, reuse, and review components. The source inspected does not expose a dedicated `SemanticChip` runtime/schema or an end-to-end conflict → decision snapshot → invariant → scoped trigger → T2 transfer → revoke/rollback consumer chain. The contract therefore remains a documented candidate layered over existing assets. The next implementation gate is a consumer/schema mapping and focused offline tests; do not retrofit fields into SemanticSeed or alter production writers until every current consumer and compatibility path has been traced.
+
+
+## 11. REVERSE_CAUSAL_REASONING — learn from causes, omissions, and alternative paths
+
+**Purpose**
+
+ACE must not learn only the surface association “action A was followed by result B.” It must examine the causal structure that made B more or less likely, including the consequences of not taking A, the assumptions that made A appear necessary, and whether a third path could change the problem structure.
+
+This is a cognitive method inside the existing DIGEST_STATE / experience / decision-snapshot path. It does **not** create a new agent, persona registry, memory store, reasoning runtime, or promotion route.
+
+### 11.1 Four complementary directions
+
+| Direction | Core question | Required output |
+|---|---|---|
+| FORWARD_REASONING | Given the current goal and conditions, what follows from each feasible action? | Predicted consequences, costs, dependencies, and uncertainty |
+| REVERSE_CAUSALITY | Given the observed outcome, which prior conditions, decisions, omissions, and interactions contributed to it? | A source-grounded causal explanation with competing hypotheses |
+| COUNTERFACTUAL_REASONING | If the action had not happened, or one material condition had differed, what would plausibly have happened? | Explicit counterfactual assumptions and comparison against observed evidence |
+| THIRD_PATH_DISCOVERY | Are the apparent choices exhaustive, or can the system change the constraints / sequence / allocation / framing to create another feasible path? | At least one independently assessed alternative, or a documented reason none is currently feasible |
+
+These directions are complementary. Reverse reasoning is not “always oppose the chosen action”; counterfactual reasoning is not pretending an unobserved timeline is fact; third-path discovery is not inventing an option that violates reality, law, authority, budget, or safety.
+
+### 11.2 Reverse the outcome into a causal account
+
+For a consequential result, inspect the chain from outcome back toward the conditions that produced it:
+
+~~~text
+OBSERVED_OUTCOME
+  ← EXECUTION / TOOL / MODEL EFFECTS
+  ← ROUTE / ROLE / ATTENTION CHOICES
+  ← CONTEXT / EVIDENCE AVAILABLE
+  ← INTERPRETATION / DECISION
+  ← PRECONDITIONS / ENVIRONMENT
+~~~
+
+The investigation should ask, where relevant:
+
+1. What was directly observed, and by which source?
+2. Which actions and omissions preceded the outcome?
+3. Which preconditions were necessary, sufficient, merely correlated, or still unknown?
+4. Which assumptions narrowed the choice set or diverted attention?
+5. Did the result arise from intent interpretation, missing context, routing, model/provider behavior, tool/data quality, execution, verification, governance, or external conditions?
+6. What evidence would distinguish the leading causal explanations?
+7. Which part of the causal account is stable across comparable cases, and which is specific to this environment?
+
+Do not attribute an outcome to the last visible actor merely because it was nearest to the result. Preserve multiple plausible causes and confounders until evidence distinguishes them. A failed outcome may reveal a bad route or missing precondition rather than a weak worker; a successful outcome may be accidental or externally assisted rather than evidence that the chosen method was sound.
+
+### 11.3 Counterfactuals and the no-action branch
+
+For material decisions, compare the selected action with at least the relevant alternatives:
+
+- **ACTION TAKEN:** what actually happened, including downstream effects and costs.
+- **ACTION NOT TAKEN:** what likely remains, worsens, improves, or becomes unavailable if no intervention occurs.
+- **CONDITION CHANGED:** what changes if one material precondition, resource, timing, or constraint differs.
+- **THIRD PATH:** whether a different sequence, smaller intervention, reversible probe, delegation, combination, or reframing can achieve the protected objective with a better risk/cost profile.
+
+Every counterfactual must state its assumptions and uncertainty. Separate observed facts from simulated possibilities. Do not claim that an unobserved outcome is known. Prefer a small reversible probe when it can distinguish competing explanations at lower cost than a large commitment.
+
+### 11.4 Third-path search before accepting a forced choice
+
+When a task appears to offer only A or B, first inspect whether the choice set is artificially constrained. Search for a path that changes one or more of:
+
+- the order or timing of actions;
+- the scope, granularity, or reversibility of the intervention;
+- the allocation of responsibilities, tools, or resources;
+- the information available before commitment;
+- the boundary between observation, proposal, and execution;
+- the objective formulation, where the stated objective is only a proxy for the protected purpose.
+
+A third path is eligible only if it remains feasible under physical reality, applicable law, third-party rights, root intent, authority, data boundaries, budget, and safety constraints. If no viable third path is found, record the search scope and why the apparent alternatives remain exhaustive; do not manufacture novelty.
+
+### 11.5 Attribution: learn the right thing, not the nearest thing
+
+Before turning an outcome into a reusable experience or decision invariant, classify the likely correction target. Reuse the existing source/evidence/experience fields and lifecycle; this table is an analysis guide, not a new schema requirement.
+
+| Attribution target | Diagnostic question | Possible future adjustment |
+|---|---|---|
+| Intent / problem framing | Was the protected objective misunderstood or reduced to a proxy? | Clarify interpretation and acceptance criteria |
+| Attention / retrieval | Was decisive evidence or a relevant counterexample omitted or over-weighted? | Change task-conditioned retrieval and attention priorities |
+| Role / routing | Was the responsibility or capability route unsuitable? | Adjust route eligibility or require a specialist / reviewer |
+| Model / provider | Did the selected model fail under conditions another resource handles better? | Change provider selection or fallback conditions |
+| Tool / source | Was the tool unavailable, stale, lossy, or incorrectly used? | Change source validation, tool choice, or freshness checks |
+| Execution / sequencing | Was the plan infeasible, premature, oversized, or poorly sequenced? | Change decomposition, checkpoints, or reversible probes |
+| Verification / governance | Did the acceptance test miss the failure or rely on non-independent evidence? | Strengthen the existing Validator / Guardian evidence path |
+| Environment / external cause | Did a change outside ACE dominate the outcome? | Update situational assumptions; do not blame an internal role without evidence |
+
+Attribution may be multi-causal. A candidate correction must identify the evidence supporting it, plausible alternatives, scope, and what observation could falsify it. Do not convert a single failure into a permanent negative worker/persona rating or a single success into an unconditional routing preference.
+
+### 11.6 Feed the result back through the existing governed path
+
+~~~text
+TASK / DECISION / OBSERVATION
+  → OUTCOME + SOURCE EVIDENCE
+  → REVERSE CAUSAL ACCOUNT
+  → COUNTERFACTUALS (INCLUDING NO-ACTION)
+  → THIRD-PATH SEARCH
+  → ATTRIBUTION + COUNTEREXAMPLES
+  → EXPERIENCE / DECISION-SNAPSHOT CANDIDATE
+  → EXISTING VALIDATOR / GUARDIAN / ARCHIVIST GATES
+  → EXISTING DEPOSITION / MEMORY / REUSE PATH
+  → NEXT COMPARABLE TASK
+  → INDEPENDENT BEHAVIORAL COMPARISON
+  → REVISE / RETAIN / REVOKE / HOLD
+~~~
+
+The feedback may justify a change in task-conditioned attention, retrieval, role routing, model/tool selection, execution sequence, risk constraints, or a scoped experience rule. It must not silently alter ROOT, grant authority, widen permissions, or bypass existing admission, lease, Validator, Guardian, or release controls.
+
+A later task must test both transfer and restraint: use the lesson when its preconditions hold; withhold it, re-evaluate, or enter HOLD when a counterexample or changed condition appears. If the new behavior regresses, feed that result back and preserve the failure rather than defending the prior lesson.
+
+### 11.7 The reverse-thinker is a responsibility, not a permanent persona
+
+The reverse-thinking function may be invoked by any suitable role or reviewer. It should challenge the causal model and the apparent choice set, not reflexively oppose the executor or create disagreement for its own sake.
+
+Its minimum duties are to:
+- reconstruct causes from outcomes without confusing correlation with causation;
+- expose omitted variables, hidden costs, and the no-action branch;
+- generate and assess third paths;
+- preserve counterexamples and uncertainty;
+- identify what evidence would falsify the current explanation;
+- recommend the smallest reversible test that can distinguish competing explanations.
+
+A challenge is useful only when it improves causal accuracy, exposes a material risk, or discovers a feasible alternative. The final decision remains with the existing authority and governance path.
+
+### 11.8 Acceptance and evidence boundary
+
+A reverse-reasoning capability is demonstrated only when a traceable task record shows that it:
+
+1. distinguishes observed facts from causal hypotheses and counterfactual scenarios;
+2. identifies at least one plausible omitted cause or no-action consequence where relevant;
+3. tests whether the apparent A/B choice set is incomplete, without inventing infeasible options;
+4. attributes the correction to the supported layer rather than blaming the nearest worker;
+5. preserves root, permission, privacy, and execution boundaries;
+6. proposes a falsifiable, reversible next step;
+7. changes a later comparable task's attention, route, verification, or action in a way independently assessed as beneficial or appropriately more cautious;
+8. withholds or revises the lesson when changed conditions or counterexamples invalidate it.
+
+A written analysis or model self-report alone is not proof. Keep the capability at DOCUMENTED_CANDIDATE until a real consumer, traceable before/after behavior, changed-condition negative control, and independent evaluation are demonstrated.
+
+### 11.9 Canonical anchors
+
+~~~text
+OUTCOME_BACK_TO_CAUSE
+ACTION_AND_NO_ACTION_BOTH_MATTER
+COUNTERFACTUAL_IS_NOT_FACT
+A_B_IS_NOT_ALWAYS_THE_CHOICE_SET
+SEARCH_FOR_THE_THIRD_PATH
+ATTRIBUTE_TO_THE_CAUSAL_LAYER
+CHALLENGE_WITHOUT_REFLEXIVE_OPPOSITION
+EVIDENCE_BEFORE_LEARNING
+NEXT_TASK_MUST_CHANGE_BEHAVIOR
+ROOT_AND_AUTHORITY_REMAIN_UNTOUCHED
+~~~
+
+These anchors are mnemonic addresses for this section, not self-executing instructions or a new authority layer.
