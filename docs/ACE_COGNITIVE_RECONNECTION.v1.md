@@ -1361,3 +1361,46 @@ The purpose is not reflexive opposition. A reverse-thinking responsibility may b
 Any resulting lesson remains a candidate in the existing governed path. It may influence task-conditioned attention/retrieval, role routing, model/tool selection, execution sequence, or risk constraints only within validated scope. Changed conditions and counterexamples must suppress or reopen the lesson. ROOT, owner sovereignty, permissions, and existing Validator/Guardian/release gates remain unchanged.
 
 **Evidence boundary:** documenting this reasoning method does not prove a runtime consumer or behavioral learning. Acceptance requires a traceable causal account, explicit no-action and counterfactual assumptions, a feasible third-path assessment (or a reason none exists), correct attribution, and a later comparable task whose behavior change is independently assessed with changed-condition negative controls.
+
+#### 23.12 Four research directions translated into five ACE learning principles
+
+The four research directions are useful because they illuminate different structural questions. Their translation into ACE is deliberately conceptual: ACE is a heterogeneous governed ecology, not a differentiable neural network, so gradient descent, CNN layers, literal Q/K/V tensors, and neural scaling exponents are not copied as implementation claims.
+
+| Research direction | Structural lesson | Existing ACE correspondence | Evidence boundary |
+|---|---|---|---|
+| Backpropagation | Trace outcome error backward and assign correction to contributing upstream factors | OutcomeReceipt, ExperienceDeposition, DIGEST_STATE §11, attribution across intent/context/attention/route/model/tool/execution/verification/environment | PR #26 contains a synthetic deterministic handoff fixture; real model learning and independent causal credit assignment remain unproven |
+| AlexNet | Specialized computation and efficient coordination can outperform an undifferentiated monolith | Existing Observer / Researcher / Validator / Archivist / Guardian roles, TaskPool and capability routing | Role definitions and selected call paths exist; end-to-end orchestration quality and parallelism benefit require runtime evidence |
+| Transformer | Select and weight relevant context conditionally on the current task | Existing progressive retrieval, MemoryGateway → MemoryIndex, Lexicon, semantic pointers, task-conditioned working-set design | Retrieval and context assembly are not yet proven as one complete model-context path; no literal Q/K/V implementation is claimed |
+| Scaling laws | Measure empirical relationships between resources and useful outcomes; detect bottlenecks and diminishing returns | Existing task receipts, outcome evidence, latency/cost/quality observations and controlled T1/T2 comparisons | No ACE-specific scaling curve, universal exponent, or validated resource-allocation law has been established |
+
+The five ACE principles are:
+
+1. `REVERSE_CREDIT_ASSIGNMENT` — attribute outcomes to supported upstream causes, not the nearest worker.
+2. `SPECIALIZED_CAPABILITY_ORCHESTRATION` — coordinate bounded roles and capabilities, accounting for handoff and coordination cost.
+3. `TASK_CONDITIONED_ATTENTION` — retrieve a minimal, relevant, provenance-aware working set without confusing relevance with authority.
+4. `EMPIRICAL_CAPACITY_SCALING` — measure marginal outcome improvement against cost, latency, coordination, rework, and risk.
+5. `GOVERNED_STRUCTURAL_ADAPTATION` — permit only evidence-bounded, scoped, reversible changes through existing governance.
+
+These principles form one feedback loop, not a new framework or five new runtime components:
+
+```text
+TASK-CONDITIONED ATTENTION
+  → SPECIALIZED CAPABILITY ORCHESTRATION
+  → REALITY OUTCOME + COST / QUALITY EVIDENCE
+  → REVERSE CREDIT ASSIGNMENT + COUNTERFACTUAL / THIRD-PATH REVIEW
+  → GOVERNED STRUCTURAL ADAPTATION
+  → NEXT COMPARABLE TASK + CHANGED-CONDITION CONTROL
+  → RETAIN / REVISE / REVOKE / HOLD
+```
+
+**Implementation mapping:** use the existing DIGEST_STATE §12 for the principle definitions and evidence labels; §23.4 for experience formation/deposition; §23.6 for outcome evaluation; §23.7 and §23.9–§23.11 for implementation and evidence boundaries; existing T1/T2, Validator, Guardian, and KnowledgeReuse paths for acceptance. Do not add a second memory store, role registry, router, scoring ledger, or promotion path.
+
+**Current status by principle:**
+
+- Reverse credit assignment: `DOCUMENTED`; synthetic deterministic handoff evidence exists, but real independent causal attribution is `NOT_PROVEN`.
+- Specialized orchestration: existing role and task lifecycle structures are present; end-to-end benefit and coordination economics are `NOT_PROVEN`.
+- Task-conditioned attention: design and partial retrieval components exist; complete governed model-context assembly and egress proof are `NOT_PROVEN`.
+- Empirical scaling: measurement questions are defined; an ACE-specific controlled scaling relationship is `NOT_PROVEN`.
+- Governed adaptation: Validator / Guardian / deposition / T1-T2 governance contracts exist in the design and partial implementation; complete end-to-end behavioral adaptation is `NOT_PROVEN`.
+
+**Acceptance rule:** no principle advances from documented or statically mapped status merely because a document or guard check passes. Promotion requires a real consumer, traceable task and outcome, independent evaluation, a relevant negative control (including changed conditions where applicable), and evidence that the next task changed appropriately. A lesson must be withheld or revoked when its preconditions fail. ROOT and owner sovereignty remain outside the adaptation surface.
