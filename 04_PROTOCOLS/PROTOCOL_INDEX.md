@@ -105,18 +105,71 @@ ACE Runtime（当前层）
 - 现状：存活，实现于 `core/delivery_protocols.py`，由 `TaskPool`、`Validator`、`Guardian` 在既有生命周期边界消费
 - 模板：`WORK_CONTRACT_TEMPLATE.json`、`EVIDENCE_PACKET_TEMPLATE.json`、`RELEASE_RECEIPT_TEMPLATE.json`
 - 版本：1.0
+- **意图到现实交付与减负目标：** 相关工作流见 `docs/INTENT_DELIVERY_PROTOCOL.md` §§1–6。§6 将 owner-directed intent、授权内日常判断、现实减负、经济实验真实性和端到端验收映射到现有 Intent/TaskPool/Lease/Worker/Validator/Receipt/Experience 路径；仅为设计候选，不新增协议编号、调度器、任务池或评分字段，当前实现缺口按文中分层披露。
 
 ---
+
+
+### 012 — 外部结构吞噬与熔炼协议（DIGEST_STATE）
+
+- 来源：R1 吞噬—熔炼—自用模式；外部系统、方法、代码与历史资产的结构化消化需求
+- 核心：接收 → 切片 → 解耦 → 根意志对齐 → canonical unit → 编址与溯源 → 候选验证 → 第二次相似任务行为复用测试
+- 原则：提取机制、不变量、约束与反例，不搬运项目外壳；候选不冒充事实；来源和失败不可丢失
+- 现状：规范候选，文档基线见 `04_PROTOCOLS/DIGEST_STATE.v1.md`；尚不声明完整 Runtime 接线或自动晋升
+- 依赖：现有 SemanticSeed、RuinSmelter、ExperienceDeposition、ACE Lexicon、SkillGenerator、PersonaMatrixRouter、KnowledgeReuseGate 与既有 Admission/Governance 流程；逐项以真实调用链验证
+- 版本：1.0（protocol candidate）
+- **认知芯片验收契约：** 见 `04_PROTOCOLS/DIGEST_STATE.v1.md` §10。冲突驱动的决策快照、不变量提取、触发/反例/回滚/有效范围、跨任务行为迁移、撤销与替代语义均属于协议 012 的严格验收要求；不新增协议编号、芯片注册表或记忆通道。
+
+### 013 — 认知重连接协议（Cognitive Reconnection）
+
+- 来源：跨模型、跨窗口与无状态执行节点的连续性恢复需求
+- 核心：最小锚点启动 → 按任务渐进检索 → T1 真实任务应用 → T2 相似但条件变化的迁移验证 → 独立 Validator/Guardian 收据；不一次性倾倒记忆
+- 原则：让可替换模型通过最小锚点和渐进检索重建对 ACE 的证据化理解；以 T1/T2 行为迁移验证结构是否被运用；不宣称模型权重被训练、不把任务胶囊当作整体记忆、不把熟悉感当作授权
+- 现状：规范候选，正文见 `docs/ACE_COGNITIVE_RECONNECTION.v1.md`；现有组件已存在，完整跨模型链路尚未端到端验证
+- 依赖：Constitution Hierarchy、Execution Contract、MemoryGateway → MemoryIndex、Lexicon、PersonaMatrixRouter、WorkerCapsule、Validator/Guardian；禁止平行记忆库或第二入口
+- 版本：1.0（protocol candidate）
+
+
+- **认知重连接补充边界：** 见正文 §13–18。R1 历史“五界”/A–E 按老张 2026-12-27 澄清理解为五个功能板块，不是五个独立世界实例；各板块可按需包含人格、项目、权限与上下文引用。它们仍与 KRMGCE 六维、STATE_CALCULUS 六轴、ACE A/B/C 坐标和任务岗位角色彼此不可混同；板块标签不授予权限。历史 DAG 只有标签证据，内部机制未恢复。人格窗口不等于根身份或授权；Curator / Observer / Guardian / Validator / Archivist 保持职责分离。Local / external model context 的边界投影遵守既有数据分级，当前出站覆盖仍是路径级、非全局完成。
+
+
+- **模型上下文入口审计：** 见 docs/ACE_COGNITIVE_RECONNECTION.v1.md §19。当前正式路径已有 execution contract、Cognitive Charter、Constitution Hierarchy 与 Mirror Context 注入；尚未把 MemoryGateway、Lexicon、ROOT_STATE、关系锚点和地图索引组装进模型上下文。模型出站的通用 STRUCTURE/CAPABILITY sanitizer receipt 能力尚未形成；instruction_boundary 仅覆盖 CLI 指令文件，不是通用记忆/上下文脱敏器。最小编译器必须只读、bounded，并先解决内容哈希绑定的通用出站凭据。
+- **情境激活与预测反馈：** 见 docs/ACE_COGNITIVE_RECONNECTION.v1.md §§20–21。§20 规定认知芯片挂载坐标；§21 规定潜在记忆按意图/情境临时激活、形成有限工作集，以及未来期待作为候选预测、结果对照、失败反例回流和条件变化后的行为迁移。均沿用现有记忆、收据与治理路径，不新增协议编号、预测账本或记忆通道；当前仍为设计候选，不能据此宣称 Runtime 已实现。
+- **持续在场生命周期：** 见 `docs/ACE_COGNITIVE_RECONNECTION.v1.md` §23。`PRESENCE → ENGAGEMENT → EXPERIENCE → CONTINUITY` 将有边界的世界参与、认真交流、经验沉淀和跨窗口关系延续串成一条反馈链；复用既有 Work Discovery、Mirror Constitution、ExperienceDeposition、DIGEST_STATE、MemoryGateway 与 T1/T2 验收，不新增协议编号或记忆通道。状态为设计综合候选；§19/§22 所列模型上下文装配、通用出站收据和端到端验证缺口仍然有效。
+
+
+> 编号说明：本协议编号顺延为 014；012 — DIGEST_STATE 与 013 — Cognitive Reconnection 已在本分支登记。编号唯一性以最终集成后的本索引为准。
+
+
+### 014 — Local–Cloud 共享边界协议（Local–Cloud Shared Boundary）
+
+- 来源：Local 现实接触层、Cloud 认知与守护层、Hidden Layer 最小信任边界设计
+- 核心：认知可以跨越边界，主权不能因认知或委托而转移；Local 最小披露；每个外部副作用可追溯到授权主体
+- 原则：理解不等于授权；能力不等于主权；委托不等于主权转移；Hidden Layer 是可审查的共享协议，不是秘密控制层
+- 现状：规范候选，正文见 `04_PROTOCOLS/LOCAL_CLOUD_SHARED_BOUNDARY.v1.md`；尚未证明实际执行路径已强制执行
+- 依赖：宪章层级、Egress Boundary、Capability Lease、WorkSlice、Outcome Receipt 与既有副作用执行门；逐项以真实调用链验证
+- 版本：1.0（protocol candidate）
+
+
 
 ## 协议状态
 
-- 存活协议：11个
-- 死亡协议：0个
-- 新建协议：6个（存活协议、最小认知内核、词库演化、外部 Runtime 适配边界、执行纪律、关键节点交付）
+- 既有登记协议：001–011（各项运行状态仍以对应实现与消费者证据为准）
+- 候选协议：012 DIGEST_STATE、013 Cognitive Reconnection、014 Local–Cloud Shared Boundary
+- 候选协议均为文档基线；不据此宣称完整生产接线或运行时强制执行
+
 
 ---
 
-版本：0.2.0
+版本：0.3.0
 建立日期：2026-06-27
-更新日期：2026-09-05
+更新日期：2026-12-27
 来源：老张164锚点考古 + R2 MVP设计考古 + ACE代码结构对齐
+
+
+
+### ROOT / OS sovereignty and business-origin lineage (2026-12-28)
+
+- Owner-supplied design context and evidence boundaries: `08_ARCHAEOLOGY/DIGEST_RECEIPTS/ROOT_OS_SOVEREIGNTY_BUSINESS_ORIGIN_20261228.md`.
+- Core distinction: ROOT / 老张 holds real-world sovereignty; ACE / OS is a replaceable internal operating structure serving `PROTECT_REAL_LAO_ZHANG`; models and tools are governed capability extensions, not sovereign authorities.
+- The business-origin account is owner-supplied context, not independently verified history. Transfer role separation, least-knowledge context, reusable evidence-bounded guidance, routing, and fail-closed controls; do not inherit impersonation, deceptive social proof, platform evasion, coercion, or financial “harvesting” objectives.

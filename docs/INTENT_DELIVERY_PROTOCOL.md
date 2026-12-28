@@ -234,3 +234,106 @@ pending → active(lease) → review(Researcher)
 3. **交付是有预算的。** 单次真实交付约 150 秒（22 秒指纹 + 约 98 秒模型 + 开销）。因此 daemon 侧改为：每个 cycle 最多一次**会调用 worker** 的交付检查，其余记入 `deferred` 留待下个 cycle；无 worker 时不设预算（纯磁盘读，没有可省的模型时间）。模型扇出也从 `DEFAULT_MODEL_ORDER`（5 个）收窄为单个 `fast_inspection`——失败留给下个 cycle 重试，而不是在一个 cycle 内换 5 个模型。
 4. **自我噪声仍会拖慢外部意志。** `pick_up_task` 内部有 `untouched` / `aging` 公平性规则，会覆盖新增的 `_delivery_first` 同优先级排序。外部意志最终会被领走（实测），但要排队。
 5. **probe 坟场约 200+ 份** `08_GOVERNANCE/civilization/graveyard/research_probe_cycle-probe-*.json` 未清理。
+
+## 6. Owner Value and Reality-Relief Work Loop
+
+**Status:** `OWNER-PROVIDED PRIORITY / DESIGN CANDIDATE`  
+**Authority:** subordinate to the Constitution Hierarchy, AGENTS.md, and the existing Execution Discipline / Task Lifecycle protocols.  
+**Purpose:** make the existing intent-to-delivery path serve the owner's real-world priorities, rather than treating internal activity, document production, or system expansion as value by themselves.
+
+### 6.1 Governing objective
+
+The primary outcome is not a larger ACE. It is a demonstrable reduction in the owner's avoidable time, attention, coordination, and maintenance burden, while preserving or increasing useful choices and legitimate economic opportunity.
+
+For each material owner-directed Work item, the intent should make clear:
+
+- what real-world problem or opportunity is being addressed;
+- why it matters now and what constraint makes it important;
+- what concrete result will exist when the work is done;
+- what burden is expected to be reduced, what decision or option becomes easier, or what opportunity is being tested;
+- how the result can be independently checked;
+- what cost, risk, stop condition, and rollback boundary apply.
+
+A file, report, passing test, completed task, or generated chip is an intermediate artifact. It is not by itself proof that the owner's life or work became easier.
+
+Do not optimize for task count, model-call count, tool-call count, document count, chip count, or continuous activity. Work Conservation and `NO_VALID_INTENT / NO_VALUABLE_WORK / IDLE-WATCH` remain valid outcomes.
+
+### 6.2 Owner direction and autonomous discovery
+
+Keep two sources distinct:
+
+1. **Owner-directed intent:** explicit goals, corrections, constraints, and priorities supplied by the owner. These are authoritative intent inputs under the Constitution Hierarchy.
+2. **Autonomous discovery:** bounded observations and candidates found by ACE. These may propose useful work but may not silently outrank explicit owner direction or manufacture demand.
+
+The existing `intents/daily_queue.jsonl` and `daily_intent_scheduler` remain the single intent-injection path. Do not create a second personal backlog, scheduler, priority engine, or task pool. The current queue schema records `question`, `why_now`, `expected_result`, `verification_method`, `delivery_path`, and optional priority/domain/tags; it does not yet encode a dedicated, measurable owner-burden or realized-economic-outcome field. This section does not silently change that schema.
+
+### 6.3 Delegate ordinary judgment; preserve the owner gate
+
+Do not send every ordinary decision back to the owner merely because a model is involved. Within an already authorized task boundary, ACE should independently compare options, choose a proportionate next step, sequence work, route to an available worker, verify the output, and close or hand off the task. Record material decisions and their reasons through the existing task envelope, checkpoints, evidence ledger, and receipts.
+
+Escalate through the existing owner/governance gate when a decision would:
+
+- change ROOT, identity, core direction, or a protected invariant;
+- grant or expand permissions, data access, or external authority;
+- create an irreversible or difficult-to-recover effect;
+- commit material funds or create significant financial/legal exposure;
+- publish, send, transact, or otherwise affect an external party;
+- cross privacy/security/data-egress boundaries;
+- depend on unresolved same-level authority conflict or evidence that cannot be reconciled.
+
+Autonomy is responsibility inside a bounded authorization, not permission expansion. Owner sovereignty is preserved without turning the owner into the approval queue for routine reversible work.
+
+### 6.4 Minimum reality-relief lifecycle
+
+Reuse the current TaskPool and delivery lifecycle. The intended outcome chain is:
+
+```text
+OWNER INTENT / VERIFIED REAL-WORLD NEED
+  → existing intent/admission path
+  → TaskPool task + execution-discipline envelope
+  → existing lease / bounded Worker Capsule
+  → concrete output or recorded stop
+  → disk / domain verification + Validator
+  → Guardian / Archivist where required
+  → existing receipts + recovery / handoff state
+  → ExperienceDeposition / governed reuse candidate
+  → later similar task demonstrates attributable behavior change
+```
+
+This is a target lifecycle assembled from existing components, not a claim that every arrow is currently production-complete. Work Contract / Evidence Packet / Release Receipt remain limited to their existing critical-node scope; ordinary observation and small reversible experiments must not be forced through heavyweight delivery gates.
+
+### 6.5 Economic experiments are outcomes to test, not claims to make
+
+Income, profit, and improved financial position may be explicit owner goals, but they remain goals until supported by real results.
+
+For an economic experiment, distinguish research output, simulated result, paper result, and realized result. Record the relevant time/capital/risk budget, costs, fees, losses, realized proceeds, and stop condition where the domain permits. Do not describe a stock thesis, backtest, candidate list, report, or system completion as income. Continue to honor the applicable financial-data, advice, trading, and external-action boundaries.
+
+### 6.6 Current evidence and implementation limits (branch snapshot)
+
+The following distinctions were checked against the current PR branch:
+
+| Existing asset | What the source supports | What it does not yet prove |
+|---|---|---|
+| `intents/daily_queue.jsonl` + `ops/daily_intent_scheduler.py` | A single intent queue, validation, bounded daily injection and anti-duplicate checks | A current owner-life priority backlog or a complete owner-value scoring model |
+| `core/task.py` + `core/worker_capsule.py` | Task state, lease/claim, bounded worker brief, controlled submit/fail/recovery ports | A separate `WorkSlice` or `Work Offer` subsystem; none is introduced here |
+| `ace_daemon.py` lifecycle | Research → declared delivery → Validator → Guardian/Archivist → task-based experience deposition | Proof that the local daemon is running now, or that every task can be autonomously completed |
+| `core/delivery_execution.py` | A read-only disk check for declared artifacts; worker self-report is not the delivery receipt | Proof that an artifact produced real-world benefit or user acceptance |
+| `core/outcome_receipt.py` | Pending external-verification receipt staging and a verifier-supplied verification method | A completed general production verification consumer; the recorder marks production integration false |
+| `core/experience_deposition.py` | Experience deposition from archived tasks, with higher-grade claims requiring independent evidence | Automatic extraction and deposition of every consequential conversation or correction |
+| `core/autonomous_work_allocation.py` / `core/priority_view.py` | Read-only classification/ranking views with explicit non-dispatch boundaries | Autonomous task creation, dispatch, or a production owner-priority scheduler |
+
+The branch queue currently contains three dated 2026-10-03 archaeology/continuity candidates; it does not contain an explicit current reality-relief or income-experiment intent. No `intent_backlog.md`, `Work Offer`, or `WorkSlice` artifact was found in this branch tree. This is a branch-scoped observation, not a claim about uninspected local or external assets.
+
+### 6.7 Acceptance criteria
+
+Call the reality-relief loop demonstrated only when a bounded, owner-relevant task provides evidence for all applicable items:
+
+1. **Relevance:** the task addressed an actual owner goal or verified need, not internally manufactured activity.
+2. **Delegation:** ordinary in-scope decisions were handled without unnecessary owner interruption; escalation occurred only at a real boundary.
+3. **Delivery:** a concrete result or honest stop state was persisted and independently checked.
+4. **Burden effect:** the result reduced identifiable owner time, attention, coordination, or maintenance cost, or produced a clearly measured new option.
+5. **Recovery:** interruption did not erase task state; handoff and resumption used the existing canonical records.
+6. **Learning:** a later similar-but-not-identical task reused the relevant experience and showed an attributable improvement, with evidence and counterexamples retained.
+
+A single successful task is a pilot result, not proof of a universal capability. A documentation update is not runtime validation. Until these conditions are met, keep the lifecycle as a governed design candidate and report the missing evidence plainly.
+
