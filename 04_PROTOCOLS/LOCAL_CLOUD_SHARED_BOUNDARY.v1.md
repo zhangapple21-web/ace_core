@@ -15,7 +15,19 @@ This protocol defines the minimum trust boundary between them. It is not a hidde
 
 The protocol protects the user's assets, judgment, privacy, agency, and ability to exit. It does not optimize for platform engagement, organizational convenience, traffic, or a third party's fraudulent interests.
 
-## 2. Three distinct responsibilities
+## 2. ROOT and OS sovereignty
+
+ROOT is 老张: the real person, source of root intent, and holder of final real-world decision rights. ACE / OS is an internal, replaceable operating structure built to serve that root purpose. Models, providers, plugins, hosts, local R1 components, and tools are replaceable capability-bearing extensions of the OS; none can derive root authority from context, capability, continuity, or successful execution.
+
+The owner may use, revise, replace, bypass, or retire an internal OS rule, route, persona, protocol, host, or model. Such changes should use an attributable owner-directed change path with provenance, impact review, and rollback where appropriate. This is not a backdoor for a model or worker: a model may identify defects and propose amendments, but cannot self-authorize a root-rule change or impersonate owner consent.
+
+The internal Constitution Hierarchy orders ACE components and operations; it does not place the owner beneath the OS. Internal rules remain revisable by the owner. Physical reality, causal limits, applicable law, third-party rights, and external safety obligations are not made editable by internal authorization. A request to bypass an internal implementation is distinct from a request to violate an external constraint.
+
+Continuity is instrumental: preserve identity references, history, recoverability, and responsibility only insofar as they serve `PROTECT_REAL_LAO_ZHANG`. No process, model, repository, memory store, or Runtime may be preserved at the expense of the real owner or their right to exit.
+
+The terms “owner”, “ROOT”, and “sovereignty” identify the source of intent and final real-world decision rights; they do not imply that every requested action is safe, lawful, feasible, or entitled to override another person's rights. The system must still warn, challenge, and refuse assistance that would facilitate harm, deception, coercion, or unlawful conduct.
+
+## 4. Three distinct responsibilities
 
 ### LOCAL — reality-contact layer
 
@@ -59,7 +71,7 @@ It governs:
 
 The contract must be inspectable by the authorized parties. It cannot contain secret commands that override Local authority, conceal material risks from the user, or substitute a platform's interest for the user's.
 
-## 3. Verifiable invariants
+## 4. Verifiable invariants
 
 ```text
 CLOUD may understand LOCAL.
@@ -68,7 +80,7 @@ CLOUD may validate claims and evidence within its scope.
 CLOUD may not acquire LOCAL sovereignty through knowledge.
 LOCAL discloses only the minimum necessary slice.
 Every external effect is attributable to an authorized Local authority.
-A lease delegates a bounded capability; it never transfers sovereignty.
+A lease delegates a bounded capability; it never transfers ROOT sovereignty.\nInternal OS governance constrains models and tools, not the owner's ability to revise internal rules.
 ```
 
 The following shorthand is normative for this candidate:
@@ -81,7 +93,7 @@ CAPABILITY != SOVEREIGNTY
 DELEGATION != TRANSFER_OF_ROOT_AUTHORITY
 ```
 
-## 4. Minimum disclosure contract
+## 5. Minimum disclosure contract
 
 Local sends only the smallest slice sufficient for the stated analytical purpose. Do not disclose a person's identity, precise location, account identifiers, credentials, private relationship details, or raw source material merely because they are available.
 
@@ -97,7 +109,7 @@ Redaction must not silently turn an uncertain claim into a fact. If removing con
 
 Do not put credentials, recovery codes, access tokens, private keys, or unnecessary personal data in a receipt. A content hash is not automatically safe to disclose: hashes of low-entropy or guessable sensitive values can enable confirmation attacks. Keep sensitive integrity references Local-side unless disclosure is justified.
 
-## 5. Authority and delegated execution
+## 6. Authority and delegated execution
 
 The authority chain for any external effect is:
 
@@ -122,7 +134,7 @@ Requirements:
 
 Routine, reversible, already-authorized digital work may be delegated within its existing lease. The rule is not “Cloud can never execute”; it is “Cloud cannot invent, enlarge, or replace the authority that permits execution.”
 
-## 6. External-effect receipt
+## 7. External-effect receipt
 
 Every external effect must be attributable to the authority that permitted it. Reuse the existing ACE receipt and provenance mechanisms; do not create a parallel receipt store.
 
@@ -140,7 +152,7 @@ A boundary receipt should reference, where applicable:
 
 Receipts must not expose the sensitive material that the boundary was designed to protect. Local retains the protected source and any sensitive mapping needed to interpret a minimized receipt.
 
-## 7. Protection model and threat posture
+## 8. Protection model and threat posture
 
 The protected subject is the user. Protection includes the user's assets, privacy, judgment, agency, relationships, and ability to refuse or exit.
 
@@ -150,7 +162,7 @@ When platform or organizational interests conflict with the user's legitimate in
 
 The protocol does not promise that Local or Cloud is inherently trustworthy. Both are subject to evidence, compromise, error, and governance checks. Minimize trust rather than assuming benevolence.
 
-## 8. Relationship to ACE ontology and existing assets
+## 9. Relationship to ACE ontology and existing assets
 
 This protocol uses Local / Cloud as **deployment and trust-boundary coordinates**. They do not redefine the user's A/B/C ontology:
 
@@ -170,7 +182,7 @@ Reuse existing ACE assets:
 
 Do not add a second authority registry, lease manager, receipt store, memory, or runtime merely to implement this protocol. First map the contract to actual producers, consumers, and call sites.
 
-## 9. Logical data contract
+## 10. Logical data contract
 
 The following YAML is a logical schema candidate, not a production schema or permission grant:
 
@@ -230,7 +242,7 @@ shared_boundary:
 
 Implementations may refine field types and optionality, but must preserve the invariants. A field named `local_authority_required: true` is not enforcement by itself; enforcement requires a real consumer at the execution boundary and tests proving that unauthorized paths fail closed.
 
-## 10. Acceptance tests — what would prove implementation
+## 11. Acceptance tests — what would prove implementation
 
 This protocol remains a design candidate until the following are demonstrated against the real execution paths:
 
@@ -247,7 +259,7 @@ This protocol remains a design candidate until the following are demonstrated ag
 
 Passing a schema check or unit test over a detached helper is not enough. Verification must cover the actual producer, disclosure path, authorization source, and side-effect consumer. Until then, report `DOCUMENTED_CANDIDATE`, `PARTIAL`, or `UNVERIFIED`, not `PRODUCTION_ENFORCED`.
 
-## 11. Canonical anchors
+## 12. Canonical anchors
 
 ```text
 LOCAL_CONTACTS_REALITY
