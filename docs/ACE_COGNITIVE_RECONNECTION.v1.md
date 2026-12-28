@@ -1311,3 +1311,36 @@ OWNER_SOVEREIGNTY_REMAINS_WITH_THE_OWNER
 4. Keep verifier authentication, owner consent, and permission-checked artifact reads as explicit UNKNOWN until an existing authoritative source and consumer are demonstrated. Do not fill these gaps with caller-supplied booleans, a new registry, or a parallel memory path.
 
 **Boundary:** PR #26 remains an Open/Draft, unmerged code candidate. This audit changes documentation only; it does not promote the candidate, alter main, enable canary/production configuration, or authorize model/daemon execution.
+
+
+#### 23.10 CI evidence boundary — `ACE Verify Fixes` is not the cold-learning test (2026-12-28)
+
+A follow-up inspection of the actual GitHub Actions workflow and job logs establishes exactly what the green checks ran.
+
+**Workflow source:** `.github/workflows/verify_fixes.yml` (main blob `eb99981cd99ad9a901cc95d26f552570ccfff559`). It checks out the repository, installs Python 3.11, and runs only:
+
+```text
+python ops/verify_fixes.py
+```
+
+**Observed runs:**
+- PR #26 head `3f47b6f36f5c99ca1979264ac837e53bc6edb408`: run `51598989198`, job `159482756770`, completed SUCCESS.
+- PR #32 head `07a3e208b7d81429fdfa1f76145399dd1ebeef3d`: run `52241762587`, job `161552631537`, completed SUCCESS.
+
+The exact job step list contains checkout, Python setup, and `Run portable verify_fixes.py`; no pytest command or `ops/test_outcome_learning_continuity.py` invocation appears. The script itself performs source-marker checks, selected module compilation, execution-discipline serialization, semantic/multi-source deduplication, and limited delivery/intent guard checks. It is a useful portability/regression guard, not a cold-learning integration test.
+
+The PR #32 job log additionally records:
+- `SKIPPED (will be created on first daemon run)` for the task index;
+- `SKIPPED ace-host-adapter-lab 不在工作区旁`;
+- `SKIPPED 非运行主机` for the local delivery worker;
+- `SKIPPED ace_daemon 无法 import (ModuleNotFoundError: No module named 'requests')`, with source assertions used instead.
+
+Therefore:
+
+`ACE_VERIFY_FIXES_GREEN ≠ COLD_LEARNING_PYTEST_GREEN`
+
+The green result proves the configured guard script completed successfully in a clean Windows CI checkout, with the above skips. It does **not** prove the focused cold-learning test ran, the daemon imported successfully, a real Worker executed, or a second task transferred learning.
+
+**Next verification action:** run the exact focused test in a clean checkout/environment with its declared test dependencies, preserve full output, and separately add/identify a CI job that explicitly invokes that test. Do not broaden the existing portable guard silently or infer the missing run from unrelated CodeQL/Python analysis checks.
+
+**Status:** `CI_GUARD_GREEN / TARGET_TEST_NOT_RUN_BY_WORKFLOW / DAEMON_IMPORT_SKIPPED / REAL_WORKER_SKIPPED`.
