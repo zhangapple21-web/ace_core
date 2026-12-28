@@ -1344,3 +1344,20 @@ The green result proves the configured guard script completed successfully in a 
 **Next verification action:** run the exact focused test in a clean checkout/environment with its declared test dependencies, preserve full output, and separately add/identify a CI job that explicitly invokes that test. Do not broaden the existing portable guard silently or infer the missing run from unrelated CodeQL/Python analysis checks.
 
 **Status:** `CI_GUARD_GREEN / TARGET_TEST_NOT_RUN_BY_WORKFLOW / DAEMON_IMPORT_SKIPPED / REAL_WORKER_SKIPPED`.
+
+
+#### 23.11 Reverse-causal reasoning and third-path discovery
+
+The existing DIGEST_STATE protocol now defines `REVERSE_CAUSAL_REASONING` (§11) as a cognitive method within the current experience and decision-snapshot path. It complements the experience loop in §23.4 and the T1/T2 behavioral acceptance boundary; it does not introduce a new role, memory route, or promotion mechanism.
+
+For consequential decisions, the system should reason in four directions:
+- **Forward:** predict consequences of feasible actions under current conditions.
+- **Reverse-causal:** trace observed outcomes back through execution, tools/models, routing/attention, context, interpretation, preconditions, and environment.
+- **Counterfactual:** examine the action-not-taken branch and material condition changes, while labeling unobserved outcomes as hypotheses rather than facts.
+- **Third-path:** challenge whether A/B are exhaustive and search for a feasible alternative by changing sequence, scope, reversibility, allocation, information, or framing.
+
+The purpose is not reflexive opposition. A reverse-thinking responsibility may be invoked by any suitable role or reviewer to expose omitted causes, hidden costs, unsupported assumptions, and falsifiable alternatives. Attribution must target the supported causal layer; do not blame the nearest worker or turn one success/failure into a permanent rule.
+
+Any resulting lesson remains a candidate in the existing governed path. It may influence task-conditioned attention/retrieval, role routing, model/tool selection, execution sequence, or risk constraints only within validated scope. Changed conditions and counterexamples must suppress or reopen the lesson. ROOT, owner sovereignty, permissions, and existing Validator/Guardian/release gates remain unchanged.
+
+**Evidence boundary:** documenting this reasoning method does not prove a runtime consumer or behavioral learning. Acceptance requires a traceable causal account, explicit no-action and counterfactual assumptions, a feasible third-path assessment (or a reason none exists), correct attribution, and a later comparable task whose behavior change is independently assessed with changed-condition negative controls.
