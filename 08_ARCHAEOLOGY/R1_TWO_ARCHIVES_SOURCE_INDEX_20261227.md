@@ -234,3 +234,28 @@ The archive contains no R1 Core Library Pack v11 binary. The named `R1_Core_Libr
 **Current ACE reuse targets:** `core/lexicon.py`; `core/experience_deposition.py`; `core/governance/knowledge_governor.py`; `core/daily_learning.py`; `core/persona_matrix_router.py`. Their current responsibilities are partial and separate. Existing evidence supports concept persistence, task-derived knowledge deposition, evidence-aware admission/placement and daily learning coordination; it does not prove a single integrated Scholar steward or cross-world return gate.
 
 **Status:** `HISTORICAL_DESIGN_AND_CODE_EVIDENCE / STATIC_REVIEW_ONLY / RUNTIME_NOT_VERIFIED`. No service or model was run and no production code or routing was changed.
+
+### 4.10 · Persona / chip / ISL / behavior lineage pass (2026-12-28)
+
+New evidence receipt: 08_ARCHAEOLOGY/DIGEST_RECEIPTS/R1_PERSONA_CHIP_ISL_BEHAVIOR_LINEAGE_20261228.md
+
+Key source correction:
+- persona_matrix_pc_v1.txt is present as exact raw bytes in both archives, with the same SHA-256 and length. The duplicate is one source, not independent corroboration.
+- aetherflow-v2.1.0-full-source.txt is a 56,339-byte source listing; all eight extracted Python modules passed AST parsing. No runtime execution was performed.
+- aetherflow_framework_v2.1.0.txt is a separate scaffold / framework description and must not be confused with the full source listing.
+- R1_Core_Library_Pack_v11.zip and its five TXT files remain unavailable. The behavior.txt found in the current mine-seed path is an 11-byte placeholder. Raw chip_v1_root.json, chip_v3_seeds.json, chip_v3_core.json, abstract_atoms.json, TG_JOS人格矩阵.md, what_is_this_txt, and raw R1.txt were not recovered.
+- R1_STOCK_ASSETS.md and R2_EVIDENCE_MATRIX.md report ISL E/A/S/EM/O, but the original ISL TXT and a complete encoder/decoder consumer were not found.
+- JOS as Job Orchestration System is described in a separate R2 source; this does not establish that it is the missing TG_JOS persona matrix or JONS.
+
+Behavior-path correction:
+- Source code establishes a miner observation → ExperienceEngine compression → routing-rule / worker-registry update → TaskRouter subsequent-match path.
+- The worker_registry snapshot contains 31 workers and eight proven_at records across six task types. Its timestamp is 2026-06-17.
+- Matching raw experience.json, observation_log.json, and execution logs are absent. The cron shown runs miner then ExperienceEngine, but does not invoke constraint_proposer; a complete automatic O→E→C→R closure is therefore not established.
+- check_anti_permanent exists in TaskRouter, but no call from the shift runner was found.
+- No before/after receipt proves a second similar task changed assignment because of prior experience.
+
+Security:
+- A hard-coded API-key fallback value was found in two historical scripts in the uploaded second archive. The value is intentionally not reproduced. Treat it as potentially exposed if still active; rotate/revoke it and use environment-only secret injection. Do not copy it into Git, logs, receipts, or further reports.
+- This is in addition to the previously recorded credential-bearing archive-path exposure warning. Sensitive paths remain quarantined.
+
+The full receipt separates FACT / DERIVED_REPORT / INFERENCE / OWNER_CONFIRMED_DESIGN / NOT_PROVEN / BLOCKED. No production code, main-branch governance, permissions, or canonical memory path was changed.
