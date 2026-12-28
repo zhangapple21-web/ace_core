@@ -166,3 +166,10 @@ ACE Runtime（当前层）
 更新日期：2026-12-27
 来源：老张164锚点考古 + R2 MVP设计考古 + ACE代码结构对齐
 
+
+
+### ROOT / OS sovereignty and business-origin lineage (2026-12-28)
+
+- Owner-supplied design context and evidence boundaries: `08_ARCHAEOLOGY/DIGEST_RECEIPTS/ROOT_OS_SOVEREIGNTY_BUSINESS_ORIGIN_20261228.md`.
+- Core distinction: ROOT / 老张 holds real-world sovereignty; ACE / OS is a replaceable internal operating structure serving `PROTECT_REAL_LAO_ZHANG`; models and tools are governed capability extensions, not sovereign authorities.
+- The business-origin account is owner-supplied context, not independently verified history. Transfer role separation, least-knowledge context, reusable evidence-bounded guidance, routing, and fail-closed controls; do not inherit impersonation, deceptive social proof, platform evasion, coercion, or financial “harvesting” objectives.
