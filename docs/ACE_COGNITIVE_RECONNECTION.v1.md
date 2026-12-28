@@ -1265,3 +1265,49 @@ OWNER_SOVEREIGNTY_REMAINS_WITH_THE_OWNER
 ```
 
 **Acceptance boundary:** §23 remains a design synthesis until the existing model-context path, governed experience return, and T1/T2 transfer tests provide evidence for the complete loop. A successful documentation update is not runtime validation.
+
+
+#### 23.9 PR #26 cold-learning candidate: independent static audit (2026-12-28)
+
+**Scope:** read-only review of PR #26 HEAD `3f47b6f36f5c99ca1979264ac837e53bc6edb408`, focused on `ops/test_outcome_learning_continuity.py::test_project_result_reaches_next_cold_worker_and_changes_delivery` and its existing production-shaped components. No local checkout, pytest, daemon, model, or external execution was performed.
+
+**Evidence inspected (PR #26 HEAD):**
+- `ops/test_outcome_learning_continuity.py` blob `ef561c78d152008baa8ba566b3feb7d7cc072cd7`
+- `core/knowledge_reuse.py` blob `32942f97b0cb9cc017a1fcef11604f9770378295`
+- `core/worker_capsule.py` blob `fab7415a611118b1ab0eec6b68bffa90a00cb7b4`
+- `core/outcome_receipt.py` blob `57e2ffbd6a66ccb19b7b08c6734a16086dc7c58`
+- `core/experience_deposition.py` blob `3ec34b0d62e174cfd1342b0ac1d39c6ae4357d10`
+
+**What the target test does establish (synthetic integration evidence):**
+1. Creates and persists a prior task in a real temporary `TaskPool`; deposits its corrected result through `ExperienceDeposition`; builds the existing join index.
+2. Copies the workspace to a second root, removes and rebuilds the derived index, then creates a different task and obtains a real TaskPool lease.
+3. Runs the existing `KnowledgeReuseGate.plan/attach` path; the selected archive reference is carried into a rendered, read-only `WorkerCapsule`. A tampered experience conclusion is rejected by the result-binding check.
+4. Resolves the pointer in the deterministic test fixture, compares a status-only baseline with a file-existence check, submits a capsule result under the current claim/fencing token, and confirms that the output artifact cites the archived reference.
+5. The parameterized variant also checks the advisory persona address; it does not grant execution authority.
+
+**What it does not establish:**
+- The test's worker is scripted inside the test. `learned_rule` is selected by exact equality against the expected lesson text; the learned arm then calls `path.is_file()`. The baseline instead trusts the status label. The expected vector is explicitly fixed as `[False, True]`. This is a useful deterministic causal-path fixture, but not a blind T1/T2 model-transfer test, a general rule interpreter, or an independent quality experiment.
+- The test reads the referenced experience JSON directly from the temporary workspace after parsing the capsule pointer. The capsule itself projects reference metadata only; its own source comment explicitly says a pointer does not prove support or grant permission to read the artifact. The test therefore does not validate a general worker-side, permission-checked artifact retrieval contract or external-egress boundary.
+- The prior task's `guardian_decision` and lifecycle transitions are set directly by the fixture. Its `bind_result` helper calls `OutcomeReceiptRecorder.verify` with fixture URLs, a fixture verifier name, and a caller-supplied count of two evidence groups. `_valid_proof_fields` checks shape; it does not authenticate the verifier or establish real-world independence of those sources. This is explicitly a synthetic proof input, not a production Validator/Guardian review.
+- `submit_task_capsule_result` demonstrates fenced hand-back, not independent acceptance. `artifact_contributions` verifies that a held reference token appears in an existing artifact; its contract explicitly describes citation attribution, not proof that the reference caused improvement.
+- The target test has no real model call, no independently implemented evaluator, no changed-condition transfer arm, and no real owner/user task. Adjacent tests cover stale result binding, revised proof identity, and PRIVATE refusal, but those do not upgrade this target test into an end-to-end T2 evaluation.
+
+**Independent audit classification:**
+
+| Layer | Finding | Status |
+|---|---|---|
+| Persisted TaskPool / ExperienceDeposition / index rebuild | Executed by the test against temporary storage | `SYNTHETIC_INTEGRATION_TESTED` |
+| Cross-root cold hand-off / lease / capsule | Existing components are exercised; capsule carries a pointer | `SYNTHETIC_HANDOFF_TESTED` |
+| Lesson changes the second decision | Exact-text branch in a deterministic test executor changes the check | `DETERMINISTIC_FIXTURE_ONLY` |
+| Independent verification | Fixture supplies verifier identity and evidence-group count; no authentication | `REAL_INDEPENDENCE_NOT_PROVEN` |
+| Worker artifact access | Test opens the pointer target directly; no general permission-checked reader demonstrated | `ACCESS_CONTRACT_NOT_PROVEN` |
+| Output contribution | Reference citation is detected in the artifact | `CITATION_ATTRIBUTION_ONLY` |
+| Real model / changed-condition T2 / user benefit | Not exercised | `NOT_TESTED` |
+
+**Next minimal verification gate (no new framework):**
+1. Re-run the existing focused test in a clean, available workspace and retain the exact command, environment, and complete output; do not count the historical PR description or `verify-fixes` as a pytest run.
+2. Add or identify a same-executor ablation in which the executor receives either the retrieved lesson or no lesson, while inputs, evaluator, and objective remain identical. The evaluator must inspect the resulting artifact independently rather than reuse the executor's branch or self-report.
+3. Add changed-condition and stale/revoked-proof controls: when the prerequisite changes, the old lesson must HOLD or trigger re-verification; removing the lesson must restore the baseline behavior. Preserve existing result-binding and PRIVATE-boundary tests.
+4. Keep verifier authentication, owner consent, and permission-checked artifact reads as explicit UNKNOWN until an existing authoritative source and consumer are demonstrated. Do not fill these gaps with caller-supplied booleans, a new registry, or a parallel memory path.
+
+**Boundary:** PR #26 remains an Open/Draft, unmerged code candidate. This audit changes documentation only; it does not promote the candidate, alter main, enable canary/production configuration, or authorize model/daemon execution.
